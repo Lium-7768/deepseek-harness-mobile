@@ -16,10 +16,11 @@ import { agentPresetDescription, agentPresetName } from '@/components/session-co
 import { format, t as message } from '@/locale'
 import { useAppearanceStore } from '@/state/appearance'
 import { useConnectionStore } from '@/state/connection'
+import { useNotificationPrivacyStore } from '@/state/notification-privacy'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Constants from 'expo-constants'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { ConfirmSheet } from '@/components/confirm-sheet'
@@ -61,6 +62,11 @@ export function GeneralSettings({
   const [picker, setPicker] = useState<SettingsPicker | undefined>(undefined)
   const [confirmingFullAccess, setConfirmingFullAccess] = useState(false)
   const setAppearancePreference = useAppearanceStore((state) => state.setPreference)
+  const hideNotificationDetails = useNotificationPrivacyStore((state) => state.hideDetails)
+  const setHideNotificationDetails = useNotificationPrivacyStore((state) => state.setHideDetails)
+  useEffect(() => {
+    void useNotificationPrivacyStore.getState().initialize()
+  }, [])
   const writable = settings.data?.writable === true
   const presetDefault =
     readString(readRecord(namespaceValue(settings.data, 'agent-presets'))?.default) ??
@@ -299,6 +305,28 @@ export function GeneralSettings({
                 options: PERFORMANCE_USAGE_MODES.map((mode) => ({ value: mode, label: performanceUsageLabel(mode) })),
                 onSelect: (choice) =>
                   save('ui-chat', { performanceUsage: choice }, message('settings.performanceUsageSaved')),
+              })
+            }
+          />
+          <SettingsFieldRow
+            label={message('settings.notificationDetails')}
+            description={message('settings.notificationDetailsDetail')}
+            disabled={false}
+            value={message(
+              hideNotificationDetails ? 'settings.notificationDetailsHidden' : 'settings.notificationDetailsShown',
+            )}
+            onPress={() =>
+              setPicker({
+                title: message('settings.notificationDetails'),
+                value: hideNotificationDetails ? 'hide' : 'show',
+                options: [
+                  { value: 'show', label: message('settings.notificationDetailsShown') },
+                  { value: 'hide', label: message('settings.notificationDetailsHidden') },
+                ],
+                onSelect: (choice) => {
+                  setPicker(undefined)
+                  void setHideNotificationDetails(choice === 'hide')
+                },
               })
             }
           />

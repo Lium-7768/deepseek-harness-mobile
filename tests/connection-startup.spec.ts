@@ -17,6 +17,23 @@ describe('connection startup', () => {
     expect(useConnectionStore.getState()).toMatchObject({ initialized: true, initializationError: undefined })
   })
 
+  it('clears a legacy public-http connection before publishing it to the app', async () => {
+    storage.loadConnection.mockResolvedValue({
+      gatewayUrl: 'http://public.example.test',
+      deviceId: 'device-1',
+      accessToken: 'legacy-token',
+    })
+
+    await useConnectionStore.getState().initialize()
+
+    expect(storage.clearConnection).toHaveBeenCalledTimes(1)
+    expect(useConnectionStore.getState()).toMatchObject({
+      connection: undefined,
+      initialized: true,
+      initializationError: '已保存的桌面地址不再安全，连接凭据已清除，请重新配对桌面端。',
+    })
+  })
+
   it('shares one pending restore across concurrent initialization calls', async () => {
     storage.loadConnection.mockResolvedValue(undefined)
     await Promise.all([useConnectionStore.getState().initialize(), useConnectionStore.getState().initialize()])

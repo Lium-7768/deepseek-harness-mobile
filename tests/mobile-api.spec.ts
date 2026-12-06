@@ -13,6 +13,32 @@ describe('MobileApi authentication', () => {
   it('uses the paired device ID together with its token for every gateway credential', () => {
     expect(mobileAuthorization(connection)).toBe('Bearer device-1.token-1')
   })
+
+  it('rejects legacy public-http connections before sending a bearer credential', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      const legacy = { ...connection, gatewayUrl: 'http://public.example.test' }
+      expect(() => new MobileApi(legacy)).toThrow(/https/)
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('continues to accept explicit local-http gateways', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ contractVersion: 1, data: { items: [] } }, 200))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await new MobileApi(connection).listSessions()
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://127.0.0.1:52404/v1/sessions/list',
+        expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer device-1.token-1' }) }),
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('MobileApi error presentation', () => {
@@ -53,6 +79,15 @@ describe('MobileApi error presentation', () => {
       userMessage: '移动端凭据无效，请重新连接桌面端。',
       diagnostic: { code: 'unauthorized', status: 401, rawMessage: 'Unauthorized' },
     })
+  })
+
+  it('does not treat a proxy 403 or an envelope-less 401 as a revoked credential', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<html>Access denied</html>', { status: 403 }))
+    await expect(new MobileApi(connection).listSessions()).rejects.toMatchObject({ kind: 'http' })
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: { code: 'forbidden', message: 'Forbidden' } }, 403))
+    await expect(new MobileApi(connection).listSessions()).rejects.toMatchObject({ kind: 'http' })
+    fetchMock.mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }))
+    await expect(new MobileApi(connection).listSessions()).rejects.toMatchObject({ kind: 'http' })
   })
 
   it('preserves an already Chinese gateway fault message', async () => {
@@ -132,11 +167,27 @@ describe('Mobile QR pairing redemption', () => {
         gatewayUrl: 'https://desktop.example.test',
         pairingId: 'pairing-1',
         pairingSecret: 'secret-1',
-        expiresAt: new Date(Date.now() - 1_000).toISOString(),
+        expiresAt: new Date(Date.now() - 11 * 60_000).toISOString(),
       }),
     )
     expect(expired).toMatchObject({ kind: 'pairing-invalid', userMessage: '该配对二维码已过期，请在桌面端重新生成。' })
     expect(fetchMock).not.toHaveBeenCalled()
+
+    // A phone clock a few minutes fast must not refuse a code the desktop still honours.
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ contractVersion: 1, data: { deviceId: 'device-1', accessToken: 'token-1' } }, 200),
+    )
+    await expect(
+      redeemMobilePairing({
+        version: 1,
+        gatewayUrl: 'https://desktop.example.test',
+        pairingId: 'pairing-1',
+        pairingSecret: 'secret-1',
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      }),
+    ).resolves.toMatchObject({ deviceId: 'device-1' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    fetchMock.mockClear()
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ error: { code: 'pairing-not-found', message: 'Used' } }, 404))
     const used = await requestError(() =>
@@ -577,6 +628,12 @@ describe('Goal and schedule response validation', () => {
     }
     fetchMock.mockResolvedValueOnce(jsonResponse({ contractVersion: 1, data: entry }, 200))
     await expect(api.viewSchedule('task-1')).resolves.toEqual(entry)
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ contractVersion: 1, data: { deleted: 3 } }, 200))
+    await expect(api.deleteInactiveSchedules()).resolves.toEqual({ deleted: 3 })
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ contractVersion: 1, data: { deleted: -1 } }, 200))
+    await expect(api.deleteInactiveSchedules()).rejects.toMatchObject({ kind: 'protocol' })
 
     const history = {
       id: 'task-1',

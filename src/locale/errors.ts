@@ -14,6 +14,8 @@ export const errors = {
   /** `{status}` is the HTTP status the gateway answered with. */
   httpFailed: '移动端连接请求失败（HTTP {status}），请稍后重试。',
   gatewayInvalid: '移动网关地址无效，请检查连接设置。',
+  savedGatewayInsecure: '已保存的桌面地址不再安全，连接凭据已清除，请重新配对桌面端。',
+  insecureCredentialClearFailed: '已保存的桌面地址不再安全，手机不会使用该连接；请重新配对桌面端。',
   gatewayProtocol: '移动网关地址必须使用 HTTP 或 HTTPS。',
   requestTimeout: '请求超时，请检查网络。若刚刚发送了消息，请先确认会话是否已收到，再决定是否重试。',
   network: '无法连接桌面端，请检查网络或网关地址。',
@@ -39,6 +41,8 @@ export const errors = {
   addressBlockedCleartext:
     '该地址使用 http，系统已阻止明文连接。请改用桌面端显示的公网 https 地址，或在同一局域网的 http 地址。',
   loginResponseInvalid: '桌面端返回了无效的登录响应。',
+  /** A public address without TLS would expose the password and every token. */
+  addressInsecure: '公网地址必须使用 https。http 只能用于同一局域网或本机地址，请改用桌面端显示的 https 地址。',
 
   modelUnavailable: '所选模型当前不可用，请重新选择。',
   agentModeLocked: '会话已经开始，无法切换 Agent 模式。',

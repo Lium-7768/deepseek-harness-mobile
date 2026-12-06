@@ -184,4 +184,9 @@ export const settings = {
   accountBalance: '余额',
   accountBalanceEmpty: '暂无余额记录',
   accountBonus: '赠送额度',
+
+  notificationDetails: '通知内容',
+  notificationDetailsDetail: '锁屏上任何人都能看到通知。隐藏后只显示「需要你回答」等状态，不显示会话名和具体内容。',
+  notificationDetailsShown: '显示会话名和内容',
+  notificationDetailsHidden: '只显示状态',
 } as const

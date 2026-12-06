@@ -92,11 +92,32 @@ function isGoalEvent(value: unknown): boolean {
   )
 }
 
+/** A sequence gap refreshes history at most this often per session. */
+const GAP_REFRESH_MS = 5_000
+const lastGapRefresh = new Map<string, number>()
+
+/** Test seam: forget the gap-refresh throttle. */
+export function resetGapRefreshThrottle(): void {
+  lastGapRefresh.clear()
+}
+
 function appendSessionEvent(queryClient: QueryClient, sessionId: string, streamEvent: MobileStreamEvent): void {
   const item: SessionEventItem = {
     ...(streamEvent.seq === undefined ? {} : { seq: streamEvent.seq }),
     ...(streamEvent.payload.view === undefined ? {} : { view: streamEvent.payload.view }),
     event: streamEvent.payload.event as Record<string, unknown>,
+  }
+  // A live event that skips sequence numbers means some events never reached the
+  // phone (a dropped frame, a stream replaced mid-turn). Fetch the durable history
+  // now instead of showing a transcript with a hole until the next reconnect.
+  const known = queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId))?.since ?? 0
+  if (item.seq !== undefined && known > 0 && item.seq > known + 1) {
+    const now = Date.now()
+    const lastRefresh = lastGapRefresh.get(sessionId)
+    if (lastRefresh === undefined || now - lastRefresh >= GAP_REFRESH_MS) {
+      lastGapRefresh.set(sessionId, now)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
+    }
   }
   queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId), (current) => {
     const items = current?.items ?? []

@@ -44,6 +44,7 @@ export default function SchedulesScreen(): React.JSX.Element {
     { title: string; prompt: string; timing?: MobileScheduleTiming } | undefined
   >()
   const [selectedTask, setSelectedTask] = useState<MobileScheduleEntry | undefined>()
+  const [confirmingClearEnded, setConfirmingClearEnded] = useState(false)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<ScheduleStatusFilter>('active')
   const catalog = useQuery({
@@ -76,6 +77,19 @@ export default function SchedulesScreen(): React.JSX.Element {
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: queryKeys.schedules() }),
   })
+  const clearEnded = useMutation({
+    mutationFn: () => {
+      if (!client) throw new Error(message('drawer.connectFirstBody'))
+      return client.deleteInactiveSchedules()
+    },
+    onSuccess: ({ deleted }) => {
+      void cache.invalidateQueries({ queryKey: queryKeys.schedules() })
+      showSnackbar(
+        deleted === 0 ? message('schedule.clearEndedEmpty') : format('schedule.clearEndedSuccess', { count: deleted }),
+      )
+    },
+    onError: (error) => Alert.alert(message('schedule.failed'), mobileErrorMessage(error, message('common.retry'))),
+  })
   const runNow = useMutation({
     mutationFn: (task: MobileScheduleEntry) => {
       if (!client) throw new Error(message('drawer.connectFirstBody'))
@@ -105,7 +119,7 @@ export default function SchedulesScreen(): React.JSX.Element {
   )
   const openDetail = useCallback((task: MobileScheduleEntry): void => setSelectedTask(task), [])
   const handleRunNow = useCallback((task: MobileScheduleEntry): void => runScheduleMutate(task), [runScheduleMutate])
-  const cardDisabled = mutation.isPending || runNow.isPending
+  const cardDisabled = mutation.isPending || runNow.isPending || clearEnded.isPending
   const keyExtractor = useCallback((task: MobileScheduleEntry) => task.id, [])
   const renderScheduleItem = useCallback(
     ({ item: task }: { item: MobileScheduleEntry }) => (
@@ -235,6 +249,17 @@ export default function SchedulesScreen(): React.JSX.Element {
                   </Pressable>
                 )}
               </View>
+              {statusFilter === 'ended' && catalogItems.some((task) => task.status === 'ended') ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: clearEnded.isPending }}
+                  disabled={clearEnded.isPending}
+                  onPress={() => setConfirmingClearEnded(true)}
+                  style={({ pressed }) => [s.clearFilters, pressed && s.pressed]}
+                >
+                  <Text style={s.clearFiltersText}>{message('schedule.clearEnded')}</Text>
+                </Pressable>
+              ) : null}
             </View>
           }
           ListEmptyComponent={
@@ -308,6 +333,17 @@ export default function SchedulesScreen(): React.JSX.Element {
           renderItem={renderScheduleItem}
         />
       )}
+      <ConfirmSheet
+        open={confirmingClearEnded}
+        title={message('schedule.clearEndedConfirmTitle')}
+        body={message('schedule.clearEndedConfirmBody')}
+        confirmLabel={message('schedule.clearEnded')}
+        onCancel={() => setConfirmingClearEnded(false)}
+        onConfirm={() => {
+          setConfirmingClearEnded(false)
+          clearEnded.mutate()
+        }}
+      />
       <ScheduleEditor
         initial={createInitial}
         onClose={() => {

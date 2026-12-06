@@ -28,7 +28,7 @@ export function ConnectionSettings({
   const forget = (): void => {
     setConfirmingForget(false)
     setForgetting(true)
-    void forgetConnection()
+    void forgetConnection({ revokeRemote: true })
       .then(() => router.replace('/connect'))
       .catch((error) =>
         Alert.alert(

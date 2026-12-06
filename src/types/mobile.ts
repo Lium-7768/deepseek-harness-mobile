@@ -500,6 +500,11 @@ export type MobileScheduleTiming =
   | { kind: 'cron'; cron: { expression: string; time_zone: string } }
   | { kind: 'rrule'; rrule: string }
 
+/** Result returned after removing all ended automation tasks. */
+export interface MobileScheduleDeleteInactiveResult {
+  deleted: number
+}
+
 /** Create request the gateway forwards to the Host's `schedule/create`. */
 export interface MobileScheduleCreateRequest {
   title: string

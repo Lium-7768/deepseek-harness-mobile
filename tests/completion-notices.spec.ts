@@ -13,6 +13,7 @@ vi.mock('expo-notifications', () => ({
   requestPermissionsAsync: vi.fn(async () => ({ granted: true })),
 }))
 vi.mock('@/state/snackbar', () => ({ showSnackbar: vi.fn() }))
+vi.mock('@/state/notification-privacy', () => ({ notificationDetailsHidden: vi.fn(async () => false) }))
 
 import {
   noteInteractionRequested,

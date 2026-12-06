@@ -24,6 +24,7 @@ import type {
   MobilePromptContent,
   MobileQueuePayload,
   MobileScheduleCreateRequest,
+  MobileScheduleDeleteInactiveResult,
   MobileScheduleDeliveryReceipt,
   MobileScheduleDeliveryRecord,
   MobileScheduleEntry,
@@ -118,21 +119,77 @@ export function mobileAuthorization(connection: Pick<MobileConnection, 'deviceId
   return `Bearer ${connection.deviceId}.${connection.accessToken}`
 }
 
+/**
+ * Whether a host is only reachable on this network: loopback, a private or
+ * link-local address, or carrier-grade NAT (Tailscale and similar).
+ *
+ * Plain http is accepted only for these. A public address must be https, because
+ * the pairing secret, the password and every bearer token travel over it.
+ *
+ * @param hostname - `URL.hostname`, with or without IPv6 brackets.
+ * @returns True for a host that is not on the public internet.
+ */
+export function isLocalNetworkHost(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+  if (host === '::1' || host.startsWith('fe80:') || /^f[cd][0-9a-f]{0,2}:/.test(host)) return true
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (v4 === null) return false
+  const a = Number(v4[1])
+  const b = Number(v4[2])
+  if ([a, b, Number(v4[3]), Number(v4[4])].some((octet) => octet > 255)) return false
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127)
+  )
+}
+
+/**
+ * Validates a gateway address before any secret is sent to it.
+ *
+ * Keeps a path prefix (a gateway may live under one) but drops credentials, the
+ * query and the fragment, which would otherwise corrupt every `${gatewayUrl}/v1/…`.
+ *
+ * @param raw - Address from the QR payload or the login form.
+ * @param invalidText - Chinese text for an address that does not parse.
+ * @returns The normalized base URL without a trailing slash.
+ * @throws {MobileApiError} When the address is invalid or is public plain http.
+ */
+export function normalizeGatewayUrl(raw: string, invalidText: string): string {
+  let parsed: URL
+  try {
+    parsed = new URL(raw.trim())
+  } catch (error) {
+    throw createError('protocol', invalidText, { rawMessage: rawMessage(error) }, false)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+    throw createError('protocol', invalidText, { rawMessage: `unsupported protocol ${parsed.protocol}` }, false)
+  if (parsed.protocol === 'http:' && !isLocalNetworkHost(parsed.hostname))
+    throw createError('protocol', message('errors.addressInsecure'), { rawMessage: 'public plain http' }, false)
+  parsed.username = ''
+  parsed.password = ''
+  parsed.search = ''
+  parsed.hash = ''
+  return parsed.toString().replace(/\/$/, '')
+}
+
+/** How far the phone's clock may trail or lead the desktop before a QR code is refused locally. */
+const PAIRING_CLOCK_SKEW_MS = 10 * 60 * 1_000
+
 /** Exchanges a desktop-issued short-lived QR payload for one durable mobile device credential. */
 export async function redeemMobilePairing(
   payload: MobilePairingQrPayload,
   options: RequestOptions = {},
 ): Promise<MobileConnection> {
-  let gatewayUrl: string
-  try {
-    const parsed = new URL(payload.gatewayUrl)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('unsupported protocol')
-    gatewayUrl = parsed.toString().replace(/\/$/, '')
-  } catch (error) {
-    throw createError('protocol', message('errors.qrGatewayInvalid'), { rawMessage: rawMessage(error) }, false)
-  }
+  const gatewayUrl = normalizeGatewayUrl(payload.gatewayUrl, message('errors.qrGatewayInvalid'))
   const expiresAt = Date.parse(payload.expiresAt)
-  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now())
+  // The desktop decides whether a code is still valid. The phone's clock may be off by
+  // minutes, so it rejects locally only a code that is clearly stale on any clock.
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() - PAIRING_CLOCK_SKEW_MS)
     throw createError('pairing-invalid', message('errors.pairingExpired'), {}, false)
   let result: Awaited<ReturnType<typeof requestJson>>
   try {
@@ -195,14 +252,7 @@ export async function authenticateMobilePassword(
   login: MobilePasswordLogin,
   options: RequestOptions = {},
 ): Promise<MobileConnection> {
-  let gatewayUrl: string
-  try {
-    const parsed = new URL(login.gatewayUrl)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('unsupported protocol')
-    gatewayUrl = parsed.toString().replace(/\/$/, '')
-  } catch (error) {
-    throw createError('protocol', message('errors.addressInvalid'), { rawMessage: rawMessage(error) }, false)
-  }
+  const gatewayUrl = normalizeGatewayUrl(login.gatewayUrl, message('errors.addressInvalid'))
   const password = login.password.trim()
   if (password === '') throw createError('credentials', message('errors.passwordRequired'), {}, false)
   let result: Awaited<ReturnType<typeof requestJson>>
@@ -255,20 +305,10 @@ export class MobileApi {
   /** @param connection - A desktop-issued device credential and Gateway URL. */
   constructor(connection: MobileConnection, options: RequestOptions = {}) {
     this.#options = options
-    let parsed: URL
-    try {
-      parsed = new URL(connection.gatewayUrl)
-    } catch (error) {
-      throw createError('unknown', message('errors.gatewayInvalid'), { rawMessage: rawMessage(error) }, false)
+    this.#connection = {
+      ...connection,
+      gatewayUrl: normalizeGatewayUrl(connection.gatewayUrl, message('errors.gatewayInvalid')),
     }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
-      throw createError(
-        'protocol',
-        message('errors.gatewayProtocol'),
-        { rawMessage: `unsupported protocol ${parsed.protocol}` },
-        false,
-      )
-    this.#connection = { ...connection, gatewayUrl: parsed.toString().replace(/\/$/, '') }
   }
 
   /** Binds read operations to the query or stream generation that owns them. */
@@ -310,6 +350,16 @@ export class MobileApi {
    */
   markSessionRead(sessionId: string): Promise<{ completionUnread: boolean; sessionId: string }> {
     return this.#post('/v1/sessions/read-state', { sessionId, read: true })
+  }
+
+  /**
+   * Revokes this phone's own credential on the desktop, for "forget this desktop".
+   *
+   * Without it the token stays valid on the desktop after the phone deletes it.
+   * Gateways before dsh-phone-access 0.1.13 answer 404; the caller ignores that.
+   */
+  revokeThisDevice(): Promise<{ revoked: boolean }> {
+    return this.#post<{ revoked: boolean }>('/v1/devices/self/revoke', {})
   }
 
   /** Creates a desktop-owned session, optionally in one existing workspace. */
@@ -495,6 +545,19 @@ export class MobileApi {
   async createSchedule(request: MobileScheduleCreateRequest): Promise<void> {
     const result = await this.#post<unknown>('/v1/schedules/create', { request })
     if (!isRecord(result)) throw createError('protocol', message('errors.responseInvalid'))
+  }
+
+  /** Removes all ended automation tasks through the desktop's atomic batch operation. */
+  async deleteInactiveSchedules(): Promise<MobileScheduleDeleteInactiveResult> {
+    const result = await this.#post<unknown>('/v1/schedules/delete-inactive', {})
+    if (
+      !isRecord(result) ||
+      typeof result.deleted !== 'number' ||
+      !Number.isSafeInteger(result.deleted) ||
+      result.deleted < 0
+    )
+      throw createError('protocol', message('errors.responseInvalid'))
+    return { deleted: result.deleted }
   }
 
   async updateSchedule(task: MobileScheduleEntry, action: 'pause' | 'resume' | 'delete'): Promise<void> {
@@ -829,16 +892,18 @@ function readGatewayFault(value: unknown): MobileGatewayFault['error'] | undefin
   return code !== undefined && message !== undefined ? { code, message } : undefined
 }
 
+/**
+ * Gateway codes that mean this phone's credential (or the typed password) was refused.
+ *
+ * Only these, on a 401, count as `credentials`: that kind makes the app delete its
+ * pairing. A 403 from Cloudflare or another proxy, or a 401 without a gateway
+ * envelope, says nothing about the device token and must not sign the phone out.
+ */
+const CREDENTIAL_FAULT_CODES = new Set(['unauthorized', 'device-unauthorized', 'credentials'])
+
 function errorKind(code: string | undefined, status: number): MobileApiErrorKind {
   const normalized = code?.toLowerCase()
-  if (
-    normalized === 'unauthorized' ||
-    normalized === 'forbidden' ||
-    normalized?.includes('credential') ||
-    status === 401 ||
-    status === 403
-  )
-    return 'credentials'
+  if (status === 401 && normalized !== undefined && CREDENTIAL_FAULT_CODES.has(normalized)) return 'credentials'
   if (normalized === 'pairing-not-found') return 'pairing-invalid'
   if (normalized === 'session-not-found' || normalized === 'not-found') return 'session-not-found'
   if (normalized === 'model-unavailable') return 'model-unavailable'
@@ -848,13 +913,9 @@ function errorKind(code: string | undefined, status: number): MobileApiErrorKind
   if (normalized === 'settings-rejected') return 'settings-rejected'
   if (normalized === 'settings-conflict') return 'settings-conflict'
   if (status === 404) return 'session-not-found'
-  if (
-    normalized === 'upstream-unavailable' ||
-    normalized === 'upstream-rejected' ||
-    status === 502 ||
-    status === 503 ||
-    status === 504
-  )
+  // The desktop answered and refused: not an outage, so it is not retried as one.
+  if (normalized === 'upstream-rejected') return 'http'
+  if (normalized === 'upstream-unavailable' || status === 502 || status === 503 || status === 504)
     return 'desktop-unavailable'
   if (normalized === 'bad-request' || (status >= 400 && status < 500)) return 'http'
   return status >= 400 ? 'http' : 'unknown'

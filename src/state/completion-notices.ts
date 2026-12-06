@@ -1,4 +1,5 @@
 import { awaySummary, type NoticeKind, noticeContent, noticeIdentifier, shouldNotice } from './notification-content'
+import { notificationDetailsHidden } from './notification-privacy'
 import { showSnackbar } from '@/state/snackbar'
 import { t as message } from '@/locale'
 
@@ -320,12 +321,15 @@ async function present(kind: NoticeKind, sessionId: string, detail?: string): Pr
   if (last !== undefined && now - last < KIND_QUIET_MS) return
   lastPresentedAt.set(kind, now)
   try {
+    // On the lock screen anyone can read a banner; with details hidden it names only
+    // the app and the state, never the conversation or its text.
+    const hidden = await notificationDetailsHidden()
     const engine = await loadNotifications()
     await engine.scheduleNotificationAsync({
       // Posting under a stable identifier replaces the conversation's previous notice of
       // the same kind instead of stacking a second banner for one turn.
       identifier: noticeIdentifier(sessionId, kind),
-      content: noticeContent(kind, sessionId, titles.get(sessionId), detail),
+      content: noticeContent(kind, sessionId, hidden ? undefined : titles.get(sessionId), hidden ? undefined : detail),
       trigger: null,
     })
   } catch {

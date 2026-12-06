@@ -17,7 +17,8 @@ export async function consumeEventStream(
     signal,
   })
   if (signal.aborted) return
-  if (!response.ok || response.body === null) throw new MobileEventStreamError(response.status)
+  if (!response.ok) throw new MobileEventStreamError(response.status, await readFaultCode(response.body))
+  if (response.body === null) throw new MobileEventStreamError(response.status)
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
@@ -50,6 +51,43 @@ export async function consumeEventStream(
     signal.removeEventListener('abort', cancel)
     await reader.cancel().catch(() => undefined)
     reader.releaseLock()
+  }
+}
+
+/** Largest error body read to find the gateway's fault code. */
+const FAULT_BODY_LIMIT = 16 * 1024
+
+/**
+ * Read the gateway fault code from a refused stream's body.
+ *
+ * @param body - Response body, or null when there was none.
+ * @returns The lower-cased `error.code`, or undefined when the body is not a gateway fault.
+ */
+async function readFaultCode(body: Response['body']): Promise<string | undefined> {
+  if (body === null) return undefined
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  try {
+    while (text.length < FAULT_BODY_LIMIT) {
+      const { done, value } = await reader.read()
+      if (done) break
+      text += decoder.decode(value, { stream: true })
+    }
+  } catch {
+    return undefined
+  } finally {
+    void reader.cancel().catch(() => undefined)
+  }
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (parsed === null || typeof parsed !== 'object') return undefined
+    const error = (parsed as { error?: unknown }).error
+    if (error === null || typeof error !== 'object') return undefined
+    const code = (error as { code?: unknown }).code
+    return typeof code === 'string' ? code.toLowerCase() : undefined
+  } catch {
+    return undefined
   }
 }
 

@@ -37,7 +37,7 @@ The full component diagram is in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 **Requirements:** Node 22, pnpm, Xcode for iOS development, and a running desktop app with Mobile Gateway enabled.
 
-The desktop gateway must be `dsh-phone-access >= 0.1.9`. That release follows the Desktop 0.2.2-rc.1 wire: the control stream carries projection-only baselines with `changes[]` frames, `subagents/interruptByParent` became `interruptByUser`, and the `subagents/list` Remote is gone. Pairing this client with 0.1.8 makes the sub-agent roster fail, and queue and job snapshots stay empty because no Desktop release ever sent them on the control stream.
+The desktop needs the `dsh-phone-access` plugin (source: the sibling `dsh-mobile-bridge` repository). Use **0.1.13 or newer**: older versions still work, but "Forget this desktop" cannot revoke the token on the desktop. Versions before 0.1.9 do not match the current Desktop wire (sub-agent roster, queue and job snapshots fail).
 
 ```bash
 pnpm install
@@ -91,7 +91,7 @@ If the Gateway reports an expired or revoked device, create a new QR code in the
 | `src/api/` | Gateway API client and connection persistence. |
 | `src/components/` | Reusable native UI, conversation, drawer, and sync components. |
 | `src/state/` | React Query-facing selection and sync state. |
-| `src/shared/dsh-presentation.ts` | Local presentation and event-projection contract. |
+| `src/shared/dsh-presentation.ts` | Event and presentation types shared across the app. |
 | `tests/` | API, routing, synchronization, and UI-logic regression tests. |
 | `ios/`, `android/` | Native projects for development builds. |
 
@@ -100,6 +100,15 @@ If the Gateway reports an expired or revoked device, create a new QR code in the
 This repository contains a pnpm-managed `expo-modules-jsi` compatibility patch for the current Xcode 26.0.1 / Swift 6.2 toolchain. The patch targets `expo-modules-jsi@57.1.3` and is applied automatically by `pnpm install`; do not edit `node_modules` manually. After a fresh native dependency install, run `cd ios && pod install` before `pnpm ios` if CocoaPods has not already been run.
 
 After any dependency change, including JavaScript-only peer dependency changes, rerun `cd ios && pod install` before an Xcode build or release archive. pnpm can change virtual-directory paths without changing package versions; Pods records those paths. Commit the resulting `ios/Podfile.lock` changes together with `pnpm-lock.yaml`. A successful Expo JavaScript export does not validate native Pod paths.
+
+## Security
+
+- **Gateway addresses**: a public address must use https. Plain http is accepted only for local-network hosts (127.x, 10.x, 172.16–31.x, 192.168.x, 100.64–127.x, `.local`). The check runs before the pairing secret or password is sent.
+- **Credentials** live in the system keychain (SecureStore). "Forget this desktop" also asks the desktop to revoke the token.
+- **Notifications**: Settings → General → 通知内容 → 只显示状态 hides session titles and text from the lock screen.
+- **Permissions**: whether the phone may switch to 完全访问 is decided on the desktop (手机访问 → 提升权限), not by this app.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## Contract and contribution rules
 
