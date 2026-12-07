@@ -174,6 +174,13 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
     // it so titles line up under the workspace names whether or not the row has
     // a state to print.
     sessionStatus: { alignItems: 'center', flexShrink: 0, height: 20, justifyContent: 'center', width: 16 },
+    unreadDot: {
+      backgroundColor: theme.colors.accent,
+      borderRadius: theme.radius.pill,
+      height: 7,
+      width: 7,
+    },
+    unreadDotFailed: { backgroundColor: theme.colors.danger },
     sessionTitle: { color: theme.colors.ink, flex: 1, fontSize: 14, lineHeight: 20, marginLeft: 4, marginRight: 6 },
     // `.rowResting`: the relative time in the caption tier at the row's right.
     // A count of running sub-agents, small enough to sit between the title and the clock.

@@ -255,3 +255,79 @@ function leadPinned(ids: readonly string[], pinned: ReadonlySet<string> | undefi
   if (pinned === undefined || pinned.size === 0) return [...ids]
   return [...ids].sort((a, b) => (pinned.has(a) ? 0 : 1) - (pinned.has(b) ? 0 : 1))
 }
+
+/**
+ * Computes the `beforeSessionId` argument for desktop `workspace/insertSessionBefore`
+ * after a manual session move inside a workspace.
+ *
+ * @param workspaces - Current desktop workspace list.
+ * @param orders - Next manual drawer orders.
+ * @param groupBy - Current drawer grouping mode.
+ * @param sessionId - Moved session id.
+ * @returns Workspace id and insertion anchor (`undefined` moves to tail), or `undefined` outside a workspace.
+ */
+export function workspaceSessionReorderTarget(
+  workspaces: readonly MobileWorkspace[],
+  orders: Readonly<Record<string, readonly string[]>>,
+  groupBy: DrawerGrouping,
+  sessionId: string,
+): { beforeSessionId: string | undefined; workspaceId: string } | undefined {
+  if (groupBy === 'flat') return undefined
+  const workspace = workspaceForSession(workspaces, sessionId)
+  if (workspace === undefined) return undefined
+  const order = orders[workspace.workspaceId]
+  if (order === undefined) return undefined
+  const index = order.indexOf(sessionId)
+  if (index < 0) return undefined
+  const memberSet = new Set(workspace.sessionIds)
+  const beforeSessionId = order.slice(index + 1).find((candidate) => memberSet.has(candidate))
+  return { workspaceId: workspace.workspaceId, beforeSessionId }
+}
+
+/**
+ * Computes the `beforeWorkspaceId` argument for desktop `workspace/insertBefore`
+ * when moving a workspace up or down among its visible siblings.
+ *
+ * @param workspaces - Current desktop workspace list.
+ * @param groupBy - Current drawer grouping mode.
+ * @param workspaceId - Workspace to move.
+ * @param direction - `-1` for up, `1` for down.
+ * @returns Insertion anchor (`undefined` moves to tail), or `undefined` when at boundary.
+ */
+export function workspaceReorderTarget(
+  workspaces: readonly MobileWorkspace[],
+  groupBy: DrawerGrouping,
+  workspaceId: string,
+  direction: -1 | 1,
+): { beforeWorkspaceId: string | undefined } | undefined {
+  if (groupBy === 'flat') return undefined
+  if (groupBy === 'workspace') {
+    const index = workspaces.findIndex((item) => item.workspaceId === workspaceId)
+    if (index < 0) return undefined
+    if (direction === -1) {
+      if (index === 0) return undefined
+      return { beforeWorkspaceId: workspaces[index - 1]?.workspaceId }
+    }
+    if (index >= workspaces.length - 1) return undefined
+    return { beforeWorkspaceId: workspaces[index + 2]?.workspaceId }
+  }
+  const hierarchy = workspaceHierarchy(workspaces)
+  const node = hierarchy.find((item) => item.workspace.workspaceId === workspaceId)
+  if (node === undefined) return undefined
+  const parentId = node.ancestors[node.ancestors.length - 1]
+  const siblings = hierarchy
+    .filter((item) => item.ancestors[item.ancestors.length - 1] === parentId)
+    .map((item) => item.workspace)
+  const siblingIndex = siblings.findIndex((item) => item.workspaceId === workspaceId)
+  if (siblingIndex < 0) return undefined
+  if (direction === -1) {
+    if (siblingIndex === 0) return undefined
+    return { beforeWorkspaceId: siblings[siblingIndex - 1]?.workspaceId }
+  }
+  if (siblingIndex >= siblings.length - 1) return undefined
+  const afterNextSibling = siblings[siblingIndex + 2]?.workspaceId
+  if (afterNextSibling !== undefined) return { beforeWorkspaceId: afterNextSibling }
+  const nextSiblingId = siblings[siblingIndex + 1]?.workspaceId
+  const flatNextIndex = workspaces.findIndex((item) => item.workspaceId === nextSiblingId)
+  return { beforeWorkspaceId: flatNextIndex >= 0 ? workspaces[flatNextIndex + 1]?.workspaceId : undefined }
+}

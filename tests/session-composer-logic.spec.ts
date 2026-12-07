@@ -109,3 +109,43 @@ describe('session composer projections', () => {
     expect(streamDropped({ hasConnection: false, status: 'disconnected' })).toBe(false)
   })
 })
+
+describe('composerPrimaryAction continuation mode', () => {
+  it('exposes continue when idle, empty, and canContinue is true', () => {
+    expect(
+      composerPrimaryAction({
+        canContinue: true,
+        cancelling: false,
+        continuing: false,
+        disabled: false,
+        hasText: false,
+        running: false,
+        sending: false,
+      }),
+    ).toEqual({ busy: false, disabled: false, kind: 'continue' })
+  })
+
+  it('yields to draft send as soon as text is entered or while offline', () => {
+    expect(
+      composerPrimaryAction({
+        canContinue: true,
+        cancelling: false,
+        disabled: false,
+        hasText: true,
+        running: false,
+        sending: false,
+      }),
+    ).toEqual({ busy: false, disabled: false, kind: 'send' })
+    expect(
+      composerPrimaryAction({
+        canContinue: true,
+        cancelling: false,
+        disabled: false,
+        hasText: false,
+        offline: true,
+        running: false,
+        sending: false,
+      }),
+    ).toEqual({ busy: false, disabled: true, kind: 'continue' })
+  })
+})

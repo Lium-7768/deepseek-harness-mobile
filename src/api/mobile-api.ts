@@ -8,6 +8,8 @@ import type {
   MobileAccountProfile,
   MobileAccountWallet,
   MobileCommandDescriptor,
+  MobileCommandExecutionResult,
+  MobileCommandSubmitAttachment,
   MobileConnection,
   MobileFeedbackDeleteResult,
   MobileFeedbackListResult,
@@ -43,6 +45,7 @@ import type {
   MobileSettingsPayload,
   MobileSettingsUpdatePayload,
   MobileSubagentCatalogPayload,
+  MobileWorkspace,
   PendingInteractionsPayload,
   SessionEventsPayload,
   SessionHistoryPayload,
@@ -348,8 +351,8 @@ export class MobileApi {
    * @param sessionId - Conversation the reader opened.
    * @returns The Host's resulting unread flag for that conversation.
    */
-  markSessionRead(sessionId: string): Promise<{ completionUnread: boolean; sessionId: string }> {
-    return this.#post('/v1/sessions/read-state', { sessionId, read: true })
+  markSessionRead(sessionId: string, read = true): Promise<{ completionUnread: boolean; sessionId: string }> {
+    return this.#post('/v1/sessions/read-state', { sessionId, read })
   }
 
   /**
@@ -397,6 +400,31 @@ export class MobileApi {
   /** Renames one desktop-owned workspace without changing its directory path. */
   renameWorkspace(workspaceId: string, title: string): Promise<{ workspace: unknown }> {
     return this.#post(`/v1/workspaces/${encodeURIComponent(workspaceId)}/rename`, { title })
+  }
+
+  /** Registers a desktop directory path as a workspace when the gateway permits full access. */
+  createWorkspace(path: string): Promise<{ created: boolean; workspace: MobileWorkspace }> {
+    return this.#post('/v1/workspaces/create', { path })
+  }
+
+  /** Reorders one workspace before another workspace, or to the end when `beforeWorkspaceId` is omitted. */
+  reorderWorkspace(workspaceId: string, beforeWorkspaceId?: string): Promise<{ workspaceIds: string[] }> {
+    return this.#post('/v1/workspaces/reorder', {
+      workspaceId,
+      ...(beforeWorkspaceId === undefined ? {} : { beforeWorkspaceId }),
+    })
+  }
+
+  /** Reorders one session inside a workspace, or to the end when `beforeSessionId` is omitted. */
+  reorderWorkspaceSession(
+    workspaceId: string,
+    sessionId: string,
+    beforeSessionId?: string,
+  ): Promise<{ workspace: MobileWorkspace }> {
+    return this.#post(`/v1/workspaces/${encodeURIComponent(workspaceId)}/sessions/reorder`, {
+      sessionId,
+      ...(beforeSessionId === undefined ? {} : { beforeSessionId }),
+    })
   }
 
   /** Removes one desktop workspace registration while preserving its directory and session logs. */
@@ -725,6 +753,23 @@ export class MobileApi {
       content,
       ...(mode === undefined ? {} : { mode }),
     })
+  }
+
+  /** Adjudicates a leading slash command on the desktop; unregistered names return `{ executed: false }`. */
+  executeCommand(
+    sessionId: string,
+    line: string,
+    attachments?: readonly MobileCommandSubmitAttachment[],
+  ): Promise<MobileCommandExecutionResult> {
+    return this.#post(`/v1/sessions/${encodeURIComponent(sessionId)}/commands/execute`, {
+      line,
+      ...(attachments === undefined || attachments.length === 0 ? {} : { attachments }),
+    })
+  }
+
+  /** Requests empty-content continuation of a failed or max-tokens turn when `continuationSeq` is active. */
+  continueSession(sessionId: string): Promise<{ accepted: boolean }> {
+    return this.#post(`/v1/sessions/${encodeURIComponent(sessionId)}/continue`, {})
   }
 
   /** Requests cancellation of the selected DSH session. */

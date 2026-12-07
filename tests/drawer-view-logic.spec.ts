@@ -8,6 +8,8 @@ import {
   reconcileDrawerOrder,
   sanitizeDrawerSearch,
   workspaceHierarchy,
+  workspaceReorderTarget,
+  workspaceSessionReorderTarget,
 } from '@/components/drawer-view-logic'
 import { sessionRows, visibleWorkspaceRows } from '@/components/session-drawer-logic'
 
@@ -171,5 +173,30 @@ describe('desktop drawer view and search behavior', () => {
       new Set(),
     ).visibleRows
     expect(rows.map((row) => row.key)).toEqual(['workspace:project', 'session:one', 'session:two'])
+    expect(workspaceSessionReorderTarget(workspaces, moved, 'workspace', 'one')).toEqual({
+      workspaceId: 'project',
+      beforeSessionId: 'archived',
+    })
+    expect(workspaceSessionReorderTarget(workspaces, moved, 'workspace', 'two')).toEqual({
+      workspaceId: 'project',
+      beforeSessionId: undefined,
+    })
+    expect(workspaceSessionReorderTarget(workspaces, moved, 'flat', 'one')).toBeUndefined()
+  })
+
+  it('computes workspace insertion anchors across flat and nested workspace groupings', () => {
+    const list = [
+      { workspaceId: 'a', title: 'A', path: '/a', sessionIds: [] },
+      { workspaceId: 'a-child', title: 'A Child', path: '/a/sub', sessionIds: [] },
+      { workspaceId: 'b', title: 'B', path: '/b', sessionIds: [] },
+      { workspaceId: 'c', title: 'C', path: '/c', sessionIds: [] },
+    ]
+    expect(workspaceReorderTarget(list, 'workspace', 'a', -1)).toBeUndefined()
+    expect(workspaceReorderTarget(list, 'workspace', 'b', -1)).toEqual({ beforeWorkspaceId: 'a-child' })
+    expect(workspaceReorderTarget(list, 'workspace', 'b', 1)).toEqual({ beforeWorkspaceId: undefined })
+    expect(workspaceReorderTarget(list, 'workspace-tree', 'b', -1)).toEqual({ beforeWorkspaceId: 'a' })
+    expect(workspaceReorderTarget(list, 'workspace-tree', 'a', 1)).toEqual({ beforeWorkspaceId: 'c' })
+    expect(workspaceReorderTarget(list, 'workspace-tree', 'a-child', -1)).toBeUndefined()
+    expect(workspaceReorderTarget(list, 'workspace-tree', 'a-child', 1)).toBeUndefined()
   })
 })

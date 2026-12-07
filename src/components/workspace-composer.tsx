@@ -63,7 +63,10 @@ type Props = {
   busyEnter?: 'queue' | 'steer'
   draftScope?: string
   agentPreset?: string
+  /** True when the desktop reports a continuable failed or max-tokens turn. */
+  canContinue?: boolean
   cancelling?: boolean
+  continuing?: boolean
   disabled?: boolean
   /** The event stream is down: drafting stays open, sending does not. */
   offline?: boolean
@@ -73,6 +76,10 @@ type Props = {
   header?: React.ReactNode
   model?: MobileModelSelection
   onCancel?: () => void
+  /** Continues a failed or truncated turn from an empty composer. */
+  onContinue?: () => void
+  /** Executes `/plan off` directly through desktop `commands/execute` when provided. */
+  onExitPlan?: () => Promise<void>
   /** Opens the goal surface; omission hides that menu row. */
   onOpenGoal?: () => void
   /** Commits one permission preset; omission locks the picker. */
@@ -121,13 +128,17 @@ type Props = {
 export function WorkspaceComposer({
   agentPreset,
   busyEnter = 'queue',
+  canContinue = false,
   cancelling = false,
+  continuing = false,
   disabled = false,
   offline = false,
   footer,
   header,
   model,
   onCancel,
+  onContinue,
+  onExitPlan,
   onOpenGoal,
   onSelectMode,
   onSelectModel,
@@ -174,7 +185,16 @@ export function WorkspaceComposer({
   const modelTriggerRef = useRef<View>(null)
   const sendingRef = useRef(false)
   const hasContent = text.trim() !== '' || draftImages.length > 0
-  const action = composerPrimaryAction({ cancelling, disabled, hasText: hasContent, offline, running, sending })
+  const action = composerPrimaryAction({
+    canContinue: canContinue && onContinue !== undefined,
+    cancelling,
+    continuing,
+    disabled,
+    hasText: hasContent,
+    offline,
+    running,
+    sending,
+  })
   const send = async (): Promise<void> => {
     const value = text.trim()
     if (sendingRef.current || action.kind !== 'send' || action.disabled || !hasContent) return
@@ -308,8 +328,8 @@ export function WorkspaceComposer({
     permissions === undefined
       ? message('session.permissionWorkspaceBadge')
       : permissionLabel(permissions.currentValue, permissions)
-  const controlsDisabled = disabled || sending || cancelling || selectionPending
-  const submitting = sending || cancelling || selectionPending
+  const controlsDisabled = disabled || sending || cancelling || continuing || selectionPending
+  const submitting = sending || cancelling || continuing || selectionPending
 
   // The three pickers print the same rows the Web's `Menu` primitive does: the
   // projection's own options, with the current value checked.
@@ -548,7 +568,8 @@ export function WorkspaceComposer({
                   locked={controlsDisabled}
                   onExit={async () => {
                     try {
-                      await onSend([{ type: 'text', text: '/plan off' }])
+                      if (onExitPlan !== undefined) await onExitPlan()
+                      else await onSend([{ type: 'text', text: '/plan off' }])
                       return null
                     } catch (reason) {
                       return reason instanceof Error ? reason.message : String(reason)
@@ -631,6 +652,29 @@ export function WorkspaceComposer({
                     <ActivityIndicator color={theme.colors.onBrand} />
                   ) : (
                     <NativeIcon name="stop-fill" size={16} color={theme.colors.onBrand} />
+                  )}
+                </Pressable>
+              ) : onContinue !== undefined && action.kind === 'continue' ? (
+                <Pressable
+                  android_ripple={{ borderless: false }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    offline
+                      ? message('composer.offlineSendLabel')
+                      : action.busy
+                        ? message('composer.continuingGenerating')
+                        : message('composer.continueGenerating')
+                  }
+                  accessibilityState={{ busy: action.busy, disabled: action.disabled }}
+                  disabled={action.disabled}
+                  hitSlop={5}
+                  onPress={onContinue}
+                  style={[s.send, action.disabled && s.sendDisabled]}
+                >
+                  {action.busy ? (
+                    <ActivityIndicator color={theme.colors.onAccent} />
+                  ) : (
+                    <NativeIcon name="play-outline" size={16} color={theme.colors.onAccent} />
                   )}
                 </Pressable>
               ) : (

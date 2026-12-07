@@ -1,5 +1,6 @@
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
+import { AddWorkspaceSheet } from '@/components/add-workspace-sheet'
 import { ConfirmSheet } from '@/components/confirm-sheet'
 import { tapFeedback, warnFeedback } from '@/components/haptics'
 import { DrawerViewMenu } from '@/components/drawer-view-menu'
@@ -9,6 +10,8 @@ import {
   drawerViewRows,
   initialDrawerOrders,
   moveDrawerSession,
+  workspaceReorderTarget,
+  workspaceSessionReorderTarget,
 } from '@/components/drawer-view-logic'
 import { defaultDrawerView, useDrawerViewStore } from '@/state/drawer-view'
 import { showSnackbar } from '@/state/snackbar'
@@ -20,7 +23,7 @@ import { runningSubagentCounts, sessionDisplayTitle, sessionIdFromRoute } from '
 import { makeSessionDrawerStyles } from '@/components/session-drawer-styles'
 import { shareSessionLog } from '@/export/session-log-share'
 import { format, t as message } from '@/locale'
-import { setConversationCovered } from '@/state/completion-notices'
+import { noteReadState, setConversationCovered } from '@/state/completion-notices'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
 import { useSessionSelectionStore } from '@/state/session-selection'
@@ -71,6 +74,8 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedText(search.trim(), 250)
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [addWorkspaceOpen, setAddWorkspaceOpen] = useState(false)
+  const [addingWorkspace, setAddingWorkspace] = useState(false)
 
   const [collapsedWorkspaceKeys, setCollapsedWorkspaceKeys] = useState<Set<string>>(() => new Set())
   const [expandedWorkspaceSessionKeys, setExpandedWorkspaceSessionKeys] = useState<Set<string>>(() => new Set())
@@ -156,7 +161,36 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
     })
   }
   const moveSession = (id: string, direction: -1 | 1): void => {
-    updateView(scope, { orders: moveDrawerSession(allSessions, workspaces, archivedSessionIds, view, id, direction) })
+    const nextOrders = moveDrawerSession(allSessions, workspaces, archivedSessionIds, view, id, direction)
+    if (nextOrders === view.orders) return
+    updateView(scope, { orders: nextOrders })
+    const target = workspaceSessionReorderTarget(workspaces, nextOrders, groupBy, id)
+    if (target === undefined || connection === undefined) return
+    void new MobileApi(connection)
+      .reorderWorkspaceSession(target.workspaceId, id, target.beforeSessionId)
+      .then(async (updated) => {
+        updateView(scope, {
+          orders: {
+            ...(useDrawerViewStore.getState().views[scope]?.orders ?? nextOrders),
+            [target.workspaceId]: updated.workspace.sessionIds,
+          },
+        })
+        await refreshSessions()
+      })
+      .catch((error) =>
+        Alert.alert(message('drawer.reorderFailed'), error instanceof Error ? error.message : message('common.retry')),
+      )
+  }
+  const moveWorkspace = async (workspaceId: string, direction: -1 | 1): Promise<void> => {
+    const target = workspaceReorderTarget(workspaces, groupBy, workspaceId, direction)
+    if (target === undefined) return
+    try {
+      await new MobileApi(requireConnection(connection)).reorderWorkspace(workspaceId, target.beforeWorkspaceId)
+      tapFeedback()
+      await refreshSessions()
+    } catch (error) {
+      Alert.alert(message('drawer.reorderFailed'), error instanceof Error ? error.message : message('common.retry'))
+    }
   }
 
   // The vendored drawer only honours CLOSE_DRAWER when it is addressed to the
@@ -233,9 +267,12 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
       queryClient.invalidateQueries({ queryKey: queryKeys.sessionList(connection?.gatewayUrl, connection?.deviceId) }),
     ])
   }
-  const createSession = async (): Promise<void> => {
+  const createSession = async (workspaceId?: string): Promise<void> => {
     try {
-      const created = await new MobileApi(requireConnection(connection)).createSession()
+      const created = await new MobileApi(requireConnection(connection)).createSession(
+        workspaceId === undefined ? {} : { workspaceId },
+      )
+      if (workspaceId !== undefined) setExpandedWorkspaceId(undefined)
       await refreshSessions()
       openSession(created.sessionId)
     } catch (error) {
@@ -243,6 +280,25 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
         message('drawer.newSessionFailedTitle'),
         error instanceof Error ? error.message : message('common.retry'),
       )
+    }
+  }
+  const addWorkspace = async (path: string): Promise<void> => {
+    if (!path.trim()) {
+      Alert.alert(message('drawer.addWorkspaceFailed'), message('drawer.addWorkspaceEmpty'))
+      return
+    }
+    setAddingWorkspace(true)
+    try {
+      await new MobileApi(requireConnection(connection)).createWorkspace(path.trim())
+      setAddWorkspaceOpen(false)
+      await refreshSessions()
+    } catch (error) {
+      Alert.alert(
+        message('drawer.addWorkspaceFailed'),
+        error instanceof Error ? error.message : message('common.retry'),
+      )
+    } finally {
+      setAddingWorkspace(false)
     }
   }
   const forkSession = async (sessionId: string): Promise<void> => {
@@ -364,6 +420,20 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
       )
     }
   }
+  const toggleSessionReadState = async (session: SessionSummary): Promise<void> => {
+    const markRead = session.completionUnread === true
+    try {
+      const updated = await new MobileApi(requireConnection(connection)).markSessionRead(session.sessionId, markRead)
+      noteReadState([updated])
+      tapFeedback()
+      await refreshSessions()
+    } catch (error) {
+      Alert.alert(
+        message('drawer.markReadStateFailed'),
+        error instanceof Error ? error.message : message('common.retry'),
+      )
+    }
+  }
   const copySessionId = async (session: SessionSummary): Promise<void> => {
     await Clipboard.setStringAsync(session.sessionId)
     tapFeedback()
@@ -451,6 +521,20 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                     {groupBy === 'flat' ? message('drawer.sessions') : message('drawer.workspaces')}
                   </Text>
                   <View style={styles.workspaceActions}>
+                    {query.data?.allowFullAccess === true ? (
+                      <Pressable
+                        android_ripple={{ borderless: false }}
+                        accessibilityRole="button"
+                        accessibilityLabel={message('drawer.addWorkspace')}
+                        onPress={() => {
+                          Keyboard.dismiss()
+                          setAddWorkspaceOpen(true)
+                        }}
+                        style={({ pressed }) => [styles.actionIcon, pressed && styles.pressed]}
+                      >
+                        <NativeIcon name="project-add-outline" size={16} color={theme.colors.inkMuted} />
+                      </Pressable>
+                    ) : null}
                     <Pressable
                       android_ripple={{ borderless: false }}
                       accessibilityRole="button"
@@ -583,6 +667,32 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                             style={styles.sessionActions}
                           >
                             <NativeListRow
+                              title={message('drawer.newSessionInWorkspace')}
+                              accessibilityRole="button"
+                              onPress={() => void createSession(item.workspace?.workspaceId)}
+                              right={<NativeIcon name="new-chat-outline" size={18} color={theme.colors.inkMuted} />}
+                            />
+                            {workspaceReorderTarget(workspaces, groupBy, item.workspace.workspaceId, -1) !==
+                            undefined ? (
+                              <NativeListRow
+                                title={message('drawer.moveWorkspaceUp')}
+                                accessibilityRole="button"
+                                onPress={() => void moveWorkspace(item.workspace?.workspaceId ?? '', -1)}
+                                right={<NativeIcon name="chevron-up-outline" size={18} color={theme.colors.inkMuted} />}
+                              />
+                            ) : null}
+                            {workspaceReorderTarget(workspaces, groupBy, item.workspace.workspaceId, 1) !==
+                            undefined ? (
+                              <NativeListRow
+                                title={message('drawer.moveWorkspaceDown')}
+                                accessibilityRole="button"
+                                onPress={() => void moveWorkspace(item.workspace?.workspaceId ?? '', 1)}
+                                right={
+                                  <NativeIcon name="chevron-down-outline" size={18} color={theme.colors.inkMuted} />
+                                }
+                              />
+                            ) : null}
+                            <NativeListRow
                               title={message('drawer.renameWorkspace')}
                               accessibilityRole="button"
                               onPress={() => {
@@ -647,6 +757,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                           archived={archivedSessionIds.has(item.session.sessionId)}
                           pinned={pinnedSessionIds.has(item.session.sessionId)}
                           onTogglePin={() => void togglePin(item.session)}
+                          onToggleUnread={() => void toggleSessionReadState(item.session)}
                           onCopyId={() => void copySessionId(item.session)}
                           subagentsRunning={runningSubagents.get(item.session.sessionId) ?? 0}
                           onRestore={() => void restoreSession(item.session.sessionId)}
@@ -689,6 +800,12 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
           />
         ) : null}
       </View>
+      <AddWorkspaceSheet
+        open={addWorkspaceOpen}
+        submitting={addingWorkspace}
+        onCancel={() => setAddWorkspaceOpen(false)}
+        onSubmit={(path) => void addWorkspace(path)}
+      />
       <ConfirmSheet
         open={confirm !== undefined}
         title={

@@ -1,4 +1,6 @@
 import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
+import { submitSessionInput } from '@/components/command-submit-logic'
+import { showSnackbar } from '@/state/snackbar'
 import { queryKeys } from '@/api/query-keys'
 import { sessionEventsOptions, sessionPreviewOptions } from '@/api/session-query-options'
 import { NativeBrandMark } from '@/components/native-brand-mark'
@@ -129,22 +131,29 @@ export default function WorkspaceScreen(): React.JSX.Element {
       targetConnection: NonNullable<typeof connection>
       targetSessionId: string
     }) => {
-      await new MobileApi(targetConnection).sendMessage(targetSessionId, content)
-      return targetSessionId
+      const outcome = await submitSessionInput(new MobileApi(targetConnection), targetSessionId, content)
+      return { outcome, targetSessionId }
     },
-    onSuccess: (targetSessionId) => {
-      void requestCompletionPermission()
-      queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(targetSessionId), (current) => ({
-        ...current,
-        since: current?.since ?? 0,
-        items: current?.items ?? [],
-        status: 'running',
-      }))
+    onSuccess: ({ outcome, targetSessionId }) => {
+      if (outcome.kind === 'command') {
+        if (outcome.text && outcome.text.trim()) showSnackbar(outcome.text.trim())
+      } else {
+        void requestCompletionPermission()
+        queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(targetSessionId), (current) => ({
+          ...current,
+          since: current?.since ?? 0,
+          items: current?.items ?? [],
+          status: 'running',
+        }))
+      }
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(targetSessionId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents(targetSessionId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionModels(targetSessionId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal(targetSessionId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionQueue(targetSessionId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionJobs(targetSessionId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionList() }),
       ])
       router.push({ pathname: '/session/[sessionId]', params: { sessionId: targetSessionId } })
     },

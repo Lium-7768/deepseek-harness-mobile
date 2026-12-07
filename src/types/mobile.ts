@@ -28,6 +28,19 @@ export type MobilePromptContentPart =
 
 export type MobilePromptContent = MobilePromptContentPart[]
 
+/** One attachment submitted alongside a slash command execution request. */
+export type MobileCommandSubmitAttachment =
+  { kind: 'image'; mediaType: MobileImageMediaType; data: string } | { kind: 'file'; path: string; name: string }
+
+/** Outcome returned by `/v1/sessions/:id/commands/execute`. */
+export type MobileCommandExecutionResult =
+  | { executed: false }
+  | {
+      executed: true
+      commandId: string
+      result: { kind: 'success' | 'error'; text?: string; sourceEventSeq?: number }
+    }
+
 /** One host-owned pending inbox item projected from a DSH `session/queue` mux frame. */
 export interface MobileQueueItem {
   id: string
@@ -68,6 +81,8 @@ export interface SessionSummary {
   completionUnread?: boolean
   /** The unacknowledged turn ended with an execution error. */
   completionFailed?: boolean
+  /** Sequence number of a failed or truncated turn eligible for empty-content continuation. */
+  continuationSeq?: number | null
   [key: string]: unknown
 }
 
@@ -85,6 +100,8 @@ export interface SessionListPayload {
   archivedSessionIds: string[]
   /** Sessions the desktop pinned; they lead their section in the drawer. */
   pinnedSessionIds?: string[]
+  /** Whether the desktop Mobile Gateway allows full-access operations such as registering arbitrary workspace paths. */
+  allowFullAccess?: boolean
 }
 
 /** Lightweight desktop running-session snapshot used only to establish live event subscriptions. */

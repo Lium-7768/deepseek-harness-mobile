@@ -148,7 +148,17 @@ export default function SessionScreen(): React.JSX.Element {
   const sessionTitle = sessionDisplayTitle(activeSession)
   const busyEnterRef = useRef(busyEnter)
   busyEnterRef.current = busyEnter
-  const { branch, send, updateQueue, cancel, goalMutation, createGoalMutation, interruptSubagent } = useSessionActions(
+  const {
+    branch,
+    send,
+    continueTurn,
+    exitPlan,
+    updateQueue,
+    cancel,
+    goalMutation,
+    createGoalMutation,
+    interruptSubagent,
+  } = useSessionActions(
     client,
     sessionId,
     () => {
@@ -528,6 +538,13 @@ export default function SessionScreen(): React.JSX.Element {
   const todos = todoFromProjection(history.data?.projections?.values)
   const queuedCount = queue.data?.items.filter((item) => item.placement === 'queued').length ?? 0
   const plan = planFromProjection(history.data?.projections?.values)
+  const projectedContinuation = history.data?.projections?.values?.conversationContinuation
+  const continuationSeq =
+    typeof projectedContinuation === 'number'
+      ? projectedContinuation
+      : projectedContinuation === null
+        ? null
+        : (activeSession?.continuationSeq ?? null)
   const reportedStatus = events.data?.status ?? message('conversation.connecting')
   const running =
     reportedStatus === 'running' ||
@@ -862,6 +879,10 @@ export default function SessionScreen(): React.JSX.Element {
                 placeholder={message('conversation.composerPlaceholder')}
                 onSend={(content) => send.mutateAsync(content).then(() => undefined)}
                 onCancel={() => cancel.mutate()}
+                canContinue={continuationSeq !== null && queuedCount === 0 && actions === 0}
+                continuing={continueTurn.isPending}
+                onContinue={() => continueTurn.mutate()}
+                onExitPlan={() => exitPlan.mutateAsync().then(() => undefined)}
                 commands={commands.data}
                 skills={skills.data}
                 lookupReferences={lookupReferences}

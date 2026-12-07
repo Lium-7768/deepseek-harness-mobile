@@ -265,3 +265,18 @@ export function readModelSelection(value: unknown): NativeModelSelection | undef
   const model = readString(record?.model)
   return provider === undefined || model === undefined ? undefined : { provider, model }
 }
+
+export function readDefaultModelConfig(
+  value: unknown,
+): (NativeModelSelection & { reasoningEffort?: string }) | undefined {
+  const record = readRecord(value)
+  const provider = readString(record?.provider)
+  const model = readString(record?.model)
+  if (provider === undefined || model === undefined) return undefined
+  const reasoningEffort = readString(record?.reasoningEffort)
+  return {
+    provider,
+    model,
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+  }
+}

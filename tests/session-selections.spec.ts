@@ -54,6 +54,7 @@ const permissions = {
 }
 const createState = () => ({
   client: {
+    executeCommand: vi.fn().mockResolvedValue({ executed: true, commandId: 'cmd-1', result: { kind: 'success' } }),
     sendMessage: vi.fn().mockResolvedValue({}),
     selectSessionModel: vi.fn().mockResolvedValue({}),
     selectSessionPreset: vi.fn().mockResolvedValue({}),
@@ -85,18 +86,16 @@ describe('production session selection controller', () => {
     const state = createState()
     const selection = render(state)
     selection.selectPermission('danger-full-access')
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     const buttons = mocks.alert.mock.calls[0][2]
     expect(buttons[1].style).toBe('destructive')
     buttons[0].onPress()
     await flush()
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     selection.selectPermission('danger-full-access')
     mocks.alert.mock.calls[1][2][1].onPress()
     await flush()
-    expect(state.client.sendMessage).toHaveBeenCalledExactlyOnceWith('one', [
-      { type: 'text', text: '/permission danger-full-access' },
-    ])
+    expect(state.client.executeCommand).toHaveBeenCalledExactlyOnceWith('one', '/permission danger-full-access')
   })
   it('rechecks session identity and running state after the confirmation opens', async () => {
     const state = createState()
@@ -104,24 +103,24 @@ describe('production session selection controller', () => {
     render({ ...state, status: 'running' })
     mocks.alert.mock.calls[0][2][1].onPress()
     await flush()
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     render(state).selectPermission('danger-full-access')
     render({ ...state, sessionId: 'two' })
     mocks.alert.mock.calls[1][2][1].onPress()
     await flush()
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
   })
   it('ignores current values and prevents two immediate permission/model/preset submissions', async () => {
     const state = createState()
     const selection = render(state)
     selection.selectPermission('workspace-write')
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     selection.selectPermission('read-only')
     selection.selectPermission('read-only')
     selection.selectModel({ provider: 'a', model: 'b' })
     selection.selectPreset('ptc')
     await flush()
-    expect(state.client.sendMessage).toHaveBeenCalledTimes(1)
+    expect(state.client.executeCommand).toHaveBeenCalledTimes(1)
     expect(state.client.selectSessionModel).not.toHaveBeenCalled()
     expect(state.client.selectSessionPreset).not.toHaveBeenCalled()
   })
@@ -133,13 +132,13 @@ describe('production session selection controller', () => {
       const disconnected = render(state)
       expect(disconnected.permissionLocked).toBe(true)
       disconnected.selectPermission('read-only')
-      expect(state.client.sendMessage).not.toHaveBeenCalled()
+      expect(state.client.executeCommand).not.toHaveBeenCalled()
       mocks.syncStatus = 'connected'
       const connected = render(state)
       expect(connected.permissionLocked).toBe(false)
       connected.selectPermission('read-only')
       await flush()
-      expect(state.client.sendMessage).toHaveBeenCalledTimes(1)
+      expect(state.client.executeCommand).toHaveBeenCalledTimes(1)
     },
   )
   it('rechecks stream connectivity when full access is confirmed', async () => {
@@ -149,7 +148,7 @@ describe('production session selection controller', () => {
     render(state)
     mocks.alert.mock.calls[0][2][1].onPress()
     await flush()
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
   })
   it('recovers when another native alert swallows the prompt, and ignores the expired confirmation', async () => {
     vi.useFakeTimers()
@@ -158,20 +157,18 @@ describe('production session selection controller', () => {
     selection.selectPermission('danger-full-access')
     const expired = mocks.alert.mock.calls[0][2][1].onPress
     selection.selectPermission('read-only')
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(PERMISSION_CONFIRMATION_TIMEOUT)
     selection.selectPermission('danger-full-access')
     const current = mocks.alert.mock.calls[1][2][1].onPress
     expired()
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     // Do not replace a newer confirmation with the old alert's expiry notice.
     expect(mocks.alert).toHaveBeenCalledTimes(2)
     current()
     current()
     await vi.advanceTimersByTimeAsync(0)
-    expect(state.client.sendMessage).toHaveBeenCalledExactlyOnceWith('one', [
-      { type: 'text', text: '/permission danger-full-access' },
-    ])
+    expect(state.client.executeCommand).toHaveBeenCalledExactlyOnceWith('one', '/permission danger-full-access')
   })
   it('explains an expired confirmation without sending or authorizing full access', async () => {
     vi.useFakeTimers()
@@ -181,7 +178,7 @@ describe('production session selection controller', () => {
     const expired = mocks.alert.mock.calls[0][2][1].onPress
     await vi.advanceTimersByTimeAsync(PERMISSION_CONFIRMATION_TIMEOUT)
     expired()
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     expect(mocks.alert).toHaveBeenLastCalledWith(
       '权限确认已失效',
       '本次确认已过期或会话已切换，权限未修改。请重新选择权限并确认。',
@@ -189,7 +186,7 @@ describe('production session selection controller', () => {
     selection.selectPermission('danger-full-access')
     mocks.alert.mock.calls[2][2][1].onPress()
     await vi.advanceTimersByTimeAsync(0)
-    expect(state.client.sendMessage).toHaveBeenCalledTimes(1)
+    expect(state.client.executeCommand).toHaveBeenCalledTimes(1)
   })
   it('releases the gate if the native Alert throws without sending full-access', async () => {
     const state = createState()
@@ -198,11 +195,21 @@ describe('production session selection controller', () => {
     })
     const selection = render(state)
     selection.selectPermission('danger-full-access')
-    expect(state.client.sendMessage).not.toHaveBeenCalled()
+    expect(state.client.executeCommand).not.toHaveBeenCalled()
     selection.selectPermission('read-only')
     await flush()
-    expect(state.client.sendMessage).toHaveBeenCalledExactlyOnceWith('one', [
-      { type: 'text', text: '/permission read-only' },
-    ])
+    expect(state.client.executeCommand).toHaveBeenCalledExactlyOnceWith('one', '/permission read-only')
+  })
+  it('surfaces desktop command error when /permission execution fails', async () => {
+    const state = createState()
+    vi.mocked(state.client.executeCommand).mockResolvedValueOnce({
+      executed: true,
+      commandId: 'cmd-err',
+      result: { kind: 'error', text: '当前沙箱策略已由管理员锁定' },
+    })
+    const selection = render(state)
+    selection.selectPermission('read-only')
+    await flush()
+    expect(mocks.alert).toHaveBeenCalledWith('权限切换失败', expect.stringContaining('当前沙箱策略已由管理员锁定'))
   })
 })

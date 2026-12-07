@@ -145,4 +145,6 @@ export const conversation = {
   goalFailedBody: '目标未更新，请稍后重试',
   subagentStopFailedTitle: '停止子 Agent 失败',
   subagentStopFailedBody: '停止请求未发送，请稍后重试',
+  continueFailedTitle: '继续生成失败',
+  continueFailedBody: '无法继续生成，请稍后重试',
 } as const

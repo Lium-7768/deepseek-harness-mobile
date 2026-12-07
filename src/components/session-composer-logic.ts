@@ -19,24 +19,40 @@ export function streamDropped({ hasConnection, status }: { hasConnection: boolea
 
 /** Describes which primary composer action remains available while a request settles. */
 export function composerPrimaryAction(input: {
+  canContinue?: boolean
   cancelling: boolean
+  continuing?: boolean
   disabled: boolean
   hasText: boolean
   /** The event stream is down: a prompt sent now would run unwatched. */
   offline?: boolean
   running: boolean
   sending: boolean
-}): { busy: boolean; disabled: boolean; kind: 'send' | 'stop' } {
+}): { busy: boolean; disabled: boolean; kind: 'continue' | 'send' | 'stop' } {
   // The desktop stops only from an empty composer: with a draft present the primary
   // control delivers that draft instead (queued or steered), and Stop stays on the
   // keyboard shortcut. A phone has no shortcut, so an empty draft is what exposes Stop.
   if (input.running && !input.disabled && !input.hasText)
     return { busy: input.cancelling, disabled: input.cancelling, kind: 'stop' }
+  if (!input.running && !input.hasText && input.canContinue === true) {
+    const busy = input.continuing === true
+    return {
+      busy,
+      disabled: input.disabled || input.offline === true || input.cancelling || input.sending || busy,
+      kind: 'continue',
+    }
+  }
   return {
     busy: input.sending,
     // A stop still reaches the Host over HTTP when only the event stream dropped, so
     // `offline` gates sending alone.
-    disabled: input.disabled || input.offline === true || input.cancelling || input.sending || !input.hasText,
+    disabled:
+      input.disabled ||
+      input.offline === true ||
+      input.cancelling ||
+      input.sending ||
+      input.continuing === true ||
+      !input.hasText,
     kind: 'send',
   }
 }

@@ -70,6 +70,8 @@ export const composer = {
   offlineSendLabel: '连接已断开，无法发送',
   stop: '停止当前任务',
   stopping: '正在停止当前任务',
+  continueGenerating: '继续生成',
+  continuingGenerating: '正在继续生成',
 
   /** `{label}` is the current model's name. */
   selectModel: '选择模型：{label}',

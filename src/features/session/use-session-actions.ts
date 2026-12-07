@@ -1,7 +1,9 @@
 import { MobileApi, MobileApiError } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { isGoalView } from '@/api/goal-payload'
+import { submitSessionInput } from '@/components/command-submit-logic'
 import { tapFeedback, warnFeedback } from '@/components/haptics'
+import { showSnackbar } from '@/state/snackbar'
 import { requestCompletionPermission } from '@/state/completion-notices'
 import { withErrorContext } from '@/components/route-params'
 import { t as message } from '@/locale'
@@ -55,10 +57,22 @@ export function useSessionActions(
   })
   const send = useMutation({
     mutationFn: (content: MobilePromptContent) => {
-      return run((api, id) => api.sendMessage(id, content, busyMode()))
+      return run((api, id) => submitSessionInput(api, id, content, busyMode()))
     },
-    onSuccess: ({ sessionId: targetSessionId }) => {
+    onSuccess: ({ sessionId: targetSessionId, value: outcome }) => {
       tapFeedback()
+      if (outcome.kind === 'command') {
+        if (outcome.text && outcome.text.trim()) showSnackbar(outcome.text.trim())
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(targetSessionId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents(targetSessionId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.sessionModels(targetSessionId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal(targetSessionId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.sessionQueue(targetSessionId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.sessionList() }),
+        ])
+        return
+      }
       // The first accepted send is the first moment a completion notice could matter,
       // and the only moment iOS offers the permission prompt without an explanation gap.
       void requestCompletionPermission()
@@ -167,9 +181,53 @@ export function useSessionActions(
         withErrorContext(message('conversation.subagentStopFailedBody'), error),
       ),
   })
+  const continueTurn = useMutation({
+    mutationFn: () => run((api, id) => api.continueSession(id)),
+    onSuccess: ({ sessionId: targetSessionId }) => {
+      tapFeedback()
+      if (targetSessionId === sessionId) onSent()
+      queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(targetSessionId), (current) => ({
+        ...current,
+        since: current?.since ?? 0,
+        items: current?.items ?? [],
+        status: 'running',
+      }))
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(targetSessionId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents(targetSessionId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionList() }),
+      ])
+    },
+    onError: (error) =>
+      Alert.alert(
+        message('conversation.continueFailedTitle'),
+        withErrorContext(message('conversation.continueFailedBody'), error),
+      ),
+  })
+  const exitPlan = useMutation({
+    mutationFn: () =>
+      run(async (api, id) => {
+        const outcome = await api.executeCommand(id, '/plan off')
+        if (!outcome.executed) throw new Error(message('plan.exitFailed'))
+        if (outcome.result.kind === 'error') {
+          const detail = outcome.result.text?.trim()
+          throw new Error(detail ? detail : message('plan.exitFailed'))
+        }
+        return outcome
+      }),
+    onSuccess: ({ sessionId: targetSessionId }) => {
+      tapFeedback()
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(targetSessionId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents(targetSessionId) }),
+      ])
+    },
+  })
   return {
     branch,
     send,
+    continueTurn,
+    exitPlan,
     updateQueue,
     cancel,
     goalMutation,

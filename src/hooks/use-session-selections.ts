@@ -50,8 +50,17 @@ export function useSessionSelections(state: State) {
     ])
   }
   const permission = useMutation({
-    mutationFn: ({ client, sessionId, value }: { client: MobileApi; sessionId: string; value: string }) =>
-      client.sendMessage(sessionId, [{ type: 'text', text: `/permission ${value}` }]),
+    mutationFn: async ({ client, sessionId, value }: { client: MobileApi; sessionId: string; value: string }) => {
+      const outcome = await client.executeCommand(sessionId, `/permission ${value}`)
+      if (!outcome.executed) {
+        throw new Error(message('permission.switchFailedBody'))
+      }
+      if (outcome.result.kind === 'error') {
+        const detail = outcome.result.text?.trim()
+        throw new Error(detail ? detail : message('permission.switchFailedBody'))
+      }
+      return outcome
+    },
     onSuccess: (_result, variables) => refresh(variables.sessionId),
     onError: (error) =>
       Alert.alert(

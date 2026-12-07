@@ -52,6 +52,8 @@ export const settings = {
   permissionFull: '新会话默认使用完全访问权限。',
 
   defaultModel: '新会话默认模型',
+  defaultReasoningEffort: '新会话默认推理强度',
+  defaultReasoningEffortNote: '当前默认模型支持思考强度调节时，新创建的会话默认采用此档位。',
   modelSavedTitle: '默认模型已保存',
   modelSaveFailedTitle: '默认模型保存失败',
   modelSaveFailedBody: '无法保存默认模型，请稍后重试。',

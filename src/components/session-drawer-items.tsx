@@ -78,6 +78,7 @@ export function SessionItem({
   onRestore,
   pinned = false,
   onTogglePin,
+  onToggleUnread,
   onCopyId,
   subagentsRunning = 0,
   onMoveUp,
@@ -95,6 +96,7 @@ export function SessionItem({
   /** The session is pinned on the desktop; pinned rows lead their section. */
   pinned?: boolean
   onTogglePin: () => void
+  onToggleUnread?: () => void
   onCopyId: () => void
   /** Running sub-agents under this session, from the list's sub-agent catalog. */
   subagentsRunning?: number
@@ -118,15 +120,27 @@ export function SessionItem({
   // content that does not exist. Both trailing cells stay off until the first
   // prompt (`Rows.tsx`: `!row.blank` gates the time and the action cluster).
   const blank = session.blank === true
+  const unread = !archived && session.completionUnread === true
   // Three groups, not one list of eight verbs: the row's own identity actions,
   // what it produces, and the one destructive action last.
-  const orderedActions = [
+  const identityActions = [
     {
       label: message(pinned ? 'drawer.unpinSession' : 'drawer.pinSession'),
       icon: 'pin-outline' as const,
       onPress: onTogglePin,
     },
     { label: message('drawer.rename'), icon: 'edit-outline' as const, onPress: onRename },
+    ...(!archived && onToggleUnread !== undefined
+      ? [
+          {
+            label: message(unread ? 'drawer.markRead' : 'drawer.markUnread'),
+            icon: 'check-outline' as const,
+            onPress: onToggleUnread,
+          },
+        ]
+      : []),
+  ]
+  const outputActions = [
     { label: message('drawer.forkSession'), icon: 'branch-outline' as const, onPress: onFork },
     { label: message('log.action'), icon: 'download-outline' as const, onPress: onExport },
     { label: message('drawer.copySessionId'), icon: 'copy-outline' as const, onPress: onCopyId },
@@ -138,10 +152,10 @@ export function SessionItem({
   const destructive = archived
     ? [{ label: message('drawer.restore'), icon: 'archive-outline' as const, onPress: onRestore }]
     : [{ label: message('drawer.archiveSession'), icon: 'archive-outline' as const, onPress: onArchive }]
-  const actions = [...orderedActions, ...destructive]
+  const actions = [...identityActions, ...outputActions, ...destructive]
   const groups = [
-    { options: orderedActions.slice(0, 2), title: message('drawer.sessionActionsIdentity') },
-    { options: orderedActions.slice(2), title: message('drawer.sessionActionsOutput') },
+    { options: identityActions, title: message('drawer.sessionActionsIdentity') },
+    { options: outputActions, title: message('drawer.sessionActionsOutput') },
     { options: destructive, title: message('drawer.sessionActionsArchive') },
   ].filter((group) => group.options.length > 0)
   return (
@@ -164,6 +178,12 @@ export function SessionItem({
         <View style={styles.sessionStatus}>
           {session.running === true && !archived ? (
             <NativeRunningRing />
+          ) : unread ? (
+            <View
+              accessible
+              accessibilityLabel={message('drawer.unread')}
+              style={[styles.unreadDot, session.completionFailed === true && styles.unreadDotFailed]}
+            />
           ) : pinned ? (
             <View accessible accessibilityLabel={message('drawer.pinned')}>
               <NativeIcon name="pin-outline" size={12} color={theme.colors.inkMuted} />
