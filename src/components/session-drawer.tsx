@@ -28,7 +28,7 @@ import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
 import { useSessionSelectionStore } from '@/state/session-selection'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import type { SessionSummary } from '@/types/mobile'
+import type { MobileSessionSearchItem, SessionListPayload, SessionSummary } from '@/types/mobile'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
@@ -52,6 +52,9 @@ const SYNC_FEEDBACK_MS = 900
 
 /** Stable stand-in while the list query has no data, so a memo keyed on the items holds. */
 const EMPTY_SESSIONS: readonly SessionSummary[] = []
+
+const EMPTY_WORKSPACES: NonNullable<SessionListPayload['workspaces']> = []
+const EMPTY_SEARCH_HITS: MobileSessionSearchItem[] = []
 
 export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Element {
   const theme = useAppTheme()
@@ -132,27 +135,37 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
   const pinnedSessionIds = useMemo(() => new Set(query.data?.pinnedSessionIds ?? []), [query.data?.pinnedSessionIds])
   const allSessions = query.data?.items ?? EMPTY_SESSIONS
   const runningSubagents = useMemo(() => runningSubagentCounts(allSessions), [allSessions])
-  const workspaces = query.data?.workspaces ?? []
+  const workspaces = query.data?.workspaces ?? EMPTY_WORKSPACES
   const searchActive = search.trim().length > 0
   const remoteCurrent = debouncedSearch === search.trim()
-  const searchResults = drawerSearchResults(
-    allSessions,
-    workspaces,
-    search,
-    archivedSessionIds,
-    archivedFilter,
-    remoteCurrent ? (contentSearch.data?.items ?? []) : [],
+  const remoteHits = remoteCurrent ? (contentSearch.data?.items ?? EMPTY_SEARCH_HITS) : EMPTY_SEARCH_HITS
+  const searchResults = useMemo(
+    () => drawerSearchResults(allSessions, workspaces, search, archivedSessionIds, archivedFilter, remoteHits),
+    [allSessions, archivedFilter, archivedSessionIds, remoteHits, search, workspaces],
   )
   const searchPending = !remoteCurrent || contentSearch.isPending || contentSearch.isFetching
-  const { rows, visibleRows } = drawerViewRows(
-    allSessions,
-    workspaces,
-    archivedSessionIds,
-    view,
-    currentSessionId,
-    collapsedWorkspaceKeys,
-    expandedWorkspaceSessionKeys,
-    pinnedSessionIds,
+  const { rows, visibleRows } = useMemo(
+    () =>
+      drawerViewRows(
+        allSessions,
+        workspaces,
+        archivedSessionIds,
+        view,
+        currentSessionId,
+        collapsedWorkspaceKeys,
+        expandedWorkspaceSessionKeys,
+        pinnedSessionIds,
+      ),
+    [
+      allSessions,
+      archivedSessionIds,
+      collapsedWorkspaceKeys,
+      currentSessionId,
+      expandedWorkspaceSessionKeys,
+      pinnedSessionIds,
+      view,
+      workspaces,
+    ],
   )
   const pickOrder = (next: 'manual' | 'updated'): void => {
     updateView(scope, {

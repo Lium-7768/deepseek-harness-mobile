@@ -593,3 +593,14 @@ export interface MobileAccountProfile {
   contact: string | null
   avatarUrl: string | null
 }
+
+export interface MobileSessionBootstrapPayload {
+  history: SessionHistoryPayload
+  events: { since: number; status: 'running' | 'waiting' | 'idle' }
+  interactions: PendingInteractionsPayload
+  queue: MobileQueuePayload
+  jobs: MobileJobsPayload
+  subagents: MobileSubagentCatalogPayload
+  models: MobileSessionModelsPayload
+  goal?: { goal: MobileGoalView | null }
+}

@@ -20,6 +20,8 @@ export type Block = {
   level?: number
   marker?: string
   language?: string
+  /** Present when a fenced code block has not yet received its closing fence during streaming. */
+  unclosed?: true
   /** List entries; consecutive bullet or ordered lines form one list. */
   items?: { marker: string; text: string }[]
 }
@@ -164,7 +166,7 @@ export function parseBlocks(markdown: string): Block[] {
     }
     paragraph.push(line.trim())
   }
-  if (code) blocks.push({ kind: 'code', text: code.join('\n').trimEnd(), language })
+  if (code) blocks.push({ kind: 'code', text: code.join('\n').trimEnd(), language, unclosed: true })
   flush()
   return blocks
 }

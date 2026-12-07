@@ -20,9 +20,18 @@ const aliases: Record<string, string> = {
   html: 'xml',
 }
 
+const MAX_HIGHLIGHT_CACHE_ENTRIES = 128
+const MAX_CACHED_CODE_LENGTH = 16_000
+const highlightCache = new Map<string, CodeToken[]>()
+
 export type CodeToken = {
   text: string
   kind?: 'keyword' | 'string' | 'comment' | 'constant' | 'function' | 'parameter'
+}
+
+/** Test seam: clears the syntax-highlighting LRU cache. */
+export function resetHighlightCache(): void {
+  highlightCache.clear()
 }
 
 /** Highlight only the declared language. Unsupported or very large blocks stay lossless plain text. */
@@ -30,6 +39,15 @@ export function highlightCode(text: string, language?: string): CodeToken[] {
   const normalized = language?.toLowerCase() ?? ''
   const name = aliases[normalized] ?? normalized
   if (!highlighter.registered(name) || text.length > 50_000) return [{ text }]
+  const cacheKey = text.length <= MAX_CACHED_CODE_LENGTH ? `${name}\u0000${text}` : undefined
+  if (cacheKey !== undefined) {
+    const cached = highlightCache.get(cacheKey)
+    if (cached !== undefined) {
+      highlightCache.delete(cacheKey)
+      highlightCache.set(cacheKey, cached)
+      return cached
+    }
+  }
   const tokens: CodeToken[] = []
   const walk = (
     node: { type: string; value?: string; properties?: { className?: (string | number)[] }; children?: unknown[] },
@@ -57,6 +75,13 @@ export function highlightCode(text: string, language?: string): CodeToken[] {
     for (const child of node.children ?? []) walk(child as Parameters<typeof walk>[0], kind)
   }
   walk(highlighter.highlight(name, text))
+  if (cacheKey !== undefined) {
+    if (highlightCache.size >= MAX_HIGHLIGHT_CACHE_ENTRIES) {
+      const oldest = highlightCache.keys().next().value
+      if (oldest !== undefined) highlightCache.delete(oldest)
+    }
+    highlightCache.set(cacheKey, tokens)
+  }
   return tokens
 }
 

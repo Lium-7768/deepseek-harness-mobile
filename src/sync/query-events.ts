@@ -14,13 +14,7 @@ export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileSt
   switch (event.type) {
     case 'session/event': {
       if (sessionId === undefined || event.payload.event === undefined) return
-      appendSessionEvent(queryClient, sessionId, event)
-      const failure = turnFailureNotice(event.payload.event)
-      if (failure.failed) void noteSessionFailed(sessionId, failure.detail)
-      if (isGoalEvent(event.payload.event))
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal(sessionId) })
-      if (isGoalEvent(event.payload.event) || isTurnEnd(event.payload.event) || failure.failed)
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
+      applySessionEventBatch(queryClient, sessionId, [event])
       return
     }
     case 'session/queue':
@@ -82,6 +76,48 @@ export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileSt
   }
 }
 
+/**
+ * Applies a coalesced slice of stream events, merging per-session `session/event` bursts
+ * into a single React Query cache write so high-frequency LLM deltas render once per frame.
+ */
+export function applyMobileStreamEventBatch(queryClient: QueryClient, events: readonly MobileStreamEvent[]): void {
+  let index = 0
+  while (index < events.length) {
+    const current = events[index]!
+    if (current.type === 'session/event' && current.sessionId !== undefined && current.payload.event !== undefined) {
+      const sessionId = current.sessionId
+      const grouped: MobileStreamEvent[] = [current]
+      index += 1
+      while (index < events.length) {
+        const next = events[index]!
+        if (next.type !== 'session/event' || next.sessionId !== sessionId) break
+        if (next.payload.event !== undefined) grouped.push(next)
+        index += 1
+      }
+      applySessionEventBatch(queryClient, sessionId, grouped)
+      continue
+    }
+    applyMobileStreamEvent(queryClient, current)
+    index += 1
+  }
+}
+
+/** True when a `session/event` frame settles a step or turn and should flush without waiting for the batch timer. */
+export function isImmediateFlushStreamEvent(event: MobileStreamEvent): boolean {
+  if (event.type !== 'session/event') return true
+  const inner = event.payload.event
+  if (inner === null || typeof inner !== 'object' || Array.isArray(inner)) return false
+  const innerType = (inner as Record<string, unknown>).type
+  if (typeof innerType !== 'string') return false
+  return (
+    innerType === 'turn/start' ||
+    innerType === 'turn/end' ||
+    innerType === 'turn/error' ||
+    innerType === 'assistant/message' ||
+    innerType.startsWith('goal/')
+  )
+}
+
 function isGoalEvent(value: unknown): boolean {
   return (
     value !== null &&
@@ -101,49 +137,78 @@ export function resetGapRefreshThrottle(): void {
   lastGapRefresh.clear()
 }
 
-function appendSessionEvent(queryClient: QueryClient, sessionId: string, streamEvent: MobileStreamEvent): void {
-  const item: SessionEventItem = {
-    ...(streamEvent.seq === undefined ? {} : { seq: streamEvent.seq }),
-    ...(streamEvent.payload.view === undefined ? {} : { view: streamEvent.payload.view }),
-    event: streamEvent.payload.event as Record<string, unknown>,
+function applySessionEventBatch(
+  queryClient: QueryClient,
+  sessionId: string,
+  streamEvents: readonly MobileStreamEvent[],
+): void {
+  const incoming: SessionEventItem[] = []
+  let refreshGoal = false
+  let refreshHistory = false
+  for (const streamEvent of streamEvents) {
+    const rawEvent = streamEvent.payload.event
+    if (rawEvent === undefined) continue
+    incoming.push({
+      ...(streamEvent.seq === undefined ? {} : { seq: streamEvent.seq }),
+      ...(streamEvent.payload.view === undefined ? {} : { view: streamEvent.payload.view }),
+      event: rawEvent as Record<string, unknown>,
+    })
+    const failure = turnFailureNotice(rawEvent)
+    if (failure.failed) void noteSessionFailed(sessionId, failure.detail)
+    const goalChanged = isGoalEvent(rawEvent)
+    if (goalChanged) refreshGoal = true
+    if (goalChanged || isTurnEnd(rawEvent) || failure.failed) refreshHistory = true
   }
-  // A live event that skips sequence numbers means some events never reached the
-  // phone (a dropped frame, a stream replaced mid-turn). Fetch the durable history
-  // now instead of showing a transcript with a hole until the next reconnect.
-  const known = queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId))?.since ?? 0
-  if (item.seq !== undefined && known > 0 && item.seq > known + 1) {
-    const now = Date.now()
-    const lastRefresh = lastGapRefresh.get(sessionId)
-    if (lastRefresh === undefined || now - lastRefresh >= GAP_REFRESH_MS) {
-      lastGapRefresh.set(sessionId, now)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
-    }
-  }
-  queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId), (current) => {
-    const items = current?.items ?? []
+  if (incoming.length === 0) return
+
+  let expectedAfter = queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId))?.since ?? 0
+  for (const item of incoming) {
     if (item.seq !== undefined) {
-      // Events arrive in seq order, so the duplicate that matters is the one just
-      // applied; the scan stays only for the out-of-order snapshot merge.
-      const last = items[items.length - 1]
-      if (last?.seq === item.seq) return current
-      if (items.some((existing) => existing.seq === item.seq)) return current
+      if (expectedAfter > 0 && item.seq > expectedAfter + 1) {
+        const now = Date.now()
+        const lastRefresh = lastGapRefresh.get(sessionId)
+        if (lastRefresh === undefined || now - lastRefresh >= GAP_REFRESH_MS) {
+          lastGapRefresh.set(sessionId, now)
+          void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
+        }
+        break
+      }
+      expectedAfter = Math.max(expectedAfter, item.seq)
     }
-    const next = [...items, item]
-    // Compaction only changes when a step settles: an assistant/message replaces its
-    // own transient chunks, so any other event copies the window forward as it was.
-    // Running sessionWindow per event rebuilt its set over the whole window each time;
-    // the over-limit guard keeps the original truncation bound without paying for it.
+  }
+
+  queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId), (current) => {
+    const base = current?.items ?? []
+    let next: SessionEventItem[] | undefined
+    let since = current?.since ?? 0
+    let status = current?.status
+    let sawSettledMessage = false
+    for (const item of incoming) {
+      const target = next ?? base
+      if (item.seq !== undefined) {
+        const last = target[target.length - 1]
+        if (last?.seq === item.seq) continue
+        if (target.some((existing) => existing.seq === item.seq)) continue
+      }
+      if (next === undefined) next = [...base]
+      next.push(item)
+      if (item.seq !== undefined && item.seq > since) since = item.seq
+      status = statusAfterSessionEvent(status, item.event)
+      if (item.event.type === 'assistant/message') sawSettledMessage = true
+    }
+    if (next === undefined) return current
     const window =
-      item.event.type === 'assistant/message' || next.length > LIVE_WINDOW_LIMIT
-        ? sessionWindow(next)
-        : { items: next, truncated: false }
+      sawSettledMessage || next.length > LIVE_WINDOW_LIMIT ? sessionWindow(next) : { items: next, truncated: false }
     return {
-      since: Math.max(current?.since ?? 0, item.seq ?? 0),
+      since,
       items: window.items,
       windowStartSeq: window.truncated ? window.items[0]?.seq : current?.windowStartSeq,
-      status: statusAfterSessionEvent(current?.status, item.event),
+      status: status ?? 'idle',
     }
   })
+
+  if (refreshGoal) void queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal(sessionId) })
+  if (refreshHistory) void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
 }
 
 function statusAfterSessionEvent(

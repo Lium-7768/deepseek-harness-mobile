@@ -48,6 +48,7 @@ import type {
   MobileWorkspace,
   PendingInteractionsPayload,
   SessionEventsPayload,
+  MobileSessionBootstrapPayload,
   SessionHistoryPayload,
   SessionListPayload,
 } from '@/types/mobile'
@@ -340,6 +341,22 @@ export class MobileApi {
     options: { beforeSeq?: number; maxMessages?: number } = {},
   ): Promise<SessionHistoryPayload> {
     return this.#post<SessionHistoryPayload>(`/v1/sessions/${encodeURIComponent(sessionId)}/history`, options)
+  }
+
+  /** Loads the combined opening state one conversation screen needs in a single round-trip. */
+  async sessionBootstrap(
+    sessionId: string,
+    options: { since?: number; maxMessages?: number } = {},
+  ): Promise<MobileSessionBootstrapPayload> {
+    const payload = await this.#post<MobileSessionBootstrapPayload>(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/bootstrap`,
+      options,
+    )
+    if (payload.goal !== undefined && payload.goal.goal !== null && !isGoalView(payload.goal.goal)) {
+      const { goal: _invalidGoal, ...rest } = payload
+      return rest
+    }
+    return payload
   }
 
   /**

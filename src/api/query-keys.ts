@@ -7,6 +7,7 @@ const key =
 export const queryKeys = {
   sessionList: key('session-list'),
   sessionListForSession: key('session-list-for-session'),
+  sessionBootstrap: key('session-bootstrap'),
   sessionHistory: key('session-history'),
   // Retain the history prefix for invalidations, but never share data with the full transcript.
   sessionHistoryTail: (sessionId: string | undefined, maxMessages: number) =>

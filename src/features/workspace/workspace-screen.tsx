@@ -64,6 +64,7 @@ export default function WorkspaceScreen(): React.JSX.Element {
   const presets = useQuery({
     queryKey: queryKeys.agentPresets(connection?.gatewayUrl, connection?.deviceId),
     enabled: client !== undefined,
+    staleTime: 5 * 60_000,
     queryFn: ({ signal }) => requireClient(client, message('workspace.connectFirst')).withSignal(signal).agentPresets(),
   })
   const selectedSessionEvents = useQuery(sessionEventsOptions(queryClient, client, selectedSession?.sessionId))

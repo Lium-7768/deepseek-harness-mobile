@@ -1,6 +1,7 @@
 import { noteAppState, noteSessionList } from '@/state/completion-notices'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
+import { useSessionSelectionStore } from '@/state/session-selection'
 import type { SessionListPayload } from '@/types/mobile'
 import { startMobileSync } from '@/sync/runtime'
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,6 +27,11 @@ export function MobileSyncBridge(): null {
         fetchStream: fetch,
         setStatus: useMobileSyncStore.getState().setStatus,
         markEvent: useMobileSyncStore.getState().markEvent,
+        getActiveSessionId: () => useSessionSelectionStore.getState().selectedSessionId,
+        subscribeActiveSession: (listener) =>
+          useSessionSelectionStore.subscribe((state, previous) => {
+            if (state.selectedSessionId !== previous.selectedSessionId) listener(state.selectedSessionId)
+          }),
         onUnauthorized: () => {
           queryClient.clear()
           void useConnectionStore

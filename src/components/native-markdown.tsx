@@ -170,6 +170,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
               language={block.language}
               onCopy={() => void copy(index, block.text)}
               text={block.text}
+              unclosed={block.unclosed === true}
             />
           )
         }
@@ -383,6 +384,9 @@ function NativeTable({
   )
 }
 
+/** While an unclosed fence is actively streaming past 1.2k chars, defer full AST highlighting until the closing fence lands. */
+const STREAMING_HIGHLIGHT_CHAR_LIMIT = 1_200
+
 function NativeCodeBlock({
   compact = false,
   copied,
@@ -392,6 +396,7 @@ function NativeCodeBlock({
   language,
   onCopy,
   text,
+  unclosed = false,
 }: {
   compact?: boolean
   copied: boolean
@@ -402,6 +407,7 @@ function NativeCodeBlock({
   language?: string
   onCopy: () => void
   text: string
+  unclosed?: boolean
 }): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
@@ -410,7 +416,10 @@ function NativeCodeBlock({
   // so mobile readers can read commands without sideways scrolling, while the toggle still
   // switches to horizontal scroll when column alignment matters.
   const [wrapped, setWrapped] = useState(true)
-  const tokens = useMemo(() => highlightCode(text, language), [text, language])
+  const tokens = useMemo(
+    () => (unclosed && text.length > STREAMING_HIGHLIGHT_CHAR_LIMIT ? [{ text }] : highlightCode(text, language)),
+    [language, text, unclosed],
+  )
   const lineCount = text.split('\n').length
   const collapsible = lineCount > 16
   return (

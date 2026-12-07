@@ -1,11 +1,15 @@
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { sessionEventsOptions } from '@/api/session-query-options'
+import { hydrateSessionBootstrap } from '@/features/session/session-bootstrap'
+import { useScreenActive } from '@/hooks/use-screen-active'
 import { t as message } from '@/locale'
 import type { MobileConnection, MobileGoalView } from '@/types/mobile'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useScreenActive } from '@/hooks/use-screen-active'
 import { useMemo } from 'react'
+
+/** Quasi-static desktop catalogs rarely mutate mid-conversation; 5 minutes avoids repeat fetches across turns. */
+const STATIC_CATALOG_STALE_MS = 5 * 60_000
 
 /**
  * Builds a session-scoped query whose function cannot see a missing client or session.
@@ -16,7 +20,6 @@ import { useMemo } from 'react'
  *
  * @param client - The paired client, or undefined before a pairing exists.
  * @param sessionId - The conversation being read.
- * @param read - The endpoint call, with the signal already applied by the caller's client.
  * @returns A query factory plus the client to call it through.
  */
 function sessionReader(
@@ -53,16 +56,6 @@ export function useSessionQueries(
   const active = useScreenActive()
   const ready = Boolean(client && sessionId)
   const read = sessionReader(client, sessionId)
-  /**
-   * Wraps a session-scoped endpoint call.
-   *
-   * The guard runs when the query function runs, not when this hook renders: a query is
-   * disabled until a client and a session exist, so the missing case is a query that
-   * never starts rather than a render that throws.
-   *
-   * @param call - The endpoint call, given the client and session it reads.
-   * @returns A query function for that call.
-   */
   const sessionQuery =
     <T>(call: (api: MobileApi, sessionId: string) => Promise<T>) =>
     (context: { signal: AbortSignal }): Promise<T> => {
@@ -70,15 +63,31 @@ export function useSessionQueries(
       return read(call)(context)
     }
   const scope = { gatewayUrl: connection?.gatewayUrl, deviceId: connection?.deviceId }
+  const hasCachedHistory =
+    sessionId !== undefined &&
+    typeof queryClient.getQueryData === 'function' &&
+    queryClient.getQueryData(queryKeys.sessionHistory(sessionId)) !== undefined
+
+  const bootstrap = useQuery({
+    queryKey: queryKeys.sessionBootstrap(scope.gatewayUrl, scope.deviceId, sessionId),
+    enabled: ready && !hasCachedHistory,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: ({ signal }) => {
+      if (!client || !sessionId) throw new Error(message('conversation.openFromList'))
+      return hydrateSessionBootstrap(queryClient, client, scope, sessionId, signal)
+    },
+  })
+  const slicesReady = ready && (hasCachedHistory || bootstrap.isPending !== true)
 
   const history = useQuery({
     queryKey: queryKeys.sessionHistory(sessionId),
-    enabled: ready,
+    enabled: slicesReady,
     queryFn: sessionQuery((api, id) => api.sessionHistory(id)),
   })
   const goal = useQuery({
     queryKey: queryKeys.sessionGoal(sessionId),
-    enabled: ready && active,
+    enabled: slicesReady && active,
     queryFn: sessionQuery<{ goal: MobileGoalView | null }>((api, id) => api.sessionGoal(id)),
     // Keep one initial read and the stream refresh, but poll only while an unfinished Goal
     // exists: a settled Goal cannot change on its own.
@@ -87,25 +96,29 @@ export function useSessionQueries(
     refetchIntervalInBackground: false,
     retry: false,
   })
-  const events = useQuery(sessionEventsOptions(queryClient, client, sessionId))
+  const baseEventsOptions = sessionEventsOptions(queryClient, client, sessionId)
+  const events = useQuery({
+    ...baseEventsOptions,
+    enabled: Boolean(baseEventsOptions.enabled) && slicesReady,
+  })
   const queue = useQuery({
     queryKey: queryKeys.sessionQueue(sessionId),
-    enabled: ready,
+    enabled: slicesReady,
     queryFn: sessionQuery((api, id) => api.sessionQueue(id)),
   })
   const jobs = useQuery({
     queryKey: queryKeys.sessionJobs(sessionId),
-    enabled: ready,
+    enabled: slicesReady,
     queryFn: sessionQuery((api, id) => api.sessionJobs(id)),
   })
   const subagents = useQuery({
     queryKey: queryKeys.sessionSubagents(sessionId),
-    enabled: ready,
+    enabled: slicesReady,
     queryFn: sessionQuery((api, id) => api.subagents(id)),
   })
   const interactions = useQuery({
     queryKey: queryKeys.sessionInteractions(sessionId),
-    enabled: ready,
+    enabled: slicesReady,
     queryFn: sessionQuery((api, id) => api.pendingInteractions(id)),
   })
   const sessionList = useQuery({
@@ -122,7 +135,8 @@ export function useSessionQueries(
   )
   const models = useQuery({
     queryKey: queryKeys.sessionModels(scope.gatewayUrl, scope.deviceId, sessionId),
-    enabled: ready,
+    enabled: slicesReady,
+    staleTime: 60_000,
     queryFn: sessionQuery((api, id) => api.sessionModels(id)),
   })
   // The `/` trigger menu reads these; a failure leaves the menu empty rather than blocking
@@ -131,19 +145,20 @@ export function useSessionQueries(
     queryKey: queryKeys.sessionCommands(scope.gatewayUrl, scope.deviceId, sessionId),
     enabled: ready,
     retry: false,
-    staleTime: 60_000,
+    staleTime: STATIC_CATALOG_STALE_MS,
     queryFn: sessionQuery((api, id) => api.commands(id)),
   })
   const skills = useQuery({
     queryKey: queryKeys.sessionSkills(scope.gatewayUrl, scope.deviceId, sessionId),
     enabled: ready,
     retry: false,
-    staleTime: 60_000,
+    staleTime: STATIC_CATALOG_STALE_MS,
     queryFn: sessionQuery((api, id) => api.sessionSkills(id)),
   })
   const presets = useQuery({
     queryKey: queryKeys.agentPresets(scope.gatewayUrl, scope.deviceId),
     enabled: client !== undefined,
+    staleTime: STATIC_CATALOG_STALE_MS,
     queryFn: ({ signal }) => {
       if (client === undefined) throw new Error(message('conversation.openFromList'))
       return client.withSignal(signal).agentPresets()

@@ -24,6 +24,8 @@ import { useSessionSelectionStore } from '@/state/session-selection'
 import { useSnackbarStore } from '@/state/snackbar'
 import { useConnectionStore } from '@/state/connection'
 import { mobileConnectionScope } from '@/state/connection-scope'
+import { clearCachedSessionList, hydrateCachedSessionList, persistCachedSessionList } from '@/state/session-list-cache'
+import type { MobileConnection, SessionListPayload } from '@/types/mobile'
 import { useAppTheme } from '@/theme/hooks'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { NavigationBar } from 'expo-navigation-bar'
@@ -59,7 +61,7 @@ export default function RootLayout(): React.JSX.Element {
   return (
     <View style={{ flex: 1 }}>
       <AppErrorBoundary>
-        <ConnectionQueries key={connectionScope ?? 'unpaired'}>
+        <ConnectionQueries connection={connection} key={connectionScope ?? 'unpaired'}>
           <StatusBar barStyle={theme.appearance === 'dark' ? 'light-content' : 'dark-content'} />
           <NavigationBar style={theme.appearance === 'dark' ? 'light' : 'dark'} />
           <MobileSyncBridge />
@@ -97,9 +99,38 @@ export default function RootLayout(): React.JSX.Element {
 }
 
 /** A desktop switch gets a fresh cache: late callbacks can only reach the disposed client. */
-function ConnectionQueries({ children }: { children: React.ReactNode }): React.JSX.Element {
+function ConnectionQueries({
+  children,
+  connection,
+}: {
+  children: React.ReactNode
+  connection: MobileConnection | undefined
+}): React.JSX.Element {
   const [queryClient] = useState(createMobileQueryClient)
   useNativeQueryFocus()
+  useEffect(() => {
+    if (connection === undefined) return
+    void hydrateCachedSessionList(queryClient, connection)
+    const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated') return
+      const [name, gatewayUrl, deviceId] = event.query.queryKey
+      if (name !== 'session-list' || gatewayUrl !== connection.gatewayUrl || deviceId !== connection.deviceId) return
+      if (event.query.state.dataUpdatedAt <= 0) return
+      const data = event.query.state.data as SessionListPayload | undefined
+      if (data !== undefined && Array.isArray(data.items)) {
+        void persistCachedSessionList(connection, data)
+      }
+    })
+    const unsubscribeConnection = useConnectionStore.subscribe((state) => {
+      if (state.connection === undefined) {
+        void clearCachedSessionList(connection)
+      }
+    })
+    return () => {
+      unsubscribeCache()
+      unsubscribeConnection()
+    }
+  }, [connection, queryClient])
   useEffect(() => {
     void prepareNotifications()
     return () => {

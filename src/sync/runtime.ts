@@ -1,11 +1,11 @@
 import { MobileApi, MobileApiError, mobileAuthorization } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
-import type { MobileConnection, MobileSyncStatus, SessionEventsPayload } from '@/types/mobile'
+import type { MobileConnection, MobileStreamEvent, MobileSyncStatus, SessionEventsPayload } from '@/types/mobile'
 import type { QueryClient } from '@tanstack/react-query'
 import { requiresRePair } from './errors'
 import { mergeEventItems } from './event-items'
 import { consumeEventStream, type StreamFetch } from './event-stream'
-import { applyMobileStreamEvent } from './query-events'
+import { applyMobileStreamEvent, applyMobileStreamEventBatch, isImmediateFlushStreamEvent } from './query-events'
 import { sessionWindow } from './session-window'
 
 const RETRY_DELAYS = [1_000, 2_000, 5_000, 10_000]
@@ -14,6 +14,8 @@ const HANDSHAKE_TIMEOUT = 15_000
 const IDLE_TIMEOUT = 45_000
 /** Live sessions hydrated at once after a reconnect; the rest wait for the next batch. */
 const HYDRATE_CONCURRENCY = 4
+/** Coalesce high-frequency streaming chunk deltas to ~40 Hz so React commits at frame cadence. */
+export const STREAM_EVENT_BATCH_MS = 24
 
 interface SyncOptions {
   connection: MobileConnection
@@ -22,6 +24,10 @@ interface SyncOptions {
   setStatus(status: MobileSyncStatus): void
   markEvent(): void
   onUnauthorized(): void
+  /** Optional foreground session reader so an open idle conversation stays subscribed to desktop actions. */
+  getActiveSessionId?: () => string | undefined
+  /** Optional listener invoked whenever the user switches foreground conversations. */
+  subscribeActiveSession?: (listener: (sessionId: string | undefined) => void) => () => void
 }
 
 /** One foreground connection lifetime. Stopping it invalidates all pending callbacks and HTTP work. */
@@ -31,6 +37,11 @@ export function startMobileSync(options: SyncOptions): () => void {
   let attempt = 0
   let retry: ReturnType<typeof setTimeout> | undefined
   let active: AbortController | undefined
+  let watchActiveSession: ((sessionId: string | undefined) => void) | undefined
+
+  const unsubscribeActiveSession = options.subscribeActiveSession?.((sessionId) => {
+    watchActiveSession?.(sessionId)
+  })
 
   const open = (): void => {
     if (stopped) return
@@ -43,16 +54,38 @@ export function startMobileSync(options: SyncOptions): () => void {
     const seen = new Set<string>()
     let ready = false
     let watchdog: ReturnType<typeof setTimeout>
+    let flushTimer: ReturnType<typeof setTimeout> | undefined
+    let bufferedEvents: MobileStreamEvent[] = []
+
+    const clearBufferedEvents = (): void => {
+      if (flushTimer !== undefined) {
+        clearTimeout(flushTimer)
+        flushTimer = undefined
+      }
+      bufferedEvents = []
+    }
+    const flushBufferedEvents = (): void => {
+      if (flushTimer !== undefined) {
+        clearTimeout(flushTimer)
+        flushTimer = undefined
+      }
+      if (bufferedEvents.length === 0) return
+      const batch = bufferedEvents
+      bufferedEvents = []
+      applyMobileStreamEventBatch(queryClient, batch)
+    }
     const armWatchdog = (delay: number): void => {
       clearTimeout(watchdog)
       watchdog = setTimeout(() => {
         if (!valid()) return
+        flushBufferedEvents()
         controller.abort()
         reconnect()
       }, delay)
     }
     const failUnauthorized = (): void => {
       clearTimeout(watchdog)
+      clearBufferedEvents()
       if (!valid()) return
       stopped = true
       controller.abort()
@@ -63,6 +96,7 @@ export function startMobileSync(options: SyncOptions): () => void {
       requiresRePair(error) || (error instanceof MobileApiError && error.kind === 'credentials')
     const reconnect = (): void => {
       clearTimeout(watchdog)
+      flushBufferedEvents()
       if (stopped || active !== controller || retry !== undefined) return
       controller.abort()
       setStatus('disconnected')
@@ -73,7 +107,7 @@ export function startMobileSync(options: SyncOptions): () => void {
       }, delay)
     }
     const hydrate = async (sessionId: string): Promise<void> => {
-      if (!valid() || subscribed.has(sessionId) || pending.has(sessionId)) return
+      if (sessionId === '' || !valid() || subscribed.has(sessionId) || pending.has(sessionId)) return
       pending.add(sessionId)
       try {
         const cursor = queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId))?.since ?? 0
@@ -116,6 +150,13 @@ export function startMobileSync(options: SyncOptions): () => void {
         pending.delete(sessionId)
       }
     }
+
+    watchActiveSession = (sessionId) => {
+      if (ready && valid() && sessionId !== undefined && sessionId !== '') {
+        void hydrate(sessionId)
+      }
+    }
+
     setStatus('connecting')
     armWatchdog(HANDSHAKE_TIMEOUT)
     void consumeEventStream(
@@ -133,13 +174,14 @@ export function startMobileSync(options: SyncOptions): () => void {
           attempt = 0
           setStatus('connected')
           armWatchdog(IDLE_TIMEOUT)
+          const activeSessionId = options.getActiveSessionId?.()
+          if (activeSessionId !== undefined && activeSessionId !== '') {
+            void hydrate(activeSessionId)
+          }
           void api
             .runningSessions()
             .then(async (snapshot) => {
               if (!valid()) return
-              // Bounded: a workspace with many live sessions would otherwise open one
-              // gateway request per session in the same instant, the reconnect storm the
-              // stream itself just survived.
               const ids = snapshot.sessionIds
               for (let start = 0; start < ids.length; start += HYDRATE_CONCURRENCY) {
                 await Promise.allSettled(ids.slice(start, start + HYDRATE_CONCURRENCY).map((id) => hydrate(id)))
@@ -153,6 +195,20 @@ export function startMobileSync(options: SyncOptions): () => void {
         }
         if (event.type === 'host/session-status' && event.sessionId && event.payload.running === true)
           void hydrate(event.sessionId)
+        if (event.type === 'session/event') {
+          bufferedEvents.push(event)
+          if (isImmediateFlushStreamEvent(event)) {
+            flushBufferedEvents()
+          } else if (flushTimer === undefined) {
+            flushTimer = setTimeout(() => {
+              flushTimer = undefined
+              if (valid()) flushBufferedEvents()
+              else clearBufferedEvents()
+            }, STREAM_EVENT_BATCH_MS)
+          }
+          return
+        }
+        flushBufferedEvents()
         applyMobileStreamEvent(queryClient, event)
       },
       () => {
@@ -167,11 +223,17 @@ export function startMobileSync(options: SyncOptions): () => void {
         if (isUnauthorized(error)) failUnauthorized()
         else reconnect()
       })
-      .finally(() => clearTimeout(watchdog))
+      .finally(() => {
+        clearTimeout(watchdog)
+        if (valid()) flushBufferedEvents()
+        else clearBufferedEvents()
+      })
   }
   open()
   return () => {
     stopped = true
+    watchActiveSession = undefined
+    unsubscribeActiveSession?.()
     if (retry !== undefined) clearTimeout(retry)
     active?.abort()
     setStatus('disconnected')
