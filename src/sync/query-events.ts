@@ -9,12 +9,25 @@ import type { MobileStreamEvent, SessionEventItem, SessionEventsPayload } from '
 import type { QueryClient } from '@tanstack/react-query'
 import { LIVE_WINDOW_LIMIT, sessionWindow } from './session-window'
 
+interface ActiveAssistantAttempt {
+  attemptId: string
+  turn: number
+  step: number
+}
+
+const activeAssistantAttempts = new Map<string, ActiveAssistantAttempt>()
+
 export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileStreamEvent): void {
   const sessionId = event.sessionId
   switch (event.type) {
     case 'session/event': {
       if (sessionId === undefined || event.payload.event === undefined) return
       applySessionEventBatch(queryClient, sessionId, [event])
+      return
+    }
+    case 'session/assistant-stream': {
+      if (sessionId === undefined) return
+      applyAssistantStreamBatch(queryClient, sessionId, [event])
       return
     }
     case 'session/queue':
@@ -31,12 +44,26 @@ export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileSt
     case 'question/resolved':
       if (sessionId !== undefined)
         void queryClient.invalidateQueries({ queryKey: queryKeys.sessionInteractions(sessionId) })
-      // A turn that stops for an answer cannot continue without the reader, so the two
-      // request events are worth a notice; the resolutions are not.
       if (sessionId !== undefined && event.type === 'question/requested')
         void noteInteractionRequested(sessionId, 'ask', firstQuestion(event.payload))
-      if (sessionId !== undefined && event.type === 'approval/requested')
-        void noteInteractionRequested(sessionId, 'approve', approvalTool(event.payload))
+      if (sessionId !== undefined && event.type === 'approval/requested') {
+        const rpcId =
+          typeof event.rpcId === 'string' && event.rpcId !== ''
+            ? event.rpcId
+            : typeof event.payload.rpcId === 'string' && event.payload.rpcId !== ''
+              ? event.payload.rpcId
+              : undefined
+        const approvalId =
+          typeof event.payload.approvalId === 'string' && event.payload.approvalId !== ''
+            ? event.payload.approvalId
+            : undefined
+        void noteInteractionRequested(
+          sessionId,
+          'approve',
+          approvalTool(event.payload),
+          rpcId === undefined ? undefined : { rpcId, ...(approvalId === undefined ? {} : { approvalId }) },
+        )
+      }
       return
     case 'host/session-status':
       if (sessionId !== undefined && typeof event.payload.running === 'boolean') {
@@ -45,9 +72,6 @@ export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileSt
       }
       return
     case 'host/read-state-changed':
-      // The Host changed which conversations are unread — a turn completed while the app
-      // was away, or the desktop acknowledged one. The badge follows the Host, not a
-      // local count, so the two clients never disagree.
       if (Array.isArray(event.payload.items)) noteReadState(event.payload.items)
       return
     case 'host/session-added':
@@ -59,6 +83,7 @@ export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileSt
       void queryClient.invalidateQueries({ predicate: (query) => isSessionListQuery(query.queryKey) })
       return
     case 'gateway/ready':
+      activeAssistantAttempts.clear()
       void queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal() })
       void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory() })
       void queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents() })
@@ -77,8 +102,8 @@ export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileSt
 }
 
 /**
- * Applies a coalesced slice of stream events, merging per-session `session/event` bursts
- * into a single React Query cache write so high-frequency LLM deltas render once per frame.
+ * Applies a coalesced slice of stream events, merging per-session `session/event` and
+ * `session/assistant-stream` bursts into minimal React Query cache writes (~40 Hz).
  */
 export function applyMobileStreamEventBatch(queryClient: QueryClient, events: readonly MobileStreamEvent[]): void {
   let index = 0
@@ -97,17 +122,34 @@ export function applyMobileStreamEventBatch(queryClient: QueryClient, events: re
       applySessionEventBatch(queryClient, sessionId, grouped)
       continue
     }
+    if (current.type === 'session/assistant-stream' && current.sessionId !== undefined) {
+      const sessionId = current.sessionId
+      const grouped: MobileStreamEvent[] = [current]
+      index += 1
+      while (index < events.length) {
+        const next = events[index]!
+        if (next.type !== 'session/assistant-stream' || next.sessionId !== sessionId) break
+        grouped.push(next)
+        index += 1
+      }
+      applyAssistantStreamBatch(queryClient, sessionId, grouped)
+      continue
+    }
     applyMobileStreamEvent(queryClient, current)
     index += 1
   }
 }
 
-/** True when a `session/event` frame settles a step or turn and should flush without waiting for the batch timer. */
+/** True when a stream frame settles a step or turn and should flush without waiting for the batch timer. */
 export function isImmediateFlushStreamEvent(event: MobileStreamEvent): boolean {
+  if (event.type === 'session/assistant-stream') {
+    const frame = isPlainObject(event.payload.frame) ? event.payload.frame : undefined
+    return frame?.type !== 'chunk'
+  }
   if (event.type !== 'session/event') return true
   const inner = event.payload.event
-  if (inner === null || typeof inner !== 'object' || Array.isArray(inner)) return false
-  const innerType = (inner as Record<string, unknown>).type
+  if (!isPlainObject(inner)) return false
+  const innerType = inner.type
   if (typeof innerType !== 'string') return false
   return (
     innerType === 'turn/start' ||
@@ -118,13 +160,190 @@ export function isImmediateFlushStreamEvent(event: MobileStreamEvent): boolean {
   )
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function expandBaselineRecords(
+  records: readonly unknown[],
+  turn: number,
+  step: number,
+): SessionEventItem[] {
+  const items: SessionEventItem[] = []
+  for (const raw of records) {
+    if (!isPlainObject(raw) || typeof raw.type !== "string") continue
+    if (raw.type === 'text-chunks' && typeof raw.index === 'number' && Array.isArray(raw.texts)) {
+      const text = raw.texts.filter((t): t is string => typeof t === 'string').join('')
+      if (text !== '') {
+        items.push({
+          event: {
+            type: 'assistant/chunk',
+            data: { turn, step, chunk: { type: "text-delta", index: raw.index, text } },
+          },
+        })
+      }
+      continue
+    }
+    if (raw.type === 'reasoning-chunks' && typeof raw.index === 'number' && Array.isArray(raw.texts)) {
+      const text = raw.texts.filter((t): t is string => typeof t === 'string').join('')
+      if (text !== '') {
+        items.push({
+          event: {
+            type: 'assistant/chunk',
+            data: { turn, step, chunk: { type: "reasoning-delta", index: raw.index, text } },
+          },
+        })
+      }
+      continue
+    }
+    if (raw.type === 'tool-call-chunks' && typeof raw.id === 'string' && Array.isArray(raw.args)) {
+      const argumentsDelta = raw.args.filter((t): t is string => typeof t === 'string').join('')
+      items.push({
+        event: {
+          type: 'assistant/chunk',
+          data: {
+            turn,
+            step,
+            chunk: {
+              type: 'tool-call-delta',
+              id: raw.id,
+              ...(typeof raw.name === 'string' ? { name: raw.name } : {}),
+              argumentsDelta,
+            },
+          },
+        },
+      })
+      continue
+    }
+    if (raw.type === 'chunk' && isPlainObject(raw.chunk)) {
+      items.push({
+        event: {
+          type: 'assistant/chunk',
+          data: { turn, step, chunk: raw.chunk },
+        },
+      })
+    }
+  }
+  return items
+}
+
+function applyAssistantStreamBatch(
+  queryClient: QueryClient,
+  sessionId: string,
+  streamEvents: readonly MobileStreamEvent[],
+): void {
+  let clearTransient = false
+  let clearStepKey: string | undefined
+  let markRunning = false
+  const appended: SessionEventItem[] = []
+
+  for (const streamEvent of streamEvents) {
+    const baseline = isPlainObject(streamEvent.payload.baseline) ? streamEvent.payload.baseline : undefined
+    if (baseline !== undefined) {
+      clearTransient = true
+      appended.length = 0
+      const attempt = isPlainObject(baseline.activeAttempt) ? baseline.activeAttempt : undefined
+      if (
+        attempt !== undefined &&
+        typeof attempt.attemptId === 'string' &&
+        typeof attempt.turn === 'number' &&
+        typeof attempt.step === 'number'
+      ) {
+        activeAssistantAttempts.set(sessionId, {
+          attemptId: attempt.attemptId,
+          turn: attempt.turn,
+          step: attempt.step,
+        })
+        markRunning = true
+        if (Array.isArray(attempt.stream)) {
+          appended.push(...expandBaselineRecords(attempt.stream, attempt.turn, attempt.step))
+        }
+      } else {
+        activeAssistantAttempts.delete(sessionId)
+      }
+      continue
+    }
+
+    const frame = isPlainObject(streamEvent.payload.frame) ? streamEvent.payload.frame : undefined
+    if (frame === undefined || typeof frame.type !== "string") continue
+    if (frame.type === 'start') {
+      if (
+        typeof frame.attemptId === 'string' &&
+        typeof frame.turn === 'number' &&
+        typeof frame.step === 'number'
+      ) {
+        activeAssistantAttempts.set(sessionId, {
+          attemptId: frame.attemptId,
+          turn: frame.turn,
+          step: frame.step,
+        })
+        clearTransient = true
+        markRunning = true
+      }
+      continue
+    }
+    if (frame.type === 'chunk') {
+      const active = activeAssistantAttempts.get(sessionId)
+      if (active === undefined) continue
+      if (typeof frame.attemptId === 'string' && frame.attemptId !== active.attemptId) continue
+      if (!isPlainObject(frame.chunk)) continue
+      markRunning = true
+      appended.push({
+        event: {
+          type: 'assistant/chunk',
+          ...(typeof frame.time === 'number' ? { time: frame.time } : {}),
+          data: {
+            turn: active.turn,
+            step: active.step,
+            chunk: frame.chunk,
+          },
+        },
+      })
+      continue
+    }
+    if (frame.type === 'end') {
+      const active = activeAssistantAttempts.get(sessionId)
+      if (active !== undefined && (typeof frame.attemptId !== 'string' || frame.attemptId === active.attemptId)) {
+        const outcome = isPlainObject(frame.outcome) ? frame.outcome : undefined
+        if (outcome?.kind === 'abandoned') {
+          clearStepKey = `${active.turn}:${active.step}`
+        }
+        activeAssistantAttempts.delete(sessionId)
+      }
+    }
+  }
+
+  if (!clearTransient && clearStepKey === undefined && appended.length === 0) return
+
+  queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId), (current) => {
+    let items = current?.items ?? []
+    if (clearTransient) {
+      items = items.filter((item) => item.seq !== undefined || item.event.type !== 'assistant/chunk')
+    } else if (clearStepKey !== undefined) {
+      items = items.filter((item) => {
+        if (item.seq !== undefined || item.event.type !== 'assistant/chunk') return true
+        const data = isPlainObject(item.event.data) ? item.event.data : item.event
+        return `${String(data.turn)}:${String(data.step)}` !== clearStepKey
+      })
+    }
+    if (appended.length > 0) {
+      items = [...items, ...appended]
+    }
+    const window = items.length > LIVE_WINDOW_LIMIT ? sessionWindow(items) : { items, truncated: false }
+    return {
+      since: current?.since ?? 0,
+      items: window.items,
+      ...(window.truncated ? { windowStartSeq: window.items[0]?.seq } : current?.windowStartSeq === undefined ? {} : { windowStartSeq: current.windowStartSeq }),
+      status: markRunning ? 'running' : (current?.status ?? 'idle'),
+    }
+  })
+}
+
 function isGoalEvent(value: unknown): boolean {
   return (
-    value !== null &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    typeof (value as Record<string, unknown>).type === 'string' &&
-    ((value as Record<string, unknown>).type as string).startsWith('goal/')
+    isPlainObject(value) &&
+    typeof value.type === 'string' &&
+    value.type.startsWith('goal/')
   )
 }
 
@@ -132,9 +351,10 @@ function isGoalEvent(value: unknown): boolean {
 const GAP_REFRESH_MS = 5_000
 const lastGapRefresh = new Map<string, number>()
 
-/** Test seam: forget the gap-refresh throttle. */
+/** Test seam: forget the gap-refresh throttle and transient assistant stream attempts. */
 export function resetGapRefreshThrottle(): void {
   lastGapRefresh.clear()
+  activeAssistantAttempts.clear()
 }
 
 function applySessionEventBatch(
@@ -170,6 +390,9 @@ function applySessionEventBatch(
         if (lastRefresh === undefined || now - lastRefresh >= GAP_REFRESH_MS) {
           lastGapRefresh.set(sessionId, now)
           void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
+          void queryClient.invalidateQueries({
+            predicate: (query) => query.queryKey[0] === 'subagent-history' && query.queryKey[2] === sessionId,
+          })
         }
         break
       }
@@ -208,7 +431,12 @@ function applySessionEventBatch(
   })
 
   if (refreshGoal) void queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal(sessionId) })
-  if (refreshHistory) void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
+  if (refreshHistory) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
+    void queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] === 'subagent-history' && query.queryKey[2] === sessionId,
+    })
+  }
 }
 
 function statusAfterSessionEvent(
@@ -234,34 +462,22 @@ function isSessionListQuery(queryKey: readonly unknown[]): boolean {
 }
 
 function isTurnEnd(value: unknown): boolean {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  return (value as Record<string, unknown>).type === 'turn/end'
+  return isPlainObject(value) && value.type === 'turn/end'
 }
 
 function turnFailureNotice(value: unknown): { failed: boolean; detail?: string } {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return { failed: false }
-  const event = value as Record<string, unknown>
-  const data =
-    event.data !== null && typeof event.data === 'object' && !Array.isArray(event.data)
-      ? (event.data as Record<string, unknown>)
-      : event
-  if (event.type === 'turn/error') {
-    const err =
-      data.error !== null && typeof data.error === 'object' ? (data.error as Record<string, unknown>) : undefined
+  if (!isPlainObject(value)) return { failed: false }
+  const data = isPlainObject(value.data) ? value.data : value
+  if (value.type === 'turn/error') {
+    const err = isPlainObject(data.error) ? data.error : undefined
     const detail =
       typeof err?.message === 'string' ? err.message : typeof data.message === 'string' ? data.message : undefined
     return { failed: true, ...(detail === undefined ? {} : { detail }) }
   }
-  if (event.type === 'turn/end') {
-    const reason =
-      data.reason !== null && typeof data.reason === 'object' && !Array.isArray(data.reason)
-        ? (data.reason as Record<string, unknown>)
-        : undefined
+  if (value.type === 'turn/end') {
+    const reason = isPlainObject(data.reason) ? data.reason : undefined
     if (reason?.kind === 'error') {
-      const err =
-        reason.error !== null && typeof reason.error === 'object' && !Array.isArray(reason.error)
-          ? (reason.error as Record<string, unknown>)
-          : undefined
+      const err = isPlainObject(reason.error) ? reason.error : undefined
       const detail = typeof err?.message === 'string' ? err.message : undefined
       return { failed: true, ...(detail === undefined ? {} : { detail }) }
     }
@@ -274,8 +490,8 @@ function firstQuestion(payload: Record<string, unknown>): string | undefined {
   const questions = payload.questions
   if (!Array.isArray(questions)) return undefined
   const first: unknown = questions[0]
-  if (first === null || typeof first !== 'object') return undefined
-  const text = (first as Record<string, unknown>).question
+  if (!isPlainObject(first)) return undefined
+  const text = first.question
   return typeof text === 'string' ? text : undefined
 }
 

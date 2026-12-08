@@ -1,4 +1,4 @@
-import { awaySummary, type NoticeKind, noticeContent, noticeIdentifier, shouldNotice } from './notification-content'
+import { type ApprovalQuickActionMeta, awaySummary, type NoticeKind, noticeContent, noticeIdentifier, shouldNotice } from './notification-content'
 import { notificationDetailsHidden } from './notification-privacy'
 import { showSnackbar } from '@/state/snackbar'
 import { t as message } from '@/locale'
@@ -95,6 +95,18 @@ export async function prepareNotifications(): Promise<void> {
       await engine.setNotificationCategoryAsync('completion-approve', [
         { identifier: 'open', buttonTitle: message('completion.openAction'), options: { opensAppToForeground: true } },
       ])
+      await engine.setNotificationCategoryAsync('dsh-approval', [
+        {
+          identifier: 'approve_once',
+          buttonTitle: message('completion.approveOnceAction'),
+          options: { opensAppToForeground: false },
+        },
+        {
+          identifier: 'deny',
+          buttonTitle: message('completion.denyAction'),
+          options: { isDestructive: true, opensAppToForeground: false },
+        },
+      ])
     }
     const existing = await engine.getPermissionsAsync()
     if (existing.granted) granted = true
@@ -183,10 +195,14 @@ export function noteSessionList(
  * @param kind - Whether the turn is waiting on a question or on a tool approval.
  * @param detail - The question text, or the tool that needs approving.
  */
-export function noteInteractionRequested(sessionId: string, kind: 'approve' | 'ask', detail: string | undefined): void {
-  // A question interrupts even on its own screen, but it is still being read there.
+export function noteInteractionRequested(
+  sessionId: string,
+  kind: 'approve' | 'ask',
+  detail: string | undefined,
+  approval?: ApprovalQuickActionMeta,
+): void {
   if (!isWatched(sessionId)) unseen.add(sessionId)
-  void present(kind, sessionId, detail)
+  void present(kind, sessionId, detail, approval)
   void pushBadge()
 }
 
@@ -308,7 +324,12 @@ function noteFinished(sessionId: string): void {
   void pushBadge()
 }
 
-async function present(kind: NoticeKind, sessionId: string, detail?: string): Promise<void> {
+async function present(
+  kind: NoticeKind,
+  sessionId: string,
+  detail?: string,
+  approval?: ApprovalQuickActionMeta,
+): Promise<void> {
   // A notice about the screen the reader is already looking at is noise, except for a
   // question: that one stops the turn until they answer it.
   const focused = isWatched(sessionId)
@@ -329,7 +350,7 @@ async function present(kind: NoticeKind, sessionId: string, detail?: string): Pr
       // Posting under a stable identifier replaces the conversation's previous notice of
       // the same kind instead of stacking a second banner for one turn.
       identifier: noticeIdentifier(sessionId, kind),
-      content: noticeContent(kind, sessionId, hidden ? undefined : titles.get(sessionId), hidden ? undefined : detail),
+      content: noticeContent(kind, sessionId, hidden ? undefined : titles.get(sessionId), hidden ? undefined : detail, approval),
       trigger: null,
     })
   } catch {

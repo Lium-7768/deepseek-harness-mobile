@@ -2,8 +2,17 @@ import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { mergeEventItems } from '@/sync/event-items'
 import { sessionWindow } from '@/sync/session-window'
-import type { MobileSessionBootstrapPayload, SessionEventsPayload } from '@/types/mobile'
+import type { MobileSessionBootstrapPayload, SessionEventsPayload, SessionHistoryPayload } from '@/types/mobile'
 import type { QueryClient } from '@tanstack/react-query'
+
+function maxItemSeq(items: readonly { seq?: number }[] | undefined): number {
+  let max = 0
+  if (!items) return 0
+  for (const item of items) {
+    if (typeof item.seq === 'number' && item.seq > max) max = item.seq
+  }
+  return max
+}
 
 /** Seeds all per-session React Query slices from one combined `/bootstrap` response. */
 export function applySessionBootstrap(
@@ -12,7 +21,17 @@ export function applySessionBootstrap(
   sessionId: string,
   payload: MobileSessionBootstrapPayload,
 ): void {
-  queryClient.setQueryData(queryKeys.sessionHistory(sessionId), payload.history)
+  queryClient.setQueryData<SessionHistoryPayload>(queryKeys.sessionHistory(sessionId), (current) => {
+    if (payload.history.delta === true && current !== undefined) {
+      return {
+        ...current,
+        ...payload.history,
+        hasMore: current.hasMore ?? payload.history.hasMore,
+        items: mergeEventItems(current.items ?? [], payload.history.items),
+      }
+    }
+    return payload.history
+  })
   queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId), (current) => {
     const window = sessionWindow(mergeEventItems(current?.items ?? [], payload.history.items))
     return {
@@ -40,7 +59,11 @@ export async function hydrateSessionBootstrap(
   sessionId: string,
   signal?: AbortSignal,
 ): Promise<{ bootstrapped: boolean }> {
-  const since = queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId))?.since ?? 0
+  const eventsSince = queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(sessionId))?.since ?? 0
+  const historySince = maxItemSeq(
+    queryClient.getQueryData<SessionHistoryPayload>(queryKeys.sessionHistory(sessionId))?.items,
+  )
+  const since = Math.max(eventsSince, historySince)
   try {
     const api = signal === undefined ? client : client.withSignal(signal)
     const payload = await api.sessionBootstrap(sessionId, { since })

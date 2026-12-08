@@ -1,4 +1,4 @@
-import { useComposerDraftStore } from '@/state/composer-drafts'
+import { clearPersistedDrafts, hydratePersistedDrafts, persistComposerDrafts, useComposerDraftStore } from '@/state/composer-drafts'
 import * as SplashScreen from 'expo-splash-screen'
 import 'react-native-gesture-handler'
 
@@ -111,6 +111,14 @@ function ConnectionQueries({
   useEffect(() => {
     if (connection === undefined) return
     void hydrateCachedSessionList(queryClient, connection)
+    void hydratePersistedDrafts(connection)
+    let draftTimer: ReturnType<typeof setTimeout> | undefined
+    const unsubscribeDrafts = useComposerDraftStore.subscribe((state) => {
+      if (draftTimer !== undefined) clearTimeout(draftTimer)
+      draftTimer = setTimeout(() => {
+        void persistComposerDrafts(connection, state.drafts)
+      }, 350)
+    })
     const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== 'updated') return
       const [name, gatewayUrl, deviceId] = event.query.queryKey
@@ -124,9 +132,12 @@ function ConnectionQueries({
     const unsubscribeConnection = useConnectionStore.subscribe((state) => {
       if (state.connection === undefined) {
         void clearCachedSessionList(connection)
+        void clearPersistedDrafts(connection)
       }
     })
     return () => {
+      if (draftTimer !== undefined) clearTimeout(draftTimer)
+      unsubscribeDrafts()
       unsubscribeCache()
       unsubscribeConnection()
     }

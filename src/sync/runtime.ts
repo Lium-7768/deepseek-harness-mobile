@@ -1,5 +1,6 @@
 import { MobileApi, MobileApiError, mobileAuthorization } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
+import type { ActiveSubagentSelection } from '@/state/session-selection'
 import type { MobileConnection, MobileStreamEvent, MobileSyncStatus, SessionEventsPayload } from '@/types/mobile'
 import type { QueryClient } from '@tanstack/react-query'
 import { requiresRePair } from './errors'
@@ -28,6 +29,10 @@ interface SyncOptions {
   getActiveSessionId?: () => string | undefined
   /** Optional listener invoked whenever the user switches foreground conversations. */
   subscribeActiveSession?: (listener: (sessionId: string | undefined) => void) => () => void
+  /** Optional foreground subagent reader so an open subagent screen streams live events over SSE. */
+  getActiveSubagent?: () => ActiveSubagentSelection | undefined
+  /** Optional listener invoked whenever the user opens or leaves a subagent screen. */
+  subscribeActiveSubagent?: (listener: (target: ActiveSubagentSelection | undefined) => void) => () => void
 }
 
 /** One foreground connection lifetime. Stopping it invalidates all pending callbacks and HTTP work. */
@@ -38,9 +43,13 @@ export function startMobileSync(options: SyncOptions): () => void {
   let retry: ReturnType<typeof setTimeout> | undefined
   let active: AbortController | undefined
   let watchActiveSession: ((sessionId: string | undefined) => void) | undefined
+  let watchActiveSubagent: ((target: ActiveSubagentSelection | undefined) => void) | undefined
 
   const unsubscribeActiveSession = options.subscribeActiveSession?.((sessionId) => {
     watchActiveSession?.(sessionId)
+  })
+  const unsubscribeActiveSubagent = options.subscribeActiveSubagent?.((target) => {
+    watchActiveSubagent?.(target)
   })
 
   const open = (): void => {
@@ -142,18 +151,61 @@ export function startMobileSync(options: SyncOptions): () => void {
           failUnauthorized()
           return
         }
-        // A session that disappeared before subscription does not invalidate the shared stream.
         if (error instanceof MobileApiError && error.kind === 'session-not-found') return
-        // An incomplete snapshot/activation must be retried through a new stream, never marked subscribed.
         reconnect()
       } finally {
         pending.delete(sessionId)
       }
     }
 
+    const hydrateSubagent = async (target: ActiveSubagentSelection): Promise<void> => {
+      const { parentSessionId, childSessionId, mode } = target
+      const subKey = `subagent:${parentSessionId}:${childSessionId}`
+      if (childSessionId === '' || parentSessionId === '' || !valid() || subscribed.has(subKey) || pending.has(subKey))
+        return
+      pending.add(subKey)
+      try {
+        const cursor =
+          queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(childSessionId))?.since ?? 0
+        const subscription = await api.createSubagentSubscription(parentSessionId, childSessionId, mode, cursor)
+        if (!valid()) return
+        queryClient.setQueryData<SessionEventsPayload>(queryKeys.sessionEvents(childSessionId), (current) => {
+          const window = sessionWindow(mergeEventItems(current?.items ?? [], subscription.snapshot.items))
+          return {
+            ...current,
+            since: Math.max(current?.since ?? 0, subscription.snapshotSeq),
+            items: window.items,
+            windowStartSeq: window.truncated ? window.items[0]?.seq : current?.windowStartSeq,
+            status: subscription.snapshot.status,
+          }
+        })
+        await api.activateSessionSubscription(
+          subscription.subscriptionId,
+          subscription.activationToken,
+          subscription.snapshotSeq,
+        )
+        if (!valid()) return
+        subscribed.add(subKey)
+      } catch (error) {
+        if (!valid()) return
+        if (isUnauthorized(error)) {
+          failUnauthorized()
+          return
+        }
+        // Older gateways without subagent SSE return 404/not-found; the subagent view falls back cleanly.
+      } finally {
+        pending.delete(subKey)
+      }
+    }
+
     watchActiveSession = (sessionId) => {
       if (ready && valid() && sessionId !== undefined && sessionId !== '') {
         void hydrate(sessionId)
+      }
+    }
+    watchActiveSubagent = (target) => {
+      if (ready && valid() && target !== undefined) {
+        void hydrateSubagent(target)
       }
     }
 
@@ -178,6 +230,10 @@ export function startMobileSync(options: SyncOptions): () => void {
           if (activeSessionId !== undefined && activeSessionId !== '') {
             void hydrate(activeSessionId)
           }
+          const activeSubagent = options.getActiveSubagent?.()
+          if (activeSubagent !== undefined) {
+            void hydrateSubagent(activeSubagent)
+          }
           void api
             .runningSessions()
             .then(async (snapshot) => {
@@ -195,7 +251,7 @@ export function startMobileSync(options: SyncOptions): () => void {
         }
         if (event.type === 'host/session-status' && event.sessionId && event.payload.running === true)
           void hydrate(event.sessionId)
-        if (event.type === 'session/event') {
+        if (event.type === 'session/event' || event.type === 'session/assistant-stream') {
           bufferedEvents.push(event)
           if (isImmediateFlushStreamEvent(event)) {
             flushBufferedEvents()
@@ -233,7 +289,9 @@ export function startMobileSync(options: SyncOptions): () => void {
   return () => {
     stopped = true
     watchActiveSession = undefined
+    watchActiveSubagent = undefined
     unsubscribeActiveSession?.()
+    unsubscribeActiveSubagent?.()
     if (retry !== undefined) clearTimeout(retry)
     active?.abort()
     setStatus('disconnected')

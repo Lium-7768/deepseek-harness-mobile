@@ -8,7 +8,12 @@ import { useQuery } from '@tanstack/react-query'
 import { memo, useMemo, useState } from 'react'
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native'
 
-import { pluginLabel } from '@/components/settings/settings-labels'
+import {
+  configurablePluginGroup,
+  pluginLabel,
+  type ConfigurablePluginGroup,
+} from '@/components/settings/settings-labels'
+import { PluginDetailSettings } from '@/components/settings/settings-plugin-detail'
 import { CenteredState, ErrorState } from '@/components/settings/settings-shared'
 import { makeSettingsStyles } from '@/components/settings/settings-styles'
 
@@ -20,6 +25,7 @@ export function PluginSettings({
   const styles = useThemedStyles(makeSettingsStyles)
   const theme = useAppTheme()
   const [query, setQuery] = useState('')
+  const [activeGroup, setActiveGroup] = useState<ConfigurablePluginGroup | undefined>(undefined)
   const client = useMemo(() => new MobileApi(connection), [connection])
   const settings = useQuery({
     queryKey: queryKeys.settings(connection.gatewayUrl, connection.deviceId),
@@ -34,9 +40,29 @@ export function PluginSettings({
         onRetry={() => void settings.refetch()}
       />
     )
+  if (activeGroup !== undefined) {
+    return (
+      <PluginDetailSettings
+        client={client}
+        connection={connection}
+        group={activeGroup}
+        onBack={() => setActiveGroup(undefined)}
+        settingsData={settings.data}
+      />
+    )
+  }
   const namespaces = settings.data.namespaces.filter(
     (item) =>
-      !['ui-onboarding', 'ui-theme', 'locale', 'ui-conversation', 'agent-presets', 'permission'].includes(item.ns),
+      ![
+        'ui-onboarding',
+        'ui-theme',
+        'locale',
+        'ui-conversation',
+        'ui-chat',
+        'agent-presets',
+        'permission',
+        'session-log-deepseek',
+      ].includes(item.ns),
   )
   const trimmed = query.trim().toLowerCase()
   const visible =
@@ -83,16 +109,29 @@ export function PluginSettings({
           {message(namespaces.length === 0 ? 'settings.noPlugins' : 'settings.noPluginMatches')}
         </Text>
       }
-      renderItem={({ item }) => <PluginRow item={item} />}
+      renderItem={({ item }) => (
+        <PluginRow
+          item={item}
+          onOpenGroup={setActiveGroup}
+        />
+      )}
     />
   )
 }
 
-const PluginRow = memo(function PluginRow({ item }: { item: { ns: string; applies?: string } }): React.JSX.Element {
+const PluginRow = memo(function PluginRow({
+  item,
+  onOpenGroup,
+}: {
+  item: { ns: string; applies?: string }
+  onOpenGroup: (group: ConfigurablePluginGroup) => void
+}): React.JSX.Element {
   const styles = useThemedStyles(makeSettingsStyles)
+  const theme = useAppTheme()
   const label = pluginLabel(item.ns)
-  return (
-    <View style={styles.pluginRow}>
+  const group = configurablePluginGroup(item.ns)
+  const body = (
+    <>
       <View style={styles.pluginRowText}>
         <Text numberOfLines={1} style={styles.pluginRowLabel}>
           {label}
@@ -103,9 +142,28 @@ const PluginRow = memo(function PluginRow({ item }: { item: { ns: string; applie
           </Text>
         )}
       </View>
+      {group !== undefined ? (
+        <Text style={styles.pluginCardTag}>{message('settings.pluginConfigurableTag')}</Text>
+      ) : null}
       <Text style={styles.pluginCardTag}>
         {item.applies === 'restart' ? message('settings.effectRestart') : message('settings.effectLive')}
       </Text>
-    </View>
+      {group !== undefined ? (
+        <NativeIcon name="chevron-right-outline" size={16} color={theme.colors.inkTertiary} />
+      ) : null}
+    </>
   )
+  if (group !== undefined) {
+    return (
+      <Pressable
+        accessibilityLabel={`${label} (${item.ns})`}
+        accessibilityRole="button"
+        onPress={() => onOpenGroup(group)}
+        style={({ pressed }) => [styles.pluginRow, pressed && styles.pressed]}
+      >
+        {body}
+      </Pressable>
+    )
+  }
+  return <View style={styles.pluginRow}>{body}</View>
 })

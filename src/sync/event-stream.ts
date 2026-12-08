@@ -107,6 +107,7 @@ export function parseMobileStreamEvent(data: string): MobileStreamEvent | undefi
       payload: event.payload as Record<string, unknown>,
       ...(typeof event.sessionId === 'string' ? { sessionId: event.sessionId } : {}),
       ...(typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq >= 0 ? { seq: event.seq } : {}),
+      ...(typeof event.rpcId === 'string' && event.rpcId !== '' ? { rpcId: event.rpcId } : {}),
       ...(event.snapshot === true ? { snapshot: true } : {}),
     }
   } catch {

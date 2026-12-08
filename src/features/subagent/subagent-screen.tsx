@@ -25,8 +25,16 @@ import {
   type TranscriptListEntry,
 } from '@/hooks/use-conversation-transcript'
 import { useScreenActive } from '@/hooks/use-screen-active'
+import { formatQuoteText } from '@/components/markdown-quote'
 import { t as message } from '@/locale'
+import { useComposerDraftStore } from '@/state/composer-drafts'
+import { showSnackbar } from '@/state/snackbar'
 import { useConnectionStore } from '@/state/connection'
+import { useMobileSyncStore } from '@/state/mobile-sync'
+import { useSessionSelectionStore } from '@/state/session-selection'
+import { mergeEventItems } from '@/sync/event-items'
+import { sessionWindow } from '@/sync/session-window'
+import type { SessionEventsPayload } from '@/types/mobile'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -49,28 +57,51 @@ export default function SubagentSessionScreen(): React.JSX.Element {
   const childMode =
     firstParam(mode) === 'continuable' ? 'continuable' : firstParam(mode) === 'one-shot' ? 'one-shot' : undefined
   const connection = useConnectionStore((state) => state.connection)
+  const streamStatus = useMobileSyncStore((state) => state.status)
+  const setActiveSubagent = useSessionSelectionStore((state) => state.setActiveSubagent)
   const client = useMemo(() => (connection ? new MobileApi(connection) : undefined), [connection])
   const queryClient = useQueryClient()
   const active = useScreenActive()
   const insets = useSafeAreaInsets()
   const ready = client !== undefined && childId !== undefined && parentId !== undefined && childMode !== undefined
   const oneShotDoneRef = useRef(false)
+
+  useEffect(() => {
+    if (!active || !parentId || !childId || !childMode) {
+      setActiveSubagent(undefined)
+      return
+    }
+    setActiveSubagent({ parentSessionId: parentId, childSessionId: childId, mode: childMode })
+    return () => {
+      setActiveSubagent(undefined)
+    }
+  }, [active, childId, childMode, parentId, setActiveSubagent])
+
   const history = useQuery({
     queryKey: queryKeys.subagentHistory(parentId, childId, childMode),
     enabled: ready && active,
-    refetchInterval: () => (active && !oneShotDoneRef.current ? 2_500 : false),
+    refetchInterval: () => (active && streamStatus !== 'connected' && !oneShotDoneRef.current ? 4_000 : false),
     refetchIntervalInBackground: false,
     queryFn: ({ signal }) => {
       if (!client || !parentId || !childId || !childMode) throw new Error(message('subagent.invalidAddress'))
       return client.withSignal(signal).subagentHistory(parentId, childId, childMode)
     },
   })
+  const events = useQuery<SessionEventsPayload>({
+    queryKey: queryKeys.sessionEvents(childId),
+    enabled: ready && active,
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: () =>
+      queryClient.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents(childId)) ?? {
+        since: 0,
+        items: [],
+        status: 'idle',
+      },
+  })
   useEffect(() => {
     if (active)
       void queryClient.invalidateQueries({ queryKey: queryKeys.subagentHistory(parentId, childId, childMode) })
   }, [active, parentId, childId, childMode, queryClient])
-  // The parent already lists its children by label; reading that same catalog means the
-  // header can say which child this page is instead of naming the mode it was opened in.
   const catalog = useQuery({
     queryKey: queryKeys.sessionSubagents(parentId),
     enabled: ready && active,
@@ -80,7 +111,6 @@ export default function SubagentSessionScreen(): React.JSX.Element {
     },
   })
   const childEntry = catalog.data?.entries.find((entry) => entry.id === childId)
-  // A diagnostic entry reports a child the Host cannot describe, so it carries no label.
   const childLabel = childEntry?.kind === 'child' ? childEntry.label : undefined
   const send = useMutation({
     mutationFn: async (content: Parameters<MobileApi['sendSubagentMessage']>[2]) => {
@@ -110,7 +140,10 @@ export default function SubagentSessionScreen(): React.JSX.Element {
       return client.withSignal(signal).settingsDescribe()
     },
   })
-  const sourceItems = useMemo(() => history.data?.items ?? [], [history.data?.items])
+  const sourceItems = useMemo(
+    () => sessionWindow(mergeEventItems(history.data?.items ?? [], events.data?.items ?? [])).items,
+    [events.data?.items, history.data?.items],
+  )
   const { policy, entries, runningTurnStartedAt, showRunningDivider } = useConversationTranscript(
     sourceItems,
     settings.data,
@@ -139,10 +172,23 @@ export default function SubagentSessionScreen(): React.JSX.Element {
     }
   }, [childId, childMode, parentId, queryClient, runningTurnStartedAt])
   const disclosures = useConversationDisclosuresState(childId)
+  const subagentDraftScope = `subagent:${parentId}:${childId}`
+  const quoteIntoSubagentDraft = useCallback(
+    (text: string) => {
+      if (childMode !== 'continuable') return
+      const quoted = formatQuoteText(text)
+      if (!quoted) return
+      const store = useComposerDraftStore.getState()
+      const current = store.drafts[subagentDraftScope] ?? ''
+      store.setDraft(subagentDraftScope, current.trim() === '' ? `${quoted}\n\n` : `${quoted}\n\n${current}`)
+      showSnackbar(message('conversation.quoted'))
+    },
+    [childMode, subagentDraftScope],
+  )
   const renderConversationRow = useCallback(
     (row: NativeConversationRow) =>
       row.kind === 'deliverables' ? (
-        <NativeDeliverablesRow files={row.files} />
+        <NativeDeliverablesRow api={client} files={row.files} sessionId={parentId} />
       ) : row.kind === 'turn-trigger' ? (
         <NativeTurnTriggerRow
           contentBlocks={row.contentBlocks}
@@ -156,12 +202,13 @@ export default function SubagentSessionScreen(): React.JSX.Element {
         <MessageRow
           item={row}
           event={undefined}
-          api={undefined}
-          sessionId={childId}
+          api={client}
+          {...(childMode === 'continuable' ? { onQuote: quoteIntoSubagentDraft } : {})}
+          sessionId={parentId}
           settledReasoningPreview={policy.settledReasoningPreview}
         />
       ),
-    [childId, policy.settledReasoningPreview],
+    [childMode, client, parentId, policy.settledReasoningPreview, quoteIntoSubagentDraft],
   )
   const renderStep = useCallback(
     (row: NativeProcessRow) => <NativeProcessGroup item={row} renderRow={renderConversationRow} />,
@@ -213,7 +260,6 @@ export default function SubagentSessionScreen(): React.JSX.Element {
     [history.isPending],
   )
   const modeTitle = childMode === 'continuable' ? message('subagent.title') : message('subagent.readOnlyTitle')
-  // A named child reads as itself; the mode stays as the fallback before the catalog lands.
   const title = childLabel === undefined || childLabel === '' ? modeTitle : childLabel
 
   return (
@@ -274,7 +320,9 @@ export default function SubagentSessionScreen(): React.JSX.Element {
               keyboardShouldPersistTaps="handled"
               initialNumToRender={12}
               maxToRenderPerBatch={8}
+              updateCellsBatchingPeriod={32}
               windowSize={9}
+              removeClippedSubviews={Platform.OS === "ios" && entries.length > 40}
               data={entries}
               keyExtractor={keyExtractor}
               renderItem={renderEntry}
@@ -286,7 +334,7 @@ export default function SubagentSessionScreen(): React.JSX.Element {
           {childMode === 'continuable' ? (
             <WorkspaceComposer
               key={childId ?? 'workspace'}
-              draftScope={`subagent:${parentId}:${childId}`}
+              draftScope={subagentDraftScope}
               disabled={!ready}
               placeholder={message('subagent.composerPlaceholder')}
               onSend={(content) => send.mutateAsync(content).then(() => undefined)}

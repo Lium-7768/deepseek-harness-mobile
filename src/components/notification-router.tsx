@@ -1,9 +1,11 @@
+import { MobileApi } from '@/api/mobile-api'
+import { t as message } from '@/locale'
 import { noteNoticeOpened } from '@/state/completion-notices'
 import { useConnectionStore } from '@/state/connection'
+import { showSnackbar } from '@/state/snackbar'
 import { type Href, router, usePathname } from 'expo-router'
 import { useEffect, useRef } from 'react'
 
-/** The parts of a notification response this module reads. */
 interface NoticeResponse {
   actionIdentifier?: string
   notification: {
@@ -12,48 +14,56 @@ interface NoticeResponse {
   }
 }
 
-/** The conversation a notice named, or undefined when the payload is not one of ours. */
 function targetOf(data: Record<string, unknown> | undefined): string | undefined {
   const sessionId = data?.sessionId
   return typeof sessionId === 'string' && sessionId !== '' ? sessionId : undefined
 }
 
-/**
- * Opens the conversation a notice points at.
- *
- * A tapped notice is a promise that the app lands on the conversation it named, so the
- * handler covers the three ways that tap can arrive: while the app is open behind the
- * banner, while it is suspended in the background, and while it is not running at all —
- * the last one only reported once, by `getLastNotificationResponseAsync`.
- *
- * Navigation is `replace` rather than `push`: the notice is the reader asking for that
- * conversation, not a step to come back from, and pushing would leave the screen they
- * were on behind it.
- */
-/**
- * Responses already answered during this app process.
- *
- * Kept at module scope because `ConnectionQueries` remounts on disconnect or desktop
- * switch: a component-local ref would clear and cause `getLastNotificationResponseAsync`
- * to replay the cold-launch tap into an unpaired or different desktop.
- */
 const handledResponses = new Set<string>()
 
-/** Clears process-scoped response deduplication between isolated unit tests. */
 export function resetHandledNotificationResponses(): void {
   handledResponses.clear()
 }
 
 export function NotificationRouter(): null {
   const pathname = usePathname()
-  // The listener outlives every navigation, so the route it compares against is read
-  // through a ref rather than captured in the effect's closure.
   const current = useRef(pathname)
   current.current = pathname
 
   useEffect(() => {
     let active = true
     let subscription: { remove: () => void } | undefined
+
+    const answerQuickApproval = (
+      sessionId: string,
+      rpcId: string,
+      approvalId: string | undefined,
+      outcome: 'allowed-once' | 'rejected',
+      responseId: string,
+    ): void => {
+      if (handledResponses.has(responseId)) return
+      handledResponses.add(responseId)
+      const connection = useConnectionStore.getState().connection
+      if (connection === undefined) return
+      noteNoticeOpened(sessionId)
+      void new MobileApi(connection)
+        .respondToInteraction(rpcId, {
+          ok: true,
+          value: {
+            sessionId,
+            ...(approvalId !== undefined ? { approvalId } : {}),
+            outcome,
+          },
+        })
+        .then(() => {
+          showSnackbar(
+            outcome === 'allowed-once' ? message('completion.quickApproved') : message('completion.quickDenied'),
+          )
+        })
+        .catch(() => {
+          showSnackbar(message('completion.quickRespondFailed'))
+        })
+    }
 
     const open = (sessionId: string, responseId: string): void => {
       if (handledResponses.has(responseId)) return
@@ -64,11 +74,24 @@ export function NotificationRouter(): null {
       if (current.current === target) return
       router.replace(target as Href)
     }
+
     const openFrom = (response: NoticeResponse | null): void => {
       if (response === null) return
-      const sessionId = targetOf(response.notification.request.content.data)
+      const data = response.notification.request.content.data
+      const sessionId = targetOf(data)
       if (sessionId === undefined) return
-      const responseKey = `${response.notification.request.identifier}:${response.notification.date ?? ''}:${response.actionIdentifier ?? ''}`
+      const action = response.actionIdentifier
+      const responseKey = `${response.notification.request.identifier}:${response.notification.date ?? ''}:${action ?? ''}`
+      if ((action === 'approve_once' || action === 'deny') && typeof data?.rpcId === 'string' && data.rpcId !== '') {
+        answerQuickApproval(
+          sessionId,
+          data.rpcId,
+          typeof data.approvalId === 'string' ? data.approvalId : undefined,
+          action === 'approve_once' ? 'allowed-once' : 'rejected',
+          responseKey,
+        )
+        return
+      }
       open(sessionId, responseKey)
     }
 
@@ -77,8 +100,6 @@ export function NotificationRouter(): null {
         const engine = await import('expo-notifications')
         if (!active) return
         subscription = engine.addNotificationResponseReceivedListener(openFrom)
-        // The tap that launched the app happened before this component existed, so it is
-        // only readable from the backlog.
         const last = await engine.getLastNotificationResponseAsync()
         if (!active) return
         openFrom(last)

@@ -100,4 +100,9 @@ export const tool = {
   pathLineCount: '{path} · {count} 行',
   searchHits: '{files} 个文件 · {hits} 处',
   jobWaiting: '{jobId} · 等待中',
+  loadFullSpill: '读取完整溢出结果',
+  loadMoreSpill: '继续加载后续内容',
+  loadingSpill: '正在读取完整输出…',
+  spillLoaded: '已加载完整输出',
+  spillLoadFailed: '读取完整输出失败',
 } as const

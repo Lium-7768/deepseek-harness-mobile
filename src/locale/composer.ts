@@ -77,4 +77,13 @@ export const composer = {
   selectModel: '选择模型：{label}',
   modelNeedsSession: '模型需先选择会话',
   modelLocked: '模型由桌面端控制',
+  menuPasteImage: '粘贴剪贴板图片',
+  menuPasteImageDetail: '从系统剪贴板直接导入截图或复制的图片',
+  clipboardNoImage: '剪贴板中没有可粘贴的图片',
+  menuWorkspaceFile: '浏览工作区文件',
+  menuWorkspaceFileDetail: '搜索并插入桌面端工作区文件引用',
+  workspacePickerTitle: '选择工作区文件',
+  workspacePickerSearch: '搜索文件名或相对路径…',
+  workspacePickerEmpty: '未找到匹配的工作区文件',
+  sendRetainedNotice: '发送失败，草稿与附件已保留，可直接重试',
 } as const

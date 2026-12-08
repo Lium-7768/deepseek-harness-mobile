@@ -29,4 +29,9 @@ export const completion = {
   permissionDenied: '通知权限未开启，完成时不会有提醒',
   /** Action offered on a question or approval banner. */
   openAction: '打开',
+  approveOnceAction: '允许一次',
+  denyAction: '拒绝',
+  quickApproved: '已允许该工具调用',
+  quickDenied: '已拒绝该工具调用',
+  quickRespondFailed: '通知快捷审批失败，请在会话中处理',
 } as const

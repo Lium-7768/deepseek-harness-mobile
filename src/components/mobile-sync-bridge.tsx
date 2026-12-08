@@ -1,3 +1,6 @@
+import { MobileApi } from '@/api/mobile-api'
+import { queryKeys } from '@/api/query-keys'
+import { hydrateSessionBootstrap } from '@/features/session/session-bootstrap'
 import { noteAppState, noteSessionList } from '@/state/completion-notices'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
@@ -8,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { fetch } from 'expo/fetch'
 import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { AppState, type AppStateStatus } from 'react-native'
 
 /** React owns foreground lifecycle; transport and cache projection are framework-independent. */
 export function MobileSyncBridge(): null {
@@ -17,9 +20,13 @@ export function MobileSyncBridge(): null {
   const generation = useMobileSyncStore((state) => state.generation)
   useEffect(() => {
     let stop: (() => void) | undefined
-    const update = (): void => {
+    let deltaAbort: AbortController | undefined
+    let lastState: AppStateStatus = AppState.currentState
+    const update = (resumedFromBackground = false): void => {
       stop?.()
       stop = undefined
+      deltaAbort?.abort()
+      deltaAbort = undefined
       if (!connection || AppState.currentState !== 'active') return
       stop = startMobileSync({
         connection,
@@ -32,32 +39,54 @@ export function MobileSyncBridge(): null {
           useSessionSelectionStore.subscribe((state, previous) => {
             if (state.selectedSessionId !== previous.selectedSessionId) listener(state.selectedSessionId)
           }),
+        getActiveSubagent: () => useSessionSelectionStore.getState().activeSubagent,
+        subscribeActiveSubagent: (listener) =>
+          useSessionSelectionStore.subscribe((state, previous) => {
+            if (state.activeSubagent !== previous.activeSubagent) listener(state.activeSubagent)
+          }),
         onUnauthorized: () => {
           queryClient.clear()
           void useConnectionStore
             .getState()
             .forgetConnection()
-            .catch(() => undefined) // In-memory credentials are cleared even when Keychain deletion fails.
+            .catch(() => undefined)
             .finally(() => router.replace('/connect'))
         },
       })
+      if (resumedFromBackground) {
+        const activeSessionId = useSessionSelectionStore.getState().selectedSessionId
+        if (
+          activeSessionId !== undefined &&
+          activeSessionId !== '' &&
+          queryClient.getQueryData(queryKeys.sessionHistory(activeSessionId)) !== undefined
+        ) {
+          deltaAbort = new AbortController()
+          const scope = { gatewayUrl: connection.gatewayUrl, deviceId: connection.deviceId }
+          void hydrateSessionBootstrap(
+            queryClient,
+            new MobileApi(connection),
+            scope,
+            activeSessionId,
+            deltaAbort.signal,
+          )
+        }
+      }
     }
     noteAppState(AppState.currentState)
-    update()
+    update(false)
     const subscription = AppState.addEventListener('change', (state) => {
-      // Recorded before the stream restarts: the resumed list is what answers which
-      // sessions finished while the app was not listening.
+      const resumed = lastState !== 'active' && state === 'active'
+      lastState = state
       noteAppState(state)
-      update()
+      update(resumed)
     })
     return () => {
       subscription.remove()
+      deltaAbort?.abort()
       stop?.()
     }
   }, [connection, generation, queryClient])
   useEffect(() => {
-    // The list is the only place a completion shows up once the stream was stopped while
-    // the app was away; every refresh feeds the tracker so the return can report it.
     const cache = queryClient.getQueryCache()
     return cache.subscribe((event) => {
       if (event.type !== 'updated') return

@@ -38,7 +38,11 @@ import type {
   MobileRunningSessionsPayload,
   MobileSessionModelsPayload,
   MobileSessionSearchPayload,
+  MobileJobOutputPayload,
   MobileSessionSubscriptionPayload,
+  MobileWebProvidersPayload,
+  MobileWorkspaceFileBytes,
+  MobileWorkspaceFilePage,
   MobileSkillDescriptor,
   MobileSettingsMutatePayload,
   MobileSettingsNamespaceView,
@@ -740,6 +744,58 @@ export class MobileApi {
     return this.#post<MobileSessionSubscriptionPayload>(`/v1/sessions/${encodeURIComponent(sessionId)}/subscriptions`, {
       lastSeenSeq,
     })
+  }
+
+  /** Creates one subagent-scoped snapshot lease so live SSE events stream into the child view. */
+  createSubagentSubscription(
+    parentSessionId: string,
+    childSessionId: string,
+    mode: 'one-shot' | 'continuable',
+    lastSeenSeq: number,
+  ): Promise<MobileSessionSubscriptionPayload> {
+    return this.#post<MobileSessionSubscriptionPayload>(
+      `/v1/sessions/${encodeURIComponent(parentSessionId)}/subagents/${encodeURIComponent(childSessionId)}/subscriptions`,
+      { mode, lastSeenSeq },
+    )
+  }
+
+  /** Reads one line-bounded UTF-8 page from a session deliverable, workspace file, or spill file. */
+  readSessionFile(
+    sessionId: string,
+    path: string,
+    range: { offset?: number; limit?: number } = {},
+  ): Promise<MobileWorkspaceFilePage> {
+    return this.#post<MobileWorkspaceFilePage>(`/v1/sessions/${encodeURIComponent(sessionId)}/files/read`, {
+      path,
+      ...(range.offset === undefined ? {} : { offset: range.offset }),
+      ...(range.limit === undefined ? {} : { limit: range.limit }),
+    })
+  }
+
+  /** Downloads base64-encoded binary bytes for sharing or QuickLook preview. */
+  readSessionFileBytes(
+    sessionId: string,
+    path: string,
+    options: { offset?: number; maxBytes?: number } = {},
+  ): Promise<MobileWorkspaceFileBytes> {
+    return this.#post<MobileWorkspaceFileBytes>(`/v1/sessions/${encodeURIComponent(sessionId)}/files/bytes`, {
+      path,
+      ...(options.offset === undefined ? {} : { offset: options.offset }),
+      ...(options.maxBytes === undefined ? {} : { maxBytes: options.maxBytes }),
+    })
+  }
+
+  /** Reads retained stdout/stderr output chunks of one background job. */
+  readJobOutput(sessionId: string, jobId: string, from?: number): Promise<MobileJobOutputPayload> {
+    return this.#post<MobileJobOutputPayload>(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/jobs/${encodeURIComponent(jobId)}/output`,
+      from === undefined ? {} : { from },
+    )
+  }
+
+  /** Lists search and fetch providers exposed by the desktop web tool seam. */
+  listWebProviders(): Promise<MobileWebProvidersPayload> {
+    return this.#post<MobileWebProvidersPayload>('/v1/settings/web-providers', {})
   }
 
   /** Confirms that the native cache committed one subscription snapshot and may now receive its buffered events. */

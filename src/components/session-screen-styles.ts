@@ -3,6 +3,13 @@ import { StyleSheet } from 'react-native'
 
 export const makeSessionStyles = (theme: AppTheme) =>
   StyleSheet.create({
+    searchHighlight: {
+      backgroundColor: theme.colors.accentSoft,
+      borderRadius: theme.radius.lg,
+      marginHorizontal: -8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
     composerContext: { gap: 6, marginBottom: 6 },
     canvas: { flex: 1 },
     processMembers: { gap: 4 },

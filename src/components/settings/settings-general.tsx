@@ -88,6 +88,9 @@ export function GeneralSettings({
     replies === 'final' ? message('settings.foldedRepliesFinal') : message('settings.foldedRepliesAll')
   const performanceUsageLabel = (mode: PerformanceUsageMode): string =>
     mode === 'compact' ? message('settings.performanceUsageCompact') : message('settings.performanceUsageDetailed')
+  const sessionLogDescriptor = namespace(settings.data, 'session-log-deepseek')
+  const sessionLogEnabled =
+    readRecord(namespaceValue(settings.data, 'session-log-deepseek'))?.enabled === true
   const permissionDefault =
     readString(readRecord(namespaceValue(settings.data, 'permission'))?.defaultPreset) ?? 'workspace-write'
   // The phone renders its own stored preference: the desktop value describes the
@@ -308,6 +311,28 @@ export function GeneralSettings({
               })
             }
           />
+          {sessionLogDescriptor === undefined ? null : (
+            <SettingsFieldRow
+              label={message('settings.sessionLogTitle')}
+              description={message('settings.sessionLogDetail')}
+              disabled={!writable || saving}
+              value={message(sessionLogEnabled ? 'settings.toggleOn' : 'settings.toggleOff')}
+              onPress={() =>
+                setPicker({
+                  title: message('settings.sessionLogTitle'),
+                  value: sessionLogEnabled ? 'on' : 'off',
+                  options: [
+                    { value: 'on', label: message('settings.toggleOn') },
+                    { value: 'off', label: message('settings.toggleOff') },
+                  ],
+                  onSelect: (choice) => {
+                    setPicker(undefined)
+                    save('session-log-deepseek', { enabled: choice === 'on' }, message('settings.sessionLogSaved'))
+                  },
+                })
+              }
+            />
+          )}
           <SettingsFieldRow
             label={message('settings.notificationDetails')}
             description={message('settings.notificationDetailsDetail')}

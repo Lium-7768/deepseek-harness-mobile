@@ -15,6 +15,8 @@ import { NativeMenuPanel, type NativeMenuGroup, type NativeMenuNotice } from '@/
 import { NativeModelPicker } from '@/components/native-model-picker'
 import { NativeInputTriggerMenu } from '@/components/native-input-trigger-menu'
 import { NativeMentionMenu } from '@/components/native-mention-menu'
+import { NativeWorkspaceFilePicker } from '@/components/native-workspace-file-picker'
+import { showSnackbar } from '@/state/snackbar'
 import { applyCommandPick, type CommandTrigger } from '@/components/input-trigger-logic'
 import { pickMention } from '@/components/mention-logic'
 import { NativePlanChip } from '@/components/native-plan-chip'
@@ -182,6 +184,7 @@ export function WorkspaceComposer({
   const [commandMenuDismissed, setCommandMenuDismissed] = useState(false)
   const [mentionMenuDismissed, setMentionMenuDismissed] = useState(false)
   const [draftImages, setDraftImages] = useState<DraftImage[]>([])
+  const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false)
   const modelTriggerRef = useRef<View>(null)
   const sendingRef = useRef(false)
   const hasContent = text.trim() !== '' || draftImages.length > 0
@@ -215,7 +218,7 @@ export function WorkspaceComposer({
       useComposerDraftStore.getState().clearSentDraft(draftKey, text)
       setDraftImages((current) => current.filter((image) => !sentImages.has(image)))
     } catch {
-      // The request owner presents the error; keeping the draft makes retry safe.
+      showSnackbar(message('composer.sendRetainedNotice'))
     } finally {
       sendingRef.current = false
     }
@@ -305,6 +308,47 @@ export function WorkspaceComposer({
       Alert.alert(message('composer.cameraFailedTitle'), message('composer.cameraFailedBody'))
     }
   }
+  const pasteClipboardImage = async (): Promise<void> => {
+    if (controlsDisabled || draftImages.length >= MAX_ATTACHMENTS) return
+    try {
+      const Clipboard = await import('expo-clipboard')
+      const hasImg = await Clipboard.hasImageAsync()
+      if (!hasImg) {
+        showSnackbar(message('composer.clipboardNoImage'))
+        return
+      }
+      const pasted = await Clipboard.getImageAsync({ format: 'jpeg', jpegQuality: 0.92 })
+      if (!pasted?.data) {
+        showSnackbar(message('composer.clipboardNoImage'))
+        return
+      }
+      const rawBase64 = pasted.data.replace(/^data:image\/[^;]+;base64,/, '')
+      const { File, Paths } = await import('expo-file-system')
+      const tempFile = new File(Paths.cache, `dsh-clipboard-${Date.now()}.jpg`)
+      tempFile.create({ overwrite: true })
+      tempFile.write(rawBase64, { encoding: 'base64' })
+      await appendImages([
+        {
+          uri: tempFile.uri,
+          width: pasted.size?.width ?? 0,
+          height: pasted.size?.height ?? 0,
+          fileName: `clipboard-${Date.now()}.jpg`,
+        } as ImagePicker.ImagePickerAsset,
+      ])
+    } catch {
+      Alert.alert(message('composer.imageAddFailedTitle'), message('composer.imageAddFailedBody'))
+    }
+  }
+  const insertPickedWorkspaceMention = (mention: string, isDirectory: boolean): void => {
+    const at = Math.max(0, Math.min(caret, text.length))
+    const before = text.slice(0, at)
+    const after = text.slice(at)
+    const lead = before.length > 0 && !/\s$/.test(before) ? ' ' : ''
+    const tail = isDirectory ? '' : after.startsWith(' ') ? '' : ' '
+    const inserted = `${lead}${mention}${tail}`
+    setText(`${before}${inserted}${after}`)
+    setCaret(before.length + inserted.length)
+  }
   const chooseImageSource = (): void => {
     if (controlsDisabled || draftImages.length >= MAX_ATTACHMENTS) return
     Alert.alert(message('composer.addImage'), message('composer.addImageDetail'), [
@@ -389,7 +433,13 @@ export function WorkspaceComposer({
   }
   const addActions: Record<string, () => void> = {
     file: chooseImageSource,
-    ...(lookupReferences === undefined ? {} : { mention: insertMentionToken }),
+    pasteImage: () => void pasteClipboardImage(),
+    ...(lookupReferences === undefined
+      ? {}
+      : {
+          workspaceFile: () => setWorkspacePickerOpen(true),
+          mention: insertMentionToken,
+        }),
     ...(onOpenGoal === undefined ? {} : { goal: onOpenGoal }),
     ...(onSelectPermission === undefined || permissions === undefined || !hasSession
       ? {}
@@ -407,6 +457,24 @@ export function WorkspaceComposer({
           token: 'file',
           value: 'file',
         },
+        {
+          description: message('composer.menuPasteImageDetail'),
+          icon: 'copy-outline' as const,
+          label: message('composer.menuPasteImage'),
+          token: 'pasteImage',
+          value: 'pasteImage',
+        },
+        ...(lookupReferences === undefined
+          ? []
+          : [
+              {
+                description: message('composer.menuWorkspaceFileDetail'),
+                icon: 'folder-open-outline' as const,
+                label: message('composer.menuWorkspaceFile'),
+                token: 'workspaceFile',
+                value: 'workspaceFile',
+              },
+            ]),
         ...(lookupReferences === undefined
           ? []
           : [
@@ -789,6 +857,14 @@ export function WorkspaceComposer({
         open={openPicker === 'model'}
         selection={model === undefined ? undefined : { model: model.model, provider: model.provider }}
       />
+      {lookupReferences !== undefined && workspacePickerOpen ? (
+        <NativeWorkspaceFilePicker
+          lookup={lookupReferences}
+          onClose={() => setWorkspacePickerOpen(false)}
+          onPick={insertPickedWorkspaceMention}
+          open={workspacePickerOpen}
+        />
+      ) : null}
       {footer === undefined ? null : <View style={s.footer}>{footer}</View>}
     </View>
   )

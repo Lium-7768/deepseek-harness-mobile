@@ -12,6 +12,8 @@ import { NativeIcon } from '@/components/native-icon'
 import { NativeProcessGroup } from '@/components/native-process-group'
 import { NativeQueueDock } from '@/components/native-queue-dock'
 import { NativeSessionCatalogSheet } from '@/components/native-session-catalog-sheet'
+import { NativeSessionOutlineSheet } from '@/components/native-session-outline-sheet'
+import { findMatchingTranscriptEntry } from '@/components/session-search-logic'
 import { NativeQuestionPromptRow } from '@/components/native-question-prompt-row'
 import { SessionHeaderActions, type HeaderMenuRow } from '@/components/session-header-actions'
 import { agentPresetLabel } from '@/components/session-composer-logic'
@@ -49,7 +51,7 @@ import { type SharedEventItem } from '@/shared/dsh-presentation'
 import { doneFeedback } from '@/components/haptics'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
-import { useRouteSessionSelection } from '@/state/session-selection'
+import { useRouteSessionSelection, useSessionSelectionStore } from '@/state/session-selection'
 import { mergeEventItems } from '@/sync/event-items'
 import { sessionWindow } from '@/sync/session-window'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
@@ -356,6 +358,9 @@ export default function SessionScreen(): React.JSX.Element {
    */
   /** First row the viewport shows, for the turn rail's active mark. */
   const [catalogSheetOpen, setCatalogSheetOpen] = useState(false)
+  const [outlineSheetOpen, setOutlineSheetOpen] = useState(false)
+  const [highlightedEntryKey, setHighlightedEntryKey] = useState<string | undefined>(undefined)
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const exportingLog = useRef(false)
   /**
    * The rows in the order an inverted list renders them: newest first.
@@ -400,7 +405,7 @@ export default function SessionScreen(): React.JSX.Element {
   const renderRow = useCallback(
     (row: NativeConversationRow, closing = false) =>
       row.kind === 'deliverables' ? (
-        <NativeDeliverablesRow files={row.files} />
+        <NativeDeliverablesRow api={client} files={row.files} sessionId={sessionId} />
       ) : row.kind === 'turn-trigger' ? (
         <NativeTurnTriggerRow
           contentBlocks={row.contentBlocks}
@@ -458,9 +463,14 @@ export default function SessionScreen(): React.JSX.Element {
         ) : (
           renderRow(row, closing)
         )
-      return <View style={CONVERSATION_GAP_STYLES[gap]}>{content}</View>
+      const highlighted = highlightedEntryKey === item.key
+      return (
+        <View style={[CONVERSATION_GAP_STYLES[gap], highlighted && s.searchHighlight]}>
+          {content}
+        </View>
+      )
     },
-    [renderRow, renderStep, renderTurnMember],
+    [highlightedEntryKey, renderRow, renderStep, renderTurnMember, s.searchHighlight],
   )
   const keyExtractor = useCallback((item: TranscriptListEntry) => item.key, [])
   /**
@@ -479,7 +489,74 @@ export default function SessionScreen(): React.JSX.Element {
     runningJobs: jobItems.filter((job) => job.status === 'running' || job.status === 'queued').length,
     subagents: (subagents.data?.entries ?? []).filter((entry) => entry.kind === 'child').length,
   }
+  const jumpToTranscriptEntry = useCallback(
+    (target: { entryKey: string; invertedIndex: number }) => {
+      setHighlightedEntryKey(target.entryKey)
+      if (highlightTimerRef.current !== undefined) clearTimeout(highlightTimerRef.current)
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedEntryKey(undefined)
+      }, 2_600)
+      requestAnimationFrame(() => {
+        try {
+          listRef.current?.scrollToIndex({
+            animated: true,
+            index: target.invertedIndex,
+            viewPosition: 0.5,
+          })
+        } catch {
+          // Fallback handled by onScrollToIndexFailed
+        }
+      })
+    },
+    [listRef],
+  )
+
+  const pendingSearchTarget = useSessionSelectionStore((state) => state.pendingSearchTarget)
+  const consumePendingSearchTarget = useSessionSelectionStore((state) => state.consumePendingSearchTarget)
+  const searchLoadAttemptsRef = useRef(0)
+  useEffect(() => {
+    searchLoadAttemptsRef.current = 0
+  }, [pendingSearchTarget])
+  useEffect(() => {
+    if (!pendingSearchTarget || pendingSearchTarget.sessionId !== sessionId) return
+    if (history.isPending || invertedEntries.length === 0) return
+    const hit = findMatchingTranscriptEntry(
+      invertedEntries,
+      pendingSearchTarget.query,
+      pendingSearchTarget.snippet,
+    )
+    if (hit !== undefined) {
+      consumePendingSearchTarget(sessionId)
+      jumpToTranscriptEntry(hit)
+      return
+    }
+    if (hasMoreHistory && !loadOlder.isPending && !exhaustedOlderHistory.current && searchLoadAttemptsRef.current < 4) {
+      searchLoadAttemptsRef.current += 1
+      void loadOlderMutateAsync({ manual: false, sessionId }).catch(() => {
+        consumePendingSearchTarget(sessionId)
+      })
+      return
+    }
+    consumePendingSearchTarget(sessionId)
+  }, [
+    consumePendingSearchTarget,
+    hasMoreHistory,
+    history.isPending,
+    invertedEntries,
+    jumpToTranscriptEntry,
+    loadOlder.isPending,
+    loadOlderMutateAsync,
+    pendingSearchTarget,
+    sessionId,
+  ])
+
   const headerMenu: HeaderMenuRow[] = [
+    {
+      icon: 'search-outline',
+      label: message('conversation.outlineTitle'),
+      onSelect: () => setOutlineSheetOpen(true),
+      value: 'outline',
+    },
     ...(headerCounts.subagents > 0 || headerCounts.jobs > 0
       ? [
           {
@@ -734,10 +811,18 @@ export default function SessionScreen(): React.JSX.Element {
                   keyExtractor={keyExtractor}
                   // A long session can hold hundreds of rows; bound the first paint and
                   // the batch size so opening one does not mount every row at once.
-                  initialNumToRender={14}
-                  maxToRenderPerBatch={10}
-                  updateCellsBatchingPeriod={40}
-                  windowSize={11}
+                  initialNumToRender={12}
+                  maxToRenderPerBatch={8}
+                  updateCellsBatchingPeriod={32}
+                  windowSize={invertedEntries.length > 80 ? 7 : 11}
+                  removeClippedSubviews={Platform.OS === "ios" && invertedEntries.length > 60}
+                  onScrollToIndexFailed={(info) => {
+                    const approxOffset = Math.max(0, info.averageItemLength * info.index)
+                    listRef.current?.scrollToOffset({ animated: false, offset: approxOffset })
+                    setTimeout(() => {
+                      listRef.current?.scrollToIndex({ animated: true, index: info.index, viewPosition: 0.5 })
+                    }, 120)
+                  }}
                   // No `maintainVisibleContentPosition`: its latch anchors the first visible
                   // row across every content change, including the jump to the newest message,
                   // and the two pull in opposite directions. History prepends restore their own
@@ -818,8 +903,16 @@ export default function SessionScreen(): React.JSX.Element {
               />
               {/* The desktop's two header catalogs share one sheet here: the subagent
                   list and the job list are the same tap away on a phone. */}
+              <NativeSessionOutlineSheet
+                invertedEntries={invertedEntries}
+                onClose={() => setOutlineSheetOpen(false)}
+                onJump={jumpToTranscriptEntry}
+                open={outlineSheetOpen}
+              />
               <NativeSessionCatalogSheet
+                api={client}
                 jobs={jobItems}
+                sessionId={sessionId}
                 onClose={() => setCatalogSheetOpen(false)}
                 onOpenSubagent={(entry) =>
                   router.push({

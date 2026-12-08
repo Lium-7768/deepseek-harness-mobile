@@ -10,6 +10,7 @@ import {
 import { copyTextLabel, measureCopy } from '@/components/copy-feedback'
 import { tapFeedback } from '@/components/haptics'
 import { NativeAnchoredPanel } from '@/components/native-anchored-panel'
+import { NativeSelectTextSheet } from '@/components/native-select-text-sheet'
 import { NativeContextRow } from '@/components/native-context-row'
 import { NativeIcon } from '@/components/native-icon'
 import { NativeMarkdown } from '@/components/native-markdown'
@@ -132,7 +133,7 @@ export const MessageRow = memo(function MessageRow({
   if (item.kind === 'tool')
     return (
       <View style={s.toolRow}>
-        <NativeToolCard row={item} />
+        <NativeToolCard api={api} row={item} sessionId={sessionId} />
       </View>
     )
   return (
@@ -284,6 +285,7 @@ export function MessageActions({
   const theme = useAppTheme()
   const s = useThemedStyles(makeSessionStyles)
   const [copied, setCopied] = useState(false)
+  const [selectOpen, setSelectOpen] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
   // The phone cannot show the selection a copy takes, so the confirmation names it.
   const [copySize, setCopySize] = useState<string | undefined>(undefined)
@@ -360,6 +362,21 @@ export function MessageActions({
           {copySize}
         </Text>
       )}
+      {compact || !text ? null : (
+        <Pressable
+          android_ripple={{ borderless: false }}
+          accessibilityRole="button"
+          accessibilityLabel={message('conversation.selectText')}
+          onPress={() => setSelectOpen(true)}
+          hitSlop={MESSAGE_ACTION_HIT_SLOP}
+          style={({ pressed }) => [messageActionLayout(alignment), s.actionButton, pressed && s.pressed]}
+        >
+          <NativeIcon name="flat-list-outline" size={14} color={theme.colors.inkTertiary} />
+        </Pressable>
+      )}
+      {selectOpen ? (
+        <NativeSelectTextSheet open={selectOpen} onClose={() => setSelectOpen(false)} text={text} />
+      ) : null}
       {onQuote === undefined ? null : (
         <Pressable
           android_ripple={{ borderless: false }}

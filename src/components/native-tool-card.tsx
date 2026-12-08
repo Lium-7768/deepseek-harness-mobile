@@ -15,7 +15,10 @@ import { toolFileChange } from '@/components/tool-diff-logic'
 import { describeRow, toolRowView, toolTitleKey } from '@/components/tool-row-view'
 import { ToolTodoList } from '@/components/native-tool-todo-list'
 import { ToolQuestionList } from '@/components/native-tool-question-list'
+import { MobileApi } from '@/api/mobile-api'
+import { extractSpillFilePath } from '@/components/spill-path'
 import { format, t as message } from '@/locale'
+import { showSnackbar } from '@/state/snackbar'
 import type { SharedMessagePresentation } from '@/shared/dsh-presentation'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
@@ -71,11 +74,15 @@ const META: Record<Variant, [NativeIconName, string]> = {
  * @returns An expandable compact tool row.
  */
 export function NativeToolCard({
+  api,
   presentation,
   row,
+  sessionId,
 }: {
+  api?: MobileApi
   presentation?: SharedMessagePresentation
   row?: ToolRow
+  sessionId?: string
 }): React.JSX.Element {
   const styles = useThemedStyles(makeStyles)
   const [expanded, toggleExpanded] = useConversationDisclosure(
@@ -176,7 +183,7 @@ export function NativeToolCard({
         ) : view.kind === 'question' ? (
           <ToolQuestionList items={view.items} />
         ) : view.body !== undefined ? (
-          <ToolPayload label={message('tool.output')} text={view.body} failed={failed} />
+          <ToolPayload api={api} failed={failed} label={message('tool.output')} sessionId={sessionId} text={view.body} />
         ) : inputText ? (
           <ToolPayload label={message('tool.input')} text={inputText} />
         ) : null}
@@ -186,11 +193,15 @@ export function NativeToolCard({
 }
 
 function ToolPayload({
+  api,
   label,
+  sessionId,
   text,
   failed = false,
 }: {
+  api?: MobileApi
   label: string
+  sessionId?: string
   text: string
   failed?: boolean
 }): React.JSX.Element {
@@ -201,7 +212,13 @@ function ToolPayload({
   const [copyMenuOpen, setCopyMenuOpen] = useState(false)
   const [copySize, setCopySize] = useState<string | undefined>(undefined)
   const [expanded, setExpanded] = useState(false)
-  const lineCount = useMemo(() => measureCopy(text).lines, [text])
+  const [spillText, setSpillText] = useState<string | undefined>(undefined)
+  const [spillEof, setSpillEof] = useState(false)
+  const [spillNextOffset, setSpillNextOffset] = useState(1)
+  const [loadingSpill, setLoadingSpill] = useState(false)
+  const spillPath = useMemo(() => extractSpillFilePath(text), [text])
+  const displayedText = spillText ?? text
+  const lineCount = useMemo(() => measureCopy(displayedText).lines, [displayedText])
   const collapsible = lineCount > PAYLOAD_COLLAPSED_LINES
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(
@@ -214,9 +231,9 @@ function ToolPayload({
   // carries its own control and reports what reached the clipboard.
   const copy = async (): Promise<void> => {
     if (copied) return
-    const label = copyTextLabel(measureCopy(text))
+    const label = copyTextLabel(measureCopy(displayedText))
     try {
-      await Clipboard.setStringAsync(text)
+      await Clipboard.setStringAsync(displayedText)
       tapFeedback()
       setCopied(true)
       setCopyFailed(false)
@@ -239,9 +256,9 @@ function ToolPayload({
    * same choices from a long press, and only offers JSON when the text parses as JSON.
    */
   const openCopyMenu = async (): Promise<void> => {
-    const parsed = parseJsonPayload(text)
+    const parsed = parseJsonPayload(displayedText)
     if (parsed === undefined) {
-      await writeClipboard(text)
+      await writeClipboard(displayedText)
       return
     }
     setCopyMenuOpen(true)
@@ -273,7 +290,7 @@ function ToolPayload({
           accessibilityRole="button"
           onPress={() => {
             setCopyMenuOpen(false)
-            void writeClipboard(prettyJson(parseJsonPayload(text)))
+            void writeClipboard(prettyJson(parseJsonPayload(displayedText)))
           }}
         />
         <NativeListRow
@@ -281,7 +298,7 @@ function ToolPayload({
           accessibilityRole="button"
           onPress={() => {
             setCopyMenuOpen(false)
-            void writeClipboard(compactJson(parseJsonPayload(text)))
+            void writeClipboard(compactJson(parseJsonPayload(displayedText)))
           }}
         />
       </NativeAnchoredPanel>
@@ -338,8 +355,41 @@ function ToolPayload({
         numberOfLines={expanded ? undefined : PAYLOAD_COLLAPSED_LINES}
         style={[styles.detailText, failed && styles.failedDetailText]}
       >
-        {text}
+        {displayedText}
       </Text>
+      {api !== undefined && sessionId !== undefined && spillPath !== undefined && (spillText === undefined || !spillEof) ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={loadingSpill}
+          onPress={() => {
+            setLoadingSpill(true)
+            const offset = spillText === undefined ? 1 : spillNextOffset
+            void api
+              .readSessionFile(sessionId, spillPath, { offset, limit: 400 })
+              .then((page) => {
+                setSpillText((prev) => (prev === undefined ? page.text : `${prev}\n${page.text}`))
+                setSpillEof(page.eof)
+                setSpillNextOffset(page.offset + page.lines)
+                setExpanded(true)
+                if (offset === 1) showSnackbar(message('tool.spillLoaded'))
+              })
+              .catch(() => {
+                showSnackbar(message('tool.spillLoadFailed'))
+              })
+              .finally(() => setLoadingSpill(false))
+          }}
+          style={({ pressed }) => [styles.spillBtn, pressed && styles.payloadFoldPressed]}
+        >
+          <NativeIcon name="download-outline" size={13} color={theme.colors.accent} />
+          <Text style={styles.payloadFoldText}>
+            {loadingSpill
+              ? message('tool.loadingSpill')
+              : spillText === undefined
+                ? message('tool.loadFullSpill')
+                : message('tool.loadMoreSpill')}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   )
 }
@@ -370,6 +420,7 @@ const makeStyles = (theme: AppTheme) =>
     payloadActions: { alignItems: 'center', flexDirection: 'row', gap: 10, marginLeft: 'auto' },
     payloadFold: { alignItems: 'center', flexDirection: 'row', gap: 2 },
     payloadFoldPressed: { opacity: 0.62 },
+    spillBtn: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: 5, paddingTop: 6 },
     payloadFoldText: { color: theme.colors.accent, fontSize: 12, fontWeight: '500', lineHeight: 16 },
     payloadCopy: { alignItems: 'center', height: 16, justifyContent: 'center', width: 16 },
     detailText: { color: theme.colors.ink, fontFamily: MONOSPACE_FONT, fontSize: 12, lineHeight: 18 },

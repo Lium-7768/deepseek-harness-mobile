@@ -60,6 +60,7 @@ export interface MobileStreamEvent {
   payload: Record<string, unknown>
   sessionId?: string
   seq?: number
+  rpcId?: string
   snapshot?: true
 }
 
@@ -146,6 +147,7 @@ export interface SessionHistoryItem {
 export interface SessionHistoryPayload {
   items: SessionHistoryItem[]
   hasMore?: boolean
+  delta?: boolean
   projections?: MobileSessionProjectionsBlock
   [key: string]: unknown
 }
@@ -603,4 +605,57 @@ export interface MobileSessionBootstrapPayload {
   subagents: MobileSubagentCatalogPayload
   models: MobileSessionModelsPayload
   goal?: { goal: MobileGoalView | null }
+}
+
+/** One line-paged text preview read from the desktop session workspace or spill output. */
+export interface MobileWorkspaceFilePage {
+  absolutePath?: string
+  version?: string
+  size?: number
+  offset: number
+  text: string
+  lines: number
+  eof: boolean
+}
+
+/** Binary file payload encoded as base64 for mobile share/QuickLook export. */
+export interface MobileWorkspaceFileBytes {
+  absolutePath: string
+  version?: string
+  size?: number
+  offset: number
+  byteLength: number
+  mediaType: string
+  data: string
+  eof: boolean
+}
+
+/** One retained stdout/stderr chunk from a background job. */
+export interface MobileJobOutputChunk {
+  stream?: string
+  text: string
+  at?: number
+}
+
+/** Non-consuming snapshot of retained background job output. */
+export interface MobileJobOutputPayload {
+  jobId: string
+  job?: Record<string, unknown>
+  from: number
+  next: number
+  lossy: boolean
+  settled: boolean
+  chunks: MobileJobOutputChunk[]
+}
+
+/** One web search or fetch provider descriptor exposed by the desktop runtime. */
+export interface MobileWebProviderOption {
+  id: string
+  title?: string
+  description?: string
+}
+
+export interface MobileWebProvidersPayload {
+  search: MobileWebProviderOption[]
+  fetch: MobileWebProviderOption[]
 }

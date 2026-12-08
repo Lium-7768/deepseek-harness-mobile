@@ -109,6 +109,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
   const syncing = useMobileSyncStore((value) => value.syncing)
   const setSyncing = useMobileSyncStore((value) => value.setSyncing)
   const selectSession = useSessionSelectionStore((value) => value.selectSession)
+  const setPendingSearchTarget = useSessionSelectionStore((value) => value.setPendingSearchTarget)
   const queryClient = useQueryClient()
   // The drawer opens onto whatever the list already holds. A refresh on open
   // would replace the rows the thumb is aiming at, and the session mutations
@@ -614,7 +615,17 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                         key={result.session.sessionId}
                         result={result}
                         selected={result.session.sessionId === currentSessionId}
-                        onPress={() => openSession(result.session.sessionId)}
+                        onPress={() => {
+  const q = search.trim()
+  if (q.length > 0 && result.snippet) {
+    setPendingSearchTarget({
+      sessionId: result.session.sessionId,
+      query: q,
+      snippet: result.snippet,
+    })
+  }
+  openSession(result.session.sessionId)
+}}
                         onRestore={() => void restoreSession(result.session.sessionId)}
                       />
                     ))}
