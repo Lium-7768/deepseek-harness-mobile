@@ -1,6 +1,7 @@
 import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { NativeIcon } from '@/components/native-icon'
+import { NativePinchZoomSurface } from '@/components/native-pinch-zoom-surface'
 import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
@@ -140,13 +141,15 @@ function NativeMessageAttachment({
             >
               <NativeIcon name="close-outline" size={22} color={theme.colors.onScrim} />
             </Pressable>
-            <Image
-              accessibilityLabel={label}
-              cachePolicy="memory-disk"
-              contentFit="contain"
-              source={{ uri }}
-              style={styles.fullImage}
-            />
+            <NativePinchZoomSurface onPullDownClose={() => setOpen(false)}>
+              <Image
+                accessibilityLabel={label}
+                cachePolicy="memory-disk"
+                contentFit="contain"
+                source={{ uri }}
+                style={styles.fullImage}
+              />
+            </NativePinchZoomSurface>
             <View style={[styles.previewFooter, { paddingBottom: Math.max(insets.bottom, 16) }]}>
               <Text numberOfLines={1} style={styles.caption}>
                 {label}

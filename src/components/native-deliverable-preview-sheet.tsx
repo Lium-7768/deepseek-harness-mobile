@@ -2,6 +2,7 @@ import { MobileApi } from '@/api/mobile-api'
 import { tapFeedback } from '@/components/haptics'
 import { NativeActionButton } from '@/components/native-action-button'
 import { NativeIcon } from '@/components/native-icon'
+import { NativePinchZoomSurface } from '@/components/native-pinch-zoom-surface'
 import { NativeMarkdown } from '@/components/native-markdown'
 import { format, t as message } from '@/locale'
 import { showSnackbar } from '@/state/snackbar'
@@ -282,7 +283,9 @@ export function NativeDeliverablePreviewSheet({
           </View>
         ) : imageUri !== undefined ? (
           <View style={s.imageWrap}>
-            <Image contentFit="contain" source={{ uri: imageUri }} style={s.image} />
+            <NativePinchZoomSurface onPullDownClose={onClose}>
+              <Image contentFit="contain" source={{ uri: imageUri }} style={s.image} />
+            </NativePinchZoomSurface>
           </View>
         ) : binaryMeta !== undefined ? (
           <View style={s.center}>

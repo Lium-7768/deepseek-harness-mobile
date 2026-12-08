@@ -46,4 +46,8 @@ export const interactions = {
 
   connectFirst: '请先将此移动端连接到桌面端，再查看待处理操作。',
   missingSession: '缺少会话标识，无法加载待处理操作。',
+  inlineExpandAll: '全部详情 ({count})',
+  inlineCollapse: '收起',
+  inlineExpand: '展开处理',
+  inlineAllowSession: '本会话允许',
 } as const

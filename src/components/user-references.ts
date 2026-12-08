@@ -43,3 +43,25 @@ export function userReferences(text: string): UserReference[] {
   }
   return references
 }
+
+export interface UserReferenceTarget extends UserReference {
+  /** Target sessionId for `session` references, or workspace path for `file` references. */
+  target: string
+}
+
+/** Extracts references together with their navigable `sessionId` or `path` targets. */
+export function userReferenceTargets(text: string): UserReferenceTarget[] {
+  const references: UserReferenceTarget[] = []
+  for (const match of text.matchAll(SESSION_MENTION)) {
+    const label = match[1]?.trim()
+    const sessionId = match[2]?.trim()
+    if (label && sessionId) references.push({ kind: 'session', label, target: sessionId })
+  }
+  const withoutSessions = text.replace(SESSION_MENTION, ' ')
+  for (const match of withoutSessions.matchAll(FILE_MENTION)) {
+    const path = (match[1] ?? match[2] ?? '').trim()
+    if (path === '') continue
+    references.push({ kind: 'file', label: path, target: path })
+  }
+  return references
+}

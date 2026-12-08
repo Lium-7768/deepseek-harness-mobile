@@ -2,6 +2,7 @@ import { ConversationDisclosureContext, useConversationDisclosuresState } from '
 import { useConversationViewport } from './use-conversation-viewport'
 import { conversationRowKey } from '@/components/conversation-flow'
 import { MobileApi } from '@/api/mobile-api'
+import { queryKeys } from '@/api/query-keys'
 import { ConversationLeadingBlocks } from './conversation-leading-blocks'
 import type { MobileSubagentEntry } from '@/types/mobile'
 import { NativeGoalEditor } from '@/components/native-goal-editor'
@@ -36,7 +37,12 @@ import type { NativeTurnMemberRow } from '@/components/session-turn-logic'
 import { teamTasks } from '@/components/team-task-logic'
 import { SkeletonConversation } from '@/components/skeleton'
 import { ComposerDockChips, type ComposerDock } from '@/components/composer-dock-chips'
+import { NativeDeliverablePreviewSheet } from '@/components/native-deliverable-preview-sheet'
 import { NativeDeliverablesRow } from '@/components/native-deliverables-row'
+import { NativeInlineInteractionDock } from '@/components/native-inline-interaction-dock'
+import { NativeWorkspaceFilesSheet } from '@/components/native-workspace-files-sheet'
+import { hydrateCachedSessionTranscript } from '@/state/session-transcript-cache'
+import { useOfflineOutboxStore } from '@/state/offline-outbox'
 import { NativeTurnTriggerRow } from '@/components/native-turn-trigger-row'
 import { WorkspaceComposer } from '@/components/workspace-composer'
 import { WorkspaceShell } from '@/components/workspace-shell'
@@ -55,7 +61,7 @@ import { useRouteSessionSelection, useSessionSelectionStore } from '@/state/sess
 import { mergeEventItems } from '@/sync/event-items'
 import { sessionWindow } from '@/sync/session-window'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -359,6 +365,45 @@ export default function SessionScreen(): React.JSX.Element {
   /** First row the viewport shows, for the turn rail's active mark. */
   const [catalogSheetOpen, setCatalogSheetOpen] = useState(false)
   const [outlineSheetOpen, setOutlineSheetOpen] = useState(false)
+  const queryClient = useQueryClient()
+  const [workspaceFilesOpen, setWorkspaceFilesOpen] = useState(false)
+  const [previewTargetFile, setPreviewTargetFile] = useState<{ path: string; description?: string } | undefined>(undefined)
+  const outboxItems = useOfflineOutboxStore((st) => st.items)
+  const flushSessionOutbox = useOfflineOutboxStore((st) => st.flushSession)
+  const removeOutboxItem = useOfflineOutboxStore((st) => st.remove)
+  const sessionOutbox = useMemo(
+    () => (sessionId ? outboxItems.filter((x) => x.sessionId === sessionId) : []),
+    [outboxItems, sessionId],
+  )
+  useEffect(() => {
+    if (connection && sessionId) {
+      void hydrateCachedSessionTranscript(queryClient, connection, sessionId)
+    }
+  }, [connection, queryClient, sessionId])
+  useEffect(() => {
+    if (streamStatus !== 'connected' || !client || !sessionId || sessionOutbox.length === 0) return
+    void flushSessionOutbox(sessionId, async (c) => {
+      await send.mutateAsync(c)
+    })
+      .then((sent) => {
+        if (sent > 0) showSnackbar(message('conversation.offlineOutboxSent'))
+      })
+      .catch(() => undefined)
+  }, [client, flushSessionOutbox, send, sessionId, sessionOutbox.length, streamStatus])
+  const respondInlineInteraction = useMutation({
+    mutationFn: ({ rpcId, result }: { rpcId: string; result: unknown }) => {
+      if (!client) throw new Error(message("interactions.connectFirst"))
+      return client.respondToInteraction(rpcId, result)
+    },
+    onSuccess: () => {
+      if (!sessionId) return
+      tapFeedback()
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessionInteractions(sessionId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents(sessionId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(sessionId) })
+    },
+    onError: (err) => showSnackbar(withErrorContext(message("interactions.respondFailedTitle"), err)),
+  })
   const [highlightedEntryKey, setHighlightedEntryKey] = useState<string | undefined>(undefined)
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const exportingLog = useRef(false)
@@ -422,6 +467,12 @@ export default function SessionScreen(): React.JSX.Element {
           event={getEvent(row.sourceSeq)}
           item={row}
           onBranch={branchFromMessage}
+          onOpenFile={(filePath) => {
+            setPreviewTargetFile({ path: filePath })
+          }}
+          onOpenSession={(targetId) =>
+            router.push({ pathname: '/session/[sessionId]', params: { sessionId: targetId } })
+          }
           onQuote={quoteIntoDraft}
           sessionId={sessionId}
           settledReasoningPreview={policy.settledReasoningPreview}
@@ -557,6 +608,16 @@ export default function SessionScreen(): React.JSX.Element {
       onSelect: () => setOutlineSheetOpen(true),
       value: 'outline',
     },
+    ...(client !== undefined && sessionId !== undefined
+      ? [
+          {
+            icon: 'folder-open-outline' as const,
+            label: message('conversation.workspaceFilesMenu'),
+            onSelect: () => setWorkspaceFilesOpen(true),
+            value: 'workspace-files',
+          },
+        ]
+      : []),
     ...(headerCounts.subagents > 0 || headerCounts.jobs > 0
       ? [
           {
@@ -909,6 +970,30 @@ export default function SessionScreen(): React.JSX.Element {
                 onJump={jumpToTranscriptEntry}
                 open={outlineSheetOpen}
               />
+              {client !== undefined && sessionId !== undefined ? (
+                <NativeWorkspaceFilesSheet
+                  lookup={(q, sig) => client.withSignal(sig).sessionReferences(sessionId, q)}
+                  onClose={() => setWorkspaceFilesOpen(false)}
+                  onInsertMention={(mention) => {
+                    const existing = useComposerDraftStore.getState().drafts[sessionId] ?? ""
+                    const sep = existing.length > 0 && !/\s$/.test(existing) ? " " : ""
+                    useComposerDraftStore.getState().setDraft(sessionId, `${existing}${sep}${mention}`)
+                  }}
+                  onPreviewFile={(file) => {
+                    setWorkspaceFilesOpen(false)
+                    setPreviewTargetFile(file)
+                  }}
+                  open={workspaceFilesOpen}
+                />
+              ) : null}
+              {client !== undefined && sessionId !== undefined ? (
+                <NativeDeliverablePreviewSheet
+                  api={client}
+                  file={previewTargetFile}
+                  onClose={() => setPreviewTargetFile(undefined)}
+                  sessionId={sessionId}
+                />
+              ) : null}
               <NativeSessionCatalogSheet
                 api={client}
                 jobs={jobItems}
@@ -936,8 +1021,62 @@ export default function SessionScreen(): React.JSX.Element {
                   }
                 }}
                 header={
-                  hasTodoDock || hasGoalDock || hasQueueDock ? (
+                  hasTodoDock || hasGoalDock || hasQueueDock || (interactions.data?.items?.length ?? 0) > 0 || sessionOutbox.length > 0 ? (
                     <View style={s.composerContext}>
+                      {(interactions.data?.items?.length ?? 0) > 0 && sessionId !== undefined ? (
+                        <NativeInlineInteractionDock
+                          interactions={interactions.data?.items ?? []}
+                          onOpenFullScreen={() =>
+                            router.push({ pathname: '/session/[sessionId]/interactions', params: { sessionId } })
+                          }
+                          onRespond={(rpcId, result) => respondInlineInteraction.mutate({ rpcId, result })}
+                          submitting={respondInlineInteraction.isPending}
+                        />
+                      ) : null}
+                      {sessionOutbox.length > 0 && sessionId !== undefined ? (
+                        <View
+                          style={{
+                            alignItems: "center",
+                            backgroundColor: theme.colors.surfaceRaised,
+                            borderColor: theme.colors.border,
+                            borderRadius: theme.radius.md,
+                            borderWidth: 1,
+                            flexDirection: "row",
+                            gap: 8,
+                            marginBottom: 6,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                          }}
+                        >
+                          <Text numberOfLines={1} style={{ color: theme.colors.inkMuted, flex: 1, fontSize: 12 }}>
+                            {format('conversation.offlineOutboxBar', { count: sessionOutbox.length })}
+                          </Text>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                              void flushSessionOutbox(sessionId, (c) => send.mutateAsync(c)).then((n) => {
+                                if (n > 0) showSnackbar(message('conversation.offlineOutboxSent'))
+                              })
+                            }}
+                          >
+                            <Text style={{ color: theme.colors.accent, fontSize: 12, fontWeight: "600" }}>
+                              {message('conversation.offlineOutboxRetry')}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                              for (const item of sessionOutbox) void removeOutboxItem(item.id)
+                            }}
+                          >
+                            <Text style={{ color: theme.colors.danger, fontSize: 12 }}>
+                              {message('conversation.offlineOutboxDiscard')}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                      {hasTodoDock || hasGoalDock || hasQueueDock ? (
+                        <>
                       <ComposerDockChips
                         goal={goal}
                         onToggle={(dock) => setOpenDock((current) => (current === dock ? undefined : dock))}
@@ -965,6 +1104,8 @@ export default function SessionScreen(): React.JSX.Element {
                           }
                           running={status === 'running'}
                         />
+                      ) : null}
+                        </>
                       ) : null}
                     </View>
                   ) : undefined

@@ -4,6 +4,12 @@ import { NativeActionButton } from '@/components/native-action-button'
 import { NativeIcon } from '@/components/native-icon'
 import type { ConfigurablePluginGroup } from '@/components/settings/settings-labels'
 import {
+  allCatalogSubagentRoutes,
+  readAllowedSubagentModels,
+  subagentRouteKey,
+  toggleAllowedSubagentModel,
+} from '@/components/settings/subagent-allowed-models'
+import {
   ChoiceSheet,
   QueryErrorNotice,
   SettingsFieldRow,
@@ -116,6 +122,14 @@ export function PluginDetailSettings({
     setWebMaxUses(readNumText(readRecord(namespaceValue(settingsData, "web-search-deepseek")), "maxUses"))
   }, [settingsData, shellNs])
 
+  const subagentModelsEnabled = subagentModelRec?.enabled === true
+  const allowedSubagentRoutes = readAllowedSubagentModels(subagentModelRec)
+  const allowedSubagentKeys = new Set(allowedSubagentRoutes.map(subagentRouteKey))
+  const modelCatalog = useQuery({
+    enabled: group === "subagent" && subagentModelsEnabled,
+    queryKey: queryKeys.models(connection.gatewayUrl, connection.deviceId),
+    queryFn: ({ signal }) => client.withSignal(signal).llmModels(),
+  })
   const webProviders = useQuery({
     enabled: group === "web",
     queryKey: queryKeys.webProviders(connection.gatewayUrl, connection.deviceId),
@@ -377,6 +391,92 @@ export function PluginDetailSettings({
                   })
                 }
               />
+
+            ) : null}
+            {subagentModelDesc !== undefined && subagentModelsEnabled ? (
+              <View style={local.allowedSection}>
+                <View style={local.inputHeader}>
+                  <Text style={styles.fieldLabel}>{message("settings.subagentAllowedModelsTitle")}</Text>
+                  {writable && (modelCatalog.data?.groups?.length ?? 0) > 0 ? (
+                    <View style={local.bulkActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={saving}
+                        onPress={() => {
+                          const all = allCatalogSubagentRoutes(modelCatalog.data?.groups ?? [])
+                          void mutateNamespaces([
+                            {
+                              ns: "subagent-model-selection-settings",
+                              ops: [{ op: "set", path: ["allowedModels"], value: all }],
+                            },
+                          ])
+                        }}
+                        style={({ pressed }) => [pressed && styles.pressed]}
+                      >
+                        <Text style={local.resetText}>{message("settings.subagentAllowedModelsSelectAll")}</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={saving || allowedSubagentRoutes.length === 0}
+                        onPress={() => {
+                          void mutateNamespaces([
+                            {
+                              ns: "subagent-model-selection-settings",
+                              ops: [{ op: "set", path: ["allowedModels"], value: [] }],
+                            },
+                          ])
+                        }}
+                        style={({ pressed }) => [pressed && styles.pressed]}
+                      >
+                        <Text style={local.resetText}>{message("settings.subagentAllowedModelsClear")}</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.fieldDescription}>{message("settings.subagentAllowedModelsHint")}</Text>
+                {(modelCatalog.data?.groups ?? []).map((providerGroup) => (
+                  <View key={providerGroup.id} style={local.providerGroup}>
+                    <Text style={local.providerTitle}>{providerGroup.name}</Text>
+                    {providerGroup.models.map((mdl) => {
+                      const route = { provider: providerGroup.id, model: mdl.id }
+                      const checked = allowedSubagentKeys.has(subagentRouteKey(route))
+                      return (
+                        <Pressable
+                          key={mdl.id}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked, disabled: !writable || saving }}
+                          disabled={!writable || saving}
+                          onPress={() => {
+                            const next = toggleAllowedSubagentModel(allowedSubagentRoutes, route)
+                            void mutateNamespaces([
+                              {
+                                ns: "subagent-model-selection-settings",
+                                ops: [{ op: "set", path: ["allowedModels"], value: next }],
+                              },
+                            ])
+                          }}
+                          style={({ pressed }) => [local.modelCheckRow, pressed && styles.pressed]}
+                        >
+                          <NativeIcon
+                            name={checked ? "check-outline" : "plus-outline"}
+                            size={15}
+                            color={checked ? theme.colors.accent : theme.colors.inkTertiary}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            style={[local.modelCheckText, checked && local.modelCheckTextActive]}
+                          >
+                            {mdl.name || mdl.id}
+                          </Text>
+                        </Pressable>
+                      )
+                    })}
+                  </View>
+                ))}
+                {!modelCatalog.isPending && (modelCatalog.data?.groups?.length ?? 0) === 0 ? (
+                  <Text style={styles.fieldDescription}>{message("settings.subagentAllowedModelsEmpty")}</Text>
+                ) : null}
+              </View>
             ) : null}
           </>
         ) : null}
@@ -514,6 +614,27 @@ const makeLocalStyles = (theme: AppTheme) =>
     inputHeader: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8 },
     resetLink: { marginLeft: 'auto' },
     resetText: { color: theme.colors.accent, fontSize: 12, lineHeight: 18 },
+    allowedSection: {
+      borderBottomColor: theme.colors.borderHairline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      gap: 10,
+      paddingVertical: 14,
+    },
+    bulkActions: { flexDirection: "row", gap: 12, marginLeft: "auto" },
+    providerGroup: { gap: 6, marginTop: 4 },
+    providerTitle: { color: theme.colors.inkTertiary, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+    modelCheckRow: {
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceMuted,
+      borderRadius: theme.radius.md,
+      flexDirection: "row",
+      gap: 8,
+      minHeight: 38,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    modelCheckText: { color: theme.colors.ink, flex: 1, fontSize: 13, lineHeight: 18 },
+    modelCheckTextActive: { color: theme.colors.accent, fontWeight: '600' },
     numberInput: {
       backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,

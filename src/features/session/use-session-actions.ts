@@ -3,6 +3,7 @@ import { queryKeys } from '@/api/query-keys'
 import { isGoalView } from '@/api/goal-payload'
 import { submitSessionInput } from '@/components/command-submit-logic'
 import { tapFeedback, warnFeedback } from '@/components/haptics'
+import { useOfflineOutboxStore } from '@/state/offline-outbox'
 import { showSnackbar } from '@/state/snackbar'
 import { requestCompletionPermission } from '@/state/completion-notices'
 import { withErrorContext } from '@/components/route-params'
@@ -56,11 +57,27 @@ export function useSessionActions(
       ),
   })
   const send = useMutation({
-    mutationFn: (content: MobilePromptContent) => {
-      return run((api, id) => submitSessionInput(api, id, content, busyMode()))
+    mutationFn: async (content: MobilePromptContent) => {
+      try {
+        return await run((api, id) => submitSessionInput(api, id, content, busyMode()))
+      } catch (error) {
+        if (
+          sessionId !== undefined &&
+          error instanceof MobileApiError &&
+          (error.kind === 'network' || error.kind === 'desktop-unavailable')
+        ) {
+          await useOfflineOutboxStore.getState().enqueue(sessionId, content)
+          showSnackbar(message('conversation.offlineOutboxQueued'))
+          return { sessionId, value: { kind: 'queued-offline' as const } }
+        }
+        throw error
+      }
     },
     onSuccess: ({ sessionId: targetSessionId, value: outcome }) => {
       tapFeedback()
+      if (outcome.kind === 'queued-offline') {
+        return
+      }
       if (outcome.kind === 'command') {
         if (outcome.text && outcome.text.trim()) showSnackbar(outcome.text.trim())
         void Promise.all([

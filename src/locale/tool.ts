@@ -105,4 +105,7 @@ export const tool = {
   loadingSpill: '正在读取完整输出…',
   spillLoaded: '已加载完整输出',
   spillLoadFailed: '读取完整输出失败',
+  openFilePreview: '预览文件',
+  webSourcesTitle: '搜索来源 ({count})',
+  skillLoadedBadge: '已加载技能',
 } as const

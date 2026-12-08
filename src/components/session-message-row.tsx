@@ -15,7 +15,8 @@ import { NativeContextRow } from '@/components/native-context-row'
 import { NativeIcon } from '@/components/native-icon'
 import { NativeMarkdown } from '@/components/native-markdown'
 import { NativeMessageAttachments } from '@/components/native-message-attachments'
-import { userReferences } from '@/components/user-references'
+import { NativeSwipeableRow } from '@/components/native-swipeable-row'
+import { userReferenceTargets } from '@/components/user-references'
 import { NativeMessageFeedback } from '@/components/native-message-feedback'
 import { NativeToolCard } from '@/components/native-tool-card'
 import {
@@ -53,6 +54,8 @@ export const MessageRow = memo(function MessageRow({
   api,
   sessionId,
   onQuote,
+  onOpenFile,
+  onOpenSession,
 }: {
   item: NativeConversationRow
   /** Forks the session at this row's message; the drawer owns the same action. */
@@ -66,6 +69,10 @@ export const MessageRow = memo(function MessageRow({
   sessionId: string | undefined
   /** Copies this message into the composer as a Markdown quote. */
   onQuote?: (text: string) => void
+  /** Opens a workspace file in the in-app deliverable preview sheet. */
+  onOpenFile?: (path: string) => void
+  /** Navigates to a referenced session chip. */
+  onOpenSession?: (sessionId: string) => void
 }): React.JSX.Element {
   const s = useThemedStyles(makeSessionStyles)
   const theme = useAppTheme()
@@ -81,28 +88,41 @@ export const MessageRow = memo(function MessageRow({
     ) : null
   // The desktop draws one chip per reference above the bubble, resolved from the
   // input machine. The phone reads the same mentions back out of the durable text.
-  const references = item.kind === 'user' ? userReferences(item.text) : []
+  const references = item.kind === 'user' ? userReferenceTargets(item.text) : []
   if (item.kind === 'user')
     return (
-      <View style={s.userRow}>
+      <NativeSwipeableRow onSwipeLeft={onQuote ? () => onQuote(item.text) : undefined} style={s.userRow}>
         {references.length === 0 ? null : (
           <View style={s.referenceRow}>
-            {references.map((reference) => (
-              <View
-                accessibilityLabel={message('conversation.referenceChip')}
-                key={`${reference.kind}:${reference.label}`}
-                style={s.referenceChip}
-              >
-                <NativeIcon
-                  name={reference.kind === 'session' ? 'new-chat-outline' : 'workspace-tree-outline'}
-                  size={11}
-                  color={theme.colors.inkMuted}
-                />
-                <Text numberOfLines={1} style={s.referenceText}>
-                  {reference.label}
-                </Text>
-              </View>
-            ))}
+            {references.map((reference) => {
+              const handlePress =
+                reference.kind === 'session'
+                  ? onOpenSession
+                    ? () => onOpenSession(reference.target)
+                    : undefined
+                  : onOpenFile
+                    ? () => onOpenFile(reference.target)
+                    : undefined
+              return (
+                <Pressable
+                  accessibilityLabel={message('conversation.referenceChip')}
+                  accessibilityRole={handlePress ? "button" : undefined}
+                  disabled={!handlePress}
+                  key={`${reference.kind}:${reference.target}`}
+                  onPress={handlePress}
+                  style={({ pressed }) => [s.referenceChip, pressed && handlePress && s.pressed]}
+                >
+                  <NativeIcon
+                    name={reference.kind === 'session' ? 'new-chat-outline' : 'workspace-tree-outline'}
+                    size={11}
+                    color={handlePress ? theme.colors.accent : theme.colors.inkMuted}
+                  />
+                  <Text numberOfLines={1} style={[s.referenceText, handlePress && { color: theme.colors.accent }]}>
+                    {reference.label}
+                  </Text>
+                </Pressable>
+              )
+            })}
           </View>
         )}
         <View style={s.userBubble}>
@@ -117,7 +137,7 @@ export const MessageRow = memo(function MessageRow({
           time={item.time}
           {...(onQuote === undefined ? {} : { onQuote: () => onQuote(item.text) })}
         />
-      </View>
+      </NativeSwipeableRow>
     )
   if (item.kind === 'reasoning')
     return <NativeReasoningRow row={item} settledReasoningPreview={settledReasoningPreview} />
@@ -133,12 +153,12 @@ export const MessageRow = memo(function MessageRow({
   if (item.kind === 'tool')
     return (
       <View style={s.toolRow}>
-        <NativeToolCard api={api} row={item} sessionId={sessionId} />
+        <NativeToolCard api={api} onOpenFile={onOpenFile} row={item} sessionId={sessionId} />
       </View>
     )
   return (
-    <View style={s.assistantRow}>
-      <NativeMarkdown markdown={item.text} onCopyCode={copyCodeBlock} />
+    <NativeSwipeableRow onSwipeLeft={onQuote ? () => onQuote(item.text) : undefined} style={s.assistantRow}>
+      <NativeMarkdown markdown={item.text} onCopyCode={copyCodeBlock} onOpenWorkspacePath={onOpenFile} />
       {attachments}
       {showActions ? (
         <MessageActions
@@ -160,7 +180,7 @@ export const MessageRow = memo(function MessageRow({
           {...(onQuote === undefined ? {} : { onQuote: () => onQuote(item.text) })}
         />
       ) : null}
-    </View>
+    </NativeSwipeableRow>
   )
 })
 

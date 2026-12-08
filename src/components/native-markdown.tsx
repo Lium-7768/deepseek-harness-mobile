@@ -1,8 +1,8 @@
 import { highlightCode, codeTokenColor } from './code-highlighting'
 import { isDiffFence } from './markdown-diff-fence'
 import { NativeDiffFence } from './native-diff-fence'
+import { parseBlocksIncremental, type IncrementalMarkdownSnapshot } from '@/components/markdown-stream-cache'
 import {
-  parseBlocks,
   tableLayout,
   markdownBlockGap,
   markdownLinkTarget,
@@ -38,6 +38,7 @@ function inline(
   key: string,
   styles: ReturnType<typeof makeStyles>,
   compact = false,
+  onOpenWorkspacePath?: (path: string) => void,
 ): React.JSX.Element[] {
   const re = /(\[[^\]]+\]\([^\)]+\)|`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_)/g
   const out: React.JSX.Element[] = []
@@ -48,11 +49,17 @@ function inline(
     const token = match[0]
     if (token.startsWith('[')) {
       const link = markdownLinkTarget(token)
+      const rawHref = /^\[[^\]]+\]\(([^)]+)\)$/.exec(token)?.[1]?.trim()
+      const workspacePath =
+        !link.url && onOpenWorkspacePath !== undefined && rawHref && !/^[a-z][a-z0-9+.-]*:/i.test(rawHref) && !rawHref.startsWith("#")
+          ? rawHref.replace(/:\d+(?::\d+)?$/, "")
+          : undefined
+      const actionable = Boolean(link.url || workspacePath)
       out.push(
         <Text
           key={`${key}-l-${match.index}`}
-          style={link.url ? (compact ? styles.compactLink : styles.link) : undefined}
-          accessibilityRole={link.url ? 'link' : undefined}
+          style={actionable ? (compact ? styles.compactLink : styles.link) : undefined}
+          accessibilityRole={actionable ? 'link' : undefined}
           onPress={
             link.url
               ? () => {
@@ -60,7 +67,9 @@ function inline(
                     AccessibilityInfo.announceForAccessibility(message('markdown.openLinkFailed')),
                   )
                 }
-              : undefined
+              : workspacePath
+                ? () => onOpenWorkspacePath?.(workspacePath)
+                : undefined
           }
         >
           {link.label}
@@ -92,10 +101,12 @@ function inline(
 export const NativeMarkdown = memo(function NativeMarkdown({
   markdown,
   onCopyCode,
+  onOpenWorkspacePath,
   variant = 'default',
 }: {
   markdown: string
   onCopyCode?: (code: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void
   /** Compact mode mirrors desktop `MarkdownText.module.css .compact` for reasoning bodies. */
   variant?: 'default' | 'compact'
 }): React.JSX.Element {
@@ -114,7 +125,12 @@ export const NativeMarkdown = memo(function NativeMarkdown({
   )
   // Parsing is pure in `markdown`, so it runs once per answer rather than once
   // per render; a streamed message re-renders on every token.
-  const blocks = useMemo(() => parseBlocks(markdown), [markdown])
+  const streamCacheRef = useRef<IncrementalMarkdownSnapshot | undefined>(undefined)
+  const blocks = useMemo(() => {
+    const res = parseBlocksIncremental(markdown, streamCacheRef.current)
+    streamCacheRef.current = res.snapshot
+    return res.blocks
+  }, [markdown])
   const copy = async (index: number, code: string): Promise<void> => {
     if (copiedIndex === index) return
     const label = copyCodeLabel(measureCopy(code).lines)
@@ -174,7 +190,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
             />
           )
         }
-        const content = block.kind === 'list' ? [] : inline(block.text, key, styles, compact)
+        const content = block.kind === 'list' ? [] : inline(block.text, key, styles, compact, onOpenWorkspacePath)
         if (block.kind === 'heading')
           return (
             <Text
@@ -213,7 +229,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
                 <View key={`${key}-${itemIndex}`} style={styles.listRow}>
                   <Text style={compact ? styles.compactMarker : styles.marker}>{item.marker}</Text>
                   <Text selectable style={[compact ? styles.compactBody : styles.body, styles.listBody]}>
-                    {inline(item.text, `${key}-${itemIndex}`, styles, compact)}
+                    {inline(item.text, `${key}-${itemIndex}`, styles, compact, onOpenWorkspacePath)}
                   </Text>
                 </View>
               ))}
@@ -385,7 +401,7 @@ function NativeTable({
 }
 
 /** While an unclosed fence is actively streaming past 1.2k chars, defer full AST highlighting until the closing fence lands. */
-const STREAMING_HIGHLIGHT_CHAR_LIMIT = 1_200
+const STREAMING_HIGHLIGHT_CHAR_LIMIT = 160
 
 function NativeCodeBlock({
   compact = false,

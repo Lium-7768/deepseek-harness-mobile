@@ -17,6 +17,7 @@ import { ToolTodoList } from '@/components/native-tool-todo-list'
 import { ToolQuestionList } from '@/components/native-tool-question-list'
 import { MobileApi } from '@/api/mobile-api'
 import { extractSpillFilePath } from '@/components/spill-path'
+import { actionableToolFilePath, extractWebSearchSources } from '@/components/tool-specialized-view'
 import { format, t as message } from '@/locale'
 import { showSnackbar } from '@/state/snackbar'
 import type { SharedMessagePresentation } from '@/shared/dsh-presentation'
@@ -25,7 +26,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import * as Clipboard from 'expo-clipboard'
 import { MONOSPACE_FONT } from '@/theme/platform'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 
 /** Lines a payload shows before it folds; the same fold the code block uses. */
 const PAYLOAD_COLLAPSED_LINES = 16
@@ -75,15 +76,18 @@ const META: Record<Variant, [NativeIconName, string]> = {
  */
 export function NativeToolCard({
   api,
+  onOpenFile,
   presentation,
   row,
   sessionId,
 }: {
-  api?: MobileApi
-  presentation?: SharedMessagePresentation
-  row?: ToolRow
-  sessionId?: string
+  api?: MobileApi | undefined
+  onOpenFile?: ((path: string) => void) | undefined
+  presentation?: SharedMessagePresentation | undefined
+  row?: ToolRow | undefined
+  sessionId?: string | undefined
 }): React.JSX.Element {
+  const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
   const [expanded, toggleExpanded] = useConversationDisclosure(
     row ? conversationRowKey(row) : `tool:${presentation?.sourceSeq ?? presentation?.callId ?? 'legacy'}`,
@@ -147,7 +151,9 @@ export function NativeToolCard({
   // A file mutation reads better as its change than as its arguments, so the
   // diff replaces the raw input exactly where the desktop replaces it.
   const change = useMemo(() => toolFileChange(model.toolName, model.toolInput), [model.toolInput, model.toolName])
-  const hasDetails = Boolean(model.toolInput || model.output)
+  const targetFilePath = useMemo(() => actionableToolFilePath(view), [view])
+  const webSources = useMemo(() => (view.kind === 'web' ? extractWebSearchSources(view.body, view.url) : []), [view])
+  const hasDetails = Boolean(model.toolInput || model.output || webSources.length > 0)
   const inputText = view.kind === 'code' && view.source !== undefined ? view.source : model.toolInput
   return (
     <View style={styles.root}>
@@ -161,14 +167,28 @@ export function NativeToolCard({
         title={title}
         tone={failed ? 'danger' : 'tertiary'}
         trailing={
-          exitLabel === undefined ? undefined : (
+          exitLabel !== undefined ? (
             <View style={styles.exitBadge}>
               <View style={styles.exitDot} />
               <Text numberOfLines={1} style={styles.exitText}>
                 {exitLabel}
               </Text>
             </View>
-          )
+          ) : targetFilePath !== undefined && onOpenFile !== undefined ? (
+            <Pressable
+              accessibilityLabel={message('tool.openFilePreview')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => onOpenFile(targetFilePath)}
+              style={styles.fileOpenPill}
+            >
+              <Text style={styles.fileOpenText}>{message('tool.openFilePreview')}</Text>
+            </Pressable>
+          ) : view.kind === 'skill' && !failed ? (
+            <View style={styles.skillPill}>
+              <Text style={styles.skillPillText}>{message('tool.skillLoadedBadge')}</Text>
+            </View>
+          ) : undefined
         }
         {...(hasDetails ? { onToggle: toggleExpanded } : {})}
       >
@@ -182,6 +202,33 @@ export function NativeToolCard({
           <ToolTodoList items={view.items} />
         ) : view.kind === 'question' ? (
           <ToolQuestionList items={view.items} />
+        ) : view.kind === 'web' && webSources.length > 0 ? (
+          <View style={styles.webSourcesWrap}>
+            <Text style={styles.webSourcesHeader}>
+              {format('tool.webSourcesTitle', { count: webSources.length })}
+            </Text>
+            {webSources.map((src) => (
+              <Pressable
+                key={src.url}
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(src.url).catch(() => undefined)}
+                style={styles.webSourceRow}
+              >
+                <NativeIcon name="globe-outline" size={13} color={theme.colors.accent} />
+                <View style={styles.webSourceTextCol}>
+                  <Text numberOfLines={1} style={styles.webSourceTitle}>
+                    {src.title}
+                  </Text>
+                  <Text numberOfLines={1} style={styles.webSourceDomain}>
+                    {src.domain}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+            {view.body ? (
+              <ToolPayload api={api} failed={failed} label={message('tool.output')} sessionId={sessionId} text={view.body} />
+            ) : null}
+          </View>
         ) : view.body !== undefined ? (
           <ToolPayload api={api} failed={failed} label={message('tool.output')} sessionId={sessionId} text={view.body} />
         ) : inputText ? (
@@ -426,6 +473,34 @@ const makeStyles = (theme: AppTheme) =>
     detailText: { color: theme.colors.ink, fontFamily: MONOSPACE_FONT, fontSize: 12, lineHeight: 18 },
     failedDetailText: { color: theme.colors.danger },
     // Desktop `ExitCodeBadge`: neutral capsule with 4×4 danger dot for non-zero exits.
+    fileOpenPill: {
+      backgroundColor: theme.colors.accentSoft,
+      borderRadius: theme.radius.sm,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+    },
+    fileOpenText: { color: theme.colors.accent, fontSize: 11, fontWeight: '600', lineHeight: 15 },
+    skillPill: {
+      backgroundColor: theme.colors.surfaceMuted,
+      borderRadius: theme.radius.sm,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+    },
+    skillPillText: { color: theme.colors.inkMuted, fontSize: 11, fontWeight: '500', lineHeight: 15 },
+    webSourcesWrap: { gap: 6 },
+    webSourcesHeader: { color: theme.colors.inkTertiary, fontSize: 11, fontWeight: '600', lineHeight: 16 },
+    webSourceRow: {
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceMuted,
+      borderRadius: theme.radius.md,
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+    },
+    webSourceTextCol: { flex: 1, minWidth: 0 },
+    webSourceTitle: { color: theme.colors.ink, fontSize: 13, fontWeight: '500', lineHeight: 18 },
+    webSourceDomain: { color: theme.colors.accent, fontSize: 11, lineHeight: 15 },
     exitBadge: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,

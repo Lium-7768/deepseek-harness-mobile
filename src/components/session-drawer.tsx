@@ -24,6 +24,8 @@ import { makeSessionDrawerStyles } from '@/components/session-drawer-styles'
 import { shareSessionLog } from '@/export/session-log-share'
 import { format, t as message } from '@/locale'
 import { noteReadState, setConversationCovered } from '@/state/completion-notices'
+import { ChoiceSheet } from '@/components/settings/settings-shared'
+import { profileIdOf } from '@/state/connection-profiles'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
 import { useSessionSelectionStore } from '@/state/session-selection'
@@ -84,6 +86,10 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
   const [expandedWorkspaceSessionKeys, setExpandedWorkspaceSessionKeys] = useState<Set<string>>(() => new Set())
   const [expandedWorkspaceId, setExpandedWorkspaceId] = useState<string | undefined>()
   const connection = useConnectionStore((value) => value.connection)
+  const profiles = useConnectionStore((value) => value.profiles)
+  const switchProfile = useConnectionStore((value) => value.switchProfile)
+  const [hostPickerOpen, setHostPickerOpen] = useState(false)
+  const activeProfile = profiles.find((p) => connection !== undefined && p.id === profileIdOf(connection))
   const scope = JSON.stringify([connection?.gatewayUrl, connection?.deviceId])
   const view = useDrawerViewStore((state) => state.views[scope] ?? defaultDrawerView)
   const updateView = useDrawerViewStore((state) => state.update)
@@ -484,6 +490,33 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                 <NativeIcon name="close-outline" size={16} color={theme.colors.inkMuted} />
               </Pressable>
             </View>
+            {profiles.length > 1 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={message('drawer.switchDesktopHost')}
+                onPress={() => setHostPickerOpen(true)}
+                style={({ pressed }) => [
+                  {
+                    alignItems: "center",
+                    alignSelf: "flex-start",
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderRadius: theme.radius.md,
+                    flexDirection: "row",
+                    gap: 6,
+                    marginTop: 6,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <NativeIcon name="globe-outline" size={13} color={theme.colors.accent} />
+                <Text numberOfLines={1} style={{ color: theme.colors.ink, fontSize: 12, fontWeight: "600", maxWidth: 180 }}>
+                  {activeProfile?.label ?? message('drawer.switchDesktopHost')}
+                </Text>
+                <NativeIcon name="chevron-down-outline" size={12} color={theme.colors.inkTertiary} />
+              </Pressable>
+            ) : null}
 
             <Pressable
               android_ripple={{ borderless: false }}
@@ -866,6 +899,28 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
             void archiveSession(pending.session.sessionId, pending.activity !== undefined)
           } else if (pending?.kind === 'deleteWorkspace') void deleteWorkspace(pending.workspaceId)
         }}
+      />
+      <ChoiceSheet
+        onClose={() => setHostPickerOpen(false)}
+        picker={
+          hostPickerOpen
+            ? {
+                title: message('drawer.switchDesktopHost'),
+                value: connection !== undefined ? profileIdOf(connection) : undefined,
+                options: profiles.map((p) => ({
+                  description: p.connection.gatewayUrl,
+                  label: p.label,
+                  value: p.id,
+                })),
+                onSelect: (profileId: string) => {
+                  const target = profiles.find((p) => p.id === profileId)
+                  void switchProfile(profileId).then(() => {
+                    if (target) showSnackbar(format("settings.savedProfileSwitched", { name: target.label }))
+                  })
+                },
+              }
+            : undefined
+        }
       />
     </SafeAreaView>
   )

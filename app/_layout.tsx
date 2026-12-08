@@ -24,8 +24,10 @@ import { useSessionSelectionStore } from '@/state/session-selection'
 import { useSnackbarStore } from '@/state/snackbar'
 import { useConnectionStore } from '@/state/connection'
 import { mobileConnectionScope } from '@/state/connection-scope'
+import { useOfflineOutboxStore } from '@/state/offline-outbox'
 import { clearCachedSessionList, hydrateCachedSessionList, persistCachedSessionList } from '@/state/session-list-cache'
-import type { MobileConnection, SessionListPayload } from '@/types/mobile'
+import { persistCachedSessionTranscript } from '@/state/session-transcript-cache'
+import type { MobileConnection, SessionHistoryPayload, SessionListPayload } from '@/types/mobile'
 import { useAppTheme } from '@/theme/hooks'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { NavigationBar } from 'expo-navigation-bar'
@@ -112,6 +114,7 @@ function ConnectionQueries({
     if (connection === undefined) return
     void hydrateCachedSessionList(queryClient, connection)
     void hydratePersistedDrafts(connection)
+    void useOfflineOutboxStore.getState().hydrate()
     let draftTimer: ReturnType<typeof setTimeout> | undefined
     const unsubscribeDrafts = useComposerDraftStore.subscribe((state) => {
       if (draftTimer !== undefined) clearTimeout(draftTimer)
@@ -121,12 +124,18 @@ function ConnectionQueries({
     })
     const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== 'updated') return
-      const [name, gatewayUrl, deviceId] = event.query.queryKey
-      if (name !== 'session-list' || gatewayUrl !== connection.gatewayUrl || deviceId !== connection.deviceId) return
+      const [name, second, third] = event.query.queryKey
       if (event.query.state.dataUpdatedAt <= 0) return
-      const data = event.query.state.data as SessionListPayload | undefined
-      if (data !== undefined && Array.isArray(data.items)) {
-        void persistCachedSessionList(connection, data)
+      if (name === 'session-list' && second === connection.gatewayUrl && third === connection.deviceId) {
+        const data = event.query.state.data as SessionListPayload | undefined
+        if (data !== undefined && Array.isArray(data.items)) {
+          void persistCachedSessionList(connection, data)
+        }
+      } else if (name === 'session-history' && typeof second === 'string' && third === undefined) {
+        const history = event.query.state.data as SessionHistoryPayload | undefined
+        if (history !== undefined && Array.isArray(history.items)) {
+          void persistCachedSessionTranscript(connection, second, history)
+        }
       }
     })
     const unsubscribeConnection = useConnectionStore.subscribe((state) => {

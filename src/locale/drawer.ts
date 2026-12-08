@@ -110,4 +110,5 @@ export const drawer = {
   moveWorkspaceUp: '上移工作区',
   moveWorkspaceDown: '下移工作区',
   reorderFailed: '更新顺序失败',
+  switchDesktopHost: '切换桌面主机',
 } as const

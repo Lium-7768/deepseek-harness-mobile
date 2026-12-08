@@ -7,6 +7,7 @@
  */
 import { NativeRunningRing } from '@/components/native-running-ring'
 import { NativeIcon } from '@/components/native-icon'
+import { NativeSwipeableRow } from '@/components/native-swipeable-row'
 import { NativeMenuPanel } from '@/components/native-menu-panel'
 import { sessionDisplayTitle, sessionTimeLabel } from '@/components/session-drawer-logic'
 import { makeSessionDrawerStyles } from '@/components/session-drawer-styles'
@@ -160,6 +161,11 @@ export function SessionItem({
   ].filter((group) => group.options.length > 0)
   return (
     <>
+      <NativeSwipeableRow
+        disabled={blank}
+        onSwipeLeft={archived ? onRestore : onArchive}
+        onSwipeRight={onTogglePin}
+      >
       <Pressable
         android_ripple={{ borderless: false }}
         accessibilityRole="button"
@@ -228,6 +234,7 @@ export function SessionItem({
           </>
         )}
       </Pressable>
+      </NativeSwipeableRow>
       <NativeMenuPanel
         actionMenu
         groups={groups.map((group) => ({
