@@ -2,6 +2,7 @@ import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
 import { ConfirmSheet } from '@/components/confirm-sheet'
 import { NativeActionButton } from '@/components/native-action-button'
 import { NativeIcon } from '@/components/native-icon'
+import { DiagnosticsSettingsCard } from '@/components/settings/settings-diagnostics-card'
 import { makeSettingsStyles } from '@/components/settings/settings-styles'
 import { format, t as message } from '@/locale'
 import { profileIdOf } from '@/state/connection-profiles'
@@ -191,6 +192,7 @@ export function ConnectionSettings({
             })}
           </View>
         ) : null}
+        <DiagnosticsSettingsCard />
       </ScrollView>
       <ConfirmSheet
         open={confirmingForget}

@@ -5,8 +5,9 @@ import { t as message } from '@/locale'
 import { type useConnectionStore } from '@/state/connection'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useQuery } from '@tanstack/react-query'
+import { FlashList } from '@shopify/flash-list'
 import { memo, useMemo, useState } from 'react'
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native'
+import { Pressable, Text, TextInput, View } from 'react-native'
 
 import {
   configurablePluginGroup,
@@ -70,7 +71,7 @@ export function PluginSettings({
       ? namespaces
       : namespaces.filter((item) => `${pluginLabel(item.ns)} ${item.ns}`.toLowerCase().includes(trimmed))
   return (
-    <FlatList
+    <FlashList
       contentContainerStyle={styles.pluginList}
       data={visible}
       keyboardDismissMode="on-drag"

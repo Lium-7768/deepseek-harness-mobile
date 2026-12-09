@@ -261,4 +261,12 @@ export const settings = {
   subagentAllowedModelsSelectAll: '全选',
   subagentAllowedModelsClear: '清空',
   subagentAllowedModelsEmpty: '当前没有可选的已配置模型。',
+  diagnosticsTitle: '运行诊断日志',
+  diagnosticsHint: '仅保存在本机内存中（自动脱敏令牌与密钥），不向任何第三方上报。',
+  diagnosticsEmpty: '当前没有记录到崩溃或接口异常。',
+  diagnosticsCount: '已记录 {count} 条本机诊断事件（最近：{latest}）',
+  diagnosticsCopy: '复制诊断快照',
+  diagnosticsCopied: '已复制脱敏诊断快照',
+  diagnosticsClear: '清空记录',
+  diagnosticsCleared: '已清空本机诊断记录',
 } as const

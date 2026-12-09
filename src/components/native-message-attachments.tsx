@@ -5,12 +5,12 @@ import { NativePinchZoomSurface } from '@/components/native-pinch-zoom-surface'
 import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import type { MobileImageAttachmentRef } from '@/types/mobile'
-import { useQuery } from '@tanstack/react-query'
+import type { MobileImageAttachmentPayload, MobileImageAttachmentRef } from '@/types/mobile'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { File, Paths } from 'expo-file-system'
+import { Image, type ImageSource } from 'expo-image'
 import * as Sharing from 'expo-sharing'
 import { useMemo, useState } from 'react'
-import { Image } from 'expo-image'
 import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -23,9 +23,10 @@ type Props = {
 /**
  * Renders images referenced by a durable visible message.
  *
- * The component never accepts desktop paths or arbitrary URLs. Each image is
- * read through the Gateway's session-authorized attachment route after the
- * desktop runtime has proved that this session log references the opaque id.
+ * Streams raw binary bytes directly into `expo-image` (SDWebImage / Glide) disk+memory cache
+ * via the authenticated `/raw` attachment endpoint so large Base64 strings never sit in the
+ * Hermes JS heap during conversation scrolling, falling back to JSON attachment reads only
+ * on legacy gateways or on-demand native share sheet export.
  */
 export function NativeMessageAttachments({ api, sessionId, event }: Props): React.JSX.Element | null {
   const styles = useThemedStyles(makeStyles)
@@ -57,32 +58,68 @@ function NativeMessageAttachment({
   const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
   const insets = useSafeAreaInsets()
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [needsFallback, setNeedsFallback] = useState(false)
+
+  const rawSource = useMemo<ImageSource | undefined>(() => {
+    if (typeof api.rawAttachmentSource !== 'function') return undefined
+    return api.rawAttachmentSource(sessionId, attachment.attachmentId)
+  }, [api, attachment.attachmentId, sessionId])
+
+  const useJsonQuery = rawSource === undefined || needsFallback
   const image = useQuery({
     queryKey: queryKeys.sessionAttachment(sessionId, attachment.attachmentId),
     queryFn: ({ signal }) => api.withSignal(signal).readAttachment(sessionId, attachment.attachmentId),
+    enabled: useJsonQuery,
     staleTime: Infinity,
   })
-  const uri = image.data === undefined ? undefined : `data:${image.data.attachment.mediaType};base64,${image.data.data}`
+
+  const fallbackUri =
+    image.data === undefined ? undefined : `data:${image.data.attachment.mediaType};base64,${image.data.data}`
+  const activeSource: ImageSource | undefined =
+    fallbackUri !== undefined ? { uri: fallbackUri } : useJsonQuery ? undefined : rawSource
   const label = attachment.name ?? message('attachment.historyImages')
+
+  const insetStyles = useMemo(
+    () =>
+      StyleSheet.create({
+        closeOffset: {
+          right: Math.max(insets.right + 16, 16),
+          top: Math.max(insets.top + 8, 16),
+        },
+        footerOffset: {
+          paddingBottom: Math.max(insets.bottom, 16),
+        },
+      }),
+    [insets.bottom, insets.right, insets.top],
+  )
+
   const share = async (): Promise<void> => {
-    if (image.data === undefined || sharing) return
+    if (sharing) return
     setSharing(true)
     try {
       if (!(await Sharing.isAvailableAsync())) {
         Alert.alert(message('attachment.shareUnsupportedTitle'), message('attachment.shareUnsupportedBody'))
         return
       }
-      const extension = extensionFor(image.data.attachment.mediaType)
-      const fileName = `dsh-${safeFileStem(image.data.attachment.name ?? image.data.attachment.attachmentId)}.${extension}`
+      const payload =
+        image.data ??
+        (await queryClient.fetchQuery<MobileImageAttachmentPayload>({
+          queryKey: queryKeys.sessionAttachment(sessionId, attachment.attachmentId),
+          queryFn: ({ signal }) => api.withSignal(signal).readAttachment(sessionId, attachment.attachmentId),
+          staleTime: Infinity,
+        }))
+      const extension = extensionFor(payload.attachment.mediaType)
+      const fileName = `dsh-${safeFileStem(payload.attachment.name ?? payload.attachment.attachmentId)}.${extension}`
       const file = new File(Paths.cache, fileName)
       file.create({ overwrite: true })
-      file.write(image.data.data, { encoding: 'base64' })
+      file.write(payload.data, { encoding: 'base64' })
       try {
         await Sharing.shareAsync(file.uri, {
           dialogTitle: message('attachment.shareAction'),
-          mimeType: image.data.attachment.mediaType,
+          mimeType: payload.attachment.mediaType,
         })
       } finally {
         try {
@@ -100,28 +137,35 @@ function NativeMessageAttachment({
       setSharing(false)
     }
   }
+
+  const isBusy = useJsonQuery && image.isPending
   return (
     <>
       <Pressable
         android_ripple={{ borderless: false }}
         accessibilityRole="button"
         accessibilityLabel={format('attachment.open', { label })}
-        accessibilityState={{ busy: image.isPending }}
+        accessibilityState={{ busy: isBusy }}
         onPress={() => {
-          if (uri !== undefined) setOpen(true)
+          if (activeSource !== undefined) setOpen(true)
           else if (image.isError) void image.refetch()
         }}
         style={({ pressed }) => [styles.thumbnailFrame, pressed && styles.pressed]}
       >
-        {uri !== undefined ? (
+        {activeSource !== undefined ? (
           <Image
             accessibilityLabel={label}
             cachePolicy="memory-disk"
             contentFit="cover"
-            source={{ uri }}
+            onError={() => {
+              if (!useJsonQuery) setNeedsFallback(true)
+            }}
+            recyclingKey={`${sessionId}:${attachment.attachmentId}`}
+            source={activeSource}
             style={styles.thumbnail}
+            transition={120}
           />
-        ) : image.isPending ? (
+        ) : isBusy ? (
           <ActivityIndicator color={theme.colors.accent} />
         ) : (
           <View style={styles.loadFailure}>
@@ -130,10 +174,10 @@ function NativeMessageAttachment({
           </View>
         )}
       </Pressable>
-      {image.isError ? (
+      {useJsonQuery && image.isError ? (
         <Text style={styles.error}>{mobileErrorMessage(image.error, message('attachment.loadFailed'))}</Text>
       ) : null}
-      {uri !== undefined ? (
+      {activeSource !== undefined ? (
         <Modal animationType="fade" transparent visible={open} onRequestClose={() => setOpen(false)}>
           <View style={styles.modalBackdrop}>
             <Pressable
@@ -141,10 +185,7 @@ function NativeMessageAttachment({
               accessibilityRole="button"
               accessibilityLabel={message('attachment.closePreview')}
               onPress={() => setOpen(false)}
-              style={[
-                styles.closeButton,
-                { right: Math.max(insets.right + 16, 16), top: Math.max(insets.top + 8, 16) },
-              ]}
+              style={[styles.closeButton, insetStyles.closeOffset]}
             >
               <NativeIcon name="close-outline" size={22} color={theme.colors.onScrim} />
             </Pressable>
@@ -153,11 +194,11 @@ function NativeMessageAttachment({
                 accessibilityLabel={label}
                 cachePolicy="memory-disk"
                 contentFit="contain"
-                source={{ uri }}
+                source={activeSource}
                 style={styles.fullImage}
               />
             </NativePinchZoomSurface>
-            <View style={[styles.previewFooter, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <View style={[styles.previewFooter, insetStyles.footerOffset]}>
               <Text numberOfLines={1} style={styles.caption}>
                 {label}
               </Text>
@@ -186,8 +227,8 @@ function NativeMessageAttachment({
 /** Extracts only typed durable image blocks from an ordinary visible message event. */
 export function imageAttachmentsFromEvent(event: Record<string, unknown> | undefined): MobileImageAttachmentRef[] {
   const data = recordOf(event?.data)
-  const message = recordOf(data?.message)
-  const content = message?.content
+  const msg = recordOf(data?.message)
+  const content = msg?.content
   if (!Array.isArray(content)) return []
   const seen = new Set<string>()
   const images: MobileImageAttachmentRef[] = []

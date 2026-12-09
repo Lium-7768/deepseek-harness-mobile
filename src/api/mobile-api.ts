@@ -66,7 +66,12 @@ import {
   isScheduleHistoryPage,
   isSkillDescriptor,
 } from './mobile-api-guards'
-import { isLocalNetworkHost, mobileAuthorization, normalizeGatewayUrl } from './mobile-api-url'
+import {
+  buildRawAttachmentSource,
+  isLocalNetworkHost,
+  mobileAuthorization,
+  normalizeGatewayUrl,
+} from './mobile-api-url'
 import { postGatewayJson } from './mobile-api-transport'
 import type { RequestOptions } from './request'
 
@@ -190,6 +195,11 @@ export class MobileApi {
   /** Archives one desktop-owned session through the workspace service. */
   archiveSession(sessionId: string): Promise<{ archivedSessionIds: string[] }> {
     return this.#post(`/v1/sessions/${encodeURIComponent(sessionId)}/archive`, {})
+  }
+
+  /** Builds an authenticated streaming HTTP image source for `expo-image` native disk caching. */
+  rawAttachmentSource(sessionId: string, attachmentId: string): ReturnType<typeof buildRawAttachmentSource> {
+    return buildRawAttachmentSource(this.#connection, sessionId, attachmentId)
   }
 
   /** Reads one durable image only after the desktop proves the current session references it. */

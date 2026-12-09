@@ -1,19 +1,10 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { tapFeedback } from '@/components/haptics'
 import { t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useEffect, useState } from 'react'
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 type Props = {
@@ -43,7 +34,7 @@ export function AddWorkspaceSheet({ open, submitting, onCancel, onSubmit }: Prop
   const confirmDisabled = submitting || trimmed.length === 0
   return (
     <Modal animationType="fade" onRequestClose={onCancel} statusBarTranslucent transparent visible={open}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.root}>
+      <NativeKeyboardAvoidingView style={s.root}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={message('common.cancel')}
@@ -106,7 +97,7 @@ export function AddWorkspaceSheet({ open, submitting, onCancel, onSubmit }: Prop
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </NativeKeyboardAvoidingView>
     </Modal>
   )
 }

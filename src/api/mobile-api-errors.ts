@@ -1,4 +1,5 @@
 import { format, t as message } from '@/locale'
+import { recordApiDiagnosticEvent } from '@/telemetry/crash-reporter'
 import type { MobileGatewayFault } from '@/types/mobile'
 
 export type MobileApiErrorKind =
@@ -130,7 +131,15 @@ export function createError(
   report = true,
 ): MobileApiError {
   const error = new MobileApiError(kind, message, diagnostic)
-  if (report) console.warn('[mobile-api]', error.diagnostic)
+  if (report) {
+    recordApiDiagnosticEvent({
+      kind,
+      message: diagnostic.rawMessage ?? message,
+      code: diagnostic.code,
+      status: diagnostic.status,
+    })
+    console.warn('[mobile-api]', error.diagnostic)
+  }
   return error
 }
 

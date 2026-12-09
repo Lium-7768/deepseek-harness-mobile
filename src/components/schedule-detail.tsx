@@ -1,3 +1,4 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { type MobileApi, MobileApiError, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { ConfirmSheet } from '@/components/confirm-sheet'
@@ -17,7 +18,7 @@ import type { MobileScheduleEntry, MobileScheduleHistoryPage, MobileSchedulePatc
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 const KIND_LABELS = {
@@ -324,8 +325,7 @@ export function ScheduleDetailModal({
           })}
         </View>
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        <NativeKeyboardAvoidingView
           keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
           style={s.flex}
         >
@@ -608,7 +608,7 @@ export function ScheduleDetailModal({
               )}
             </ScrollView>
           )}
-        </KeyboardAvoidingView>
+        </NativeKeyboardAvoidingView>
 
         <NativeMenuPanel
           groups={[

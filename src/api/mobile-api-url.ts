@@ -63,3 +63,16 @@ export function normalizeGatewayUrl(raw: string, invalidText: string): string {
   parsed.hash = ''
   return parsed.toString().replace(/\/$/, '')
 }
+
+/** Builds an authenticated streaming HTTP image source for `expo-image` (SDWebImage / Glide). */
+export function buildRawAttachmentSource(
+  connection: MobileConnection,
+  sessionId: string,
+  attachmentId: string,
+): { uri: string; headers: Record<string, string>; cacheKey: string } {
+  return {
+    uri: `${connection.gatewayUrl}/v1/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(attachmentId)}/raw`,
+    headers: { authorization: mobileAuthorization(connection) },
+    cacheKey: `dsh-att:${sessionId}:${attachmentId}`,
+  }
+}

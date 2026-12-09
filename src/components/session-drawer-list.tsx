@@ -13,7 +13,8 @@ import { format, t as message } from '@/locale'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileWorkspace, SessionSummary } from '@/types/mobile'
 import { useCallback, useMemo } from 'react'
-import { ActivityIndicator, FlatList, Pressable, Text, View, type ListRenderItemInfo } from 'react-native'
+import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 type DrawerVisibleRow = ReturnType<typeof drawerViewRows>['visibleRows'][number]
 
@@ -320,20 +321,18 @@ export function SessionDrawerList({
   ])
 
   return (
-    <FlatList
-      contentContainerStyle={[styles.drawerContent, styles.list]}
+    <FlashList
+      contentContainerStyle={styles.drawerContent}
       data={data}
-      initialNumToRender={16}
+      drawDistance={400}
+      getItemType={(item) => (item.listKind === 'search' ? 'search' : item.row.kind)}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       keyExtractor={keyExtractor}
       ListEmptyComponent={listEmpty}
       ListFooterComponent={listFooter}
-      maxToRenderPerBatch={14}
-      removeClippedSubviews
       renderItem={renderItem}
       style={styles.drawerScroll}
-      windowSize={7}
     />
   )
 }

@@ -4,10 +4,10 @@ import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileModelProviderGroup } from '@/types/mobile'
+import { FlashList } from '@shopify/flash-list'
 import { useMemo, useState } from 'react'
 import {
   ActivityIndicator,
-  FlatList,
   Keyboard,
   Pressable,
   StyleSheet,
@@ -142,7 +142,8 @@ export function NativeModelDirectory({
           ) : null}
         </View>
       ) : null}
-      <FlatList
+      <FlashList
+        getItemType={(item) => item.kind}
         data={rows}
         keyExtractor={(item) => item.key}
         keyboardShouldPersistTaps="handled"

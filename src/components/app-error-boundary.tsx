@@ -1,7 +1,8 @@
 import { t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import { Component, type ReactNode } from 'react'
+import { recordCrashEvent } from '@/telemetry/crash-reporter'
+import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { NativeActionButton } from './native-action-button'
 import { NativeBrandMark } from './native-brand-mark'
@@ -27,7 +28,8 @@ export class AppErrorBoundary extends Component<Props, State> {
     return { error }
   }
 
-  componentDidCatch(error: Error): void {
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    recordCrashEvent(error, info.componentStack)
     // The fallback already names the failure; the message stays in the log for diagnosis.
     console.error('[app]', error)
   }

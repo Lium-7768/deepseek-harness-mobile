@@ -439,6 +439,7 @@ export function WorkspaceComposer({
           ) : null}
           <TextInput
             accessibilityLabel={message('composer.inputLabel')}
+            testID="composer-text-input"
             multiline
             value={text}
             onChangeText={(value) => {

@@ -1,0 +1,28 @@
+appId: ai.deepseek.harness
+name: 03-settings-and-diagnostics
+tags:
+  - paired
+  - settings
+---
+- launchApp
+- runFlow:
+    when:
+      notVisible:
+        id: "drawer-settings-button"
+    commands:
+      - swipe:
+          start: "2%, 50%"
+          end: "78%, 50%"
+          duration: 280
+- tapOn:
+    id: "drawer-settings-button"
+- tapOn: "连接"
+- scrollUntilVisible:
+    element:
+      id: "settings-diagnostics-card"
+    direction: DOWN
+- assertVisible:
+    id: "diagnostics-copy-button"
+- tapOn:
+    id: "diagnostics-copy-button"
+- assertVisible: "已复制脱敏诊断快照"

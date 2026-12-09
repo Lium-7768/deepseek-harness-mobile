@@ -1,3 +1,4 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { NativeActionButton } from '@/components/native-action-button'
@@ -12,7 +13,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /** Renders the native title editor for one desktop-owned workspace. */
@@ -66,8 +67,7 @@ export default function RenameWorkspaceScreen(): React.JSX.Element {
       title={message('rename.workspaceTitle')}
       showMenu={false}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <NativeKeyboardAvoidingView
         keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
         style={styles.flex}
       >
@@ -102,7 +102,7 @@ export default function RenameWorkspaceScreen(): React.JSX.Element {
             style={styles.submit}
           />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </NativeKeyboardAvoidingView>
     </WorkspaceShell>
   )
 }

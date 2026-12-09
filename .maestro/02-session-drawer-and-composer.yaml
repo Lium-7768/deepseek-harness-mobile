@@ -1,0 +1,42 @@
+appId: ai.deepseek.harness
+name: 02-session-drawer-and-composer
+tags:
+  - paired
+  - session
+env:
+  DSH_GATEWAY_URL: ${DSH_GATEWAY_URL || "http://127.0.0.1:4096"}
+  DSH_ACCESS_PASSWORD: ${DSH_ACCESS_PASSWORD || "local-dev-password"}
+---
+- launchApp
+- runFlow:
+    when:
+      visible:
+        id: "connect-address-input"
+    commands:
+      - tapOn:
+          id: "connect-address-input"
+      - eraseText: 100
+      - inputText: ${DSH_GATEWAY_URL}
+      - tapOn:
+          id: "connect-password-input"
+      - eraseText: 100
+      - inputText: ${DSH_ACCESS_PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: "connect-submit-button"
+- assertVisible:
+    id: "composer-text-input"
+- tapOn:
+    id: "composer-text-input"
+- inputText: "/help"
+- swipe:
+    direction: DOWN
+    duration: 250
+- swipe:
+    start: "2%, 50%"
+    end: "78%, 50%"
+    duration: 280
+- assertVisible:
+    id: "drawer-new-session-button"
+- assertVisible:
+    id: "drawer-settings-button"

@@ -158,4 +158,53 @@ describe('NativeMessageAttachments dark overlay contrast', () => {
     expect(closeButton.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ right: 16, top: 67 })]))
     expect(footer.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ paddingBottom: 34 })]))
   })
+
+  it('streams binary attachment bytes directly into expo-image memory-disk cache without eager Base64 queries', async () => {
+    const readAttachment = vi.fn()
+    const api = {
+      rawAttachmentSource: (sid: string, aid: string) => ({
+        uri: `https://desktop.example/v1/sessions/${sid}/attachments/${aid}/raw`,
+        headers: { authorization: 'Bearer dev.tok' },
+        cacheKey: `dsh-att:${sid}:${aid}`,
+      }),
+      withSignal: () => ({ readAttachment }),
+    } as never
+    const event = {
+      data: {
+        message: {
+          content: [
+            {
+              type: 'image',
+              attachment: {
+                attachmentId: 'att-bin-1',
+                mediaType: 'image/webp',
+                bytes: 4096,
+                width: 640,
+                height: 480,
+                name: 'diagram.webp',
+              },
+            },
+          ],
+        },
+      },
+    }
+    const renderer = await render(
+      createElement(
+        QueryClientProvider,
+        { client: cache },
+        createElement(NativeMessageAttachments, { api, sessionId: 's-bin', event }),
+      ),
+    )
+    await settle()
+
+    expect(readAttachment).not.toHaveBeenCalled()
+    const img = renderer.container.queryAll((node) => node.type === 'ExpoImage')[0]!
+    expect(img.props.cachePolicy).toBe('memory-disk')
+    expect(img.props.recyclingKey).toBe('s-bin:att-bin-1')
+    expect(img.props.source).toEqual({
+      uri: 'https://desktop.example/v1/sessions/s-bin/attachments/att-bin-1/raw',
+      headers: { authorization: 'Bearer dev.tok' },
+      cacheKey: 'dsh-att:s-bin:att-bin-1',
+    })
+  })
 })

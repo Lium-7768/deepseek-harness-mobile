@@ -11,6 +11,7 @@ type NativeActionButtonProps = {
   disabled?: boolean
   loading?: boolean
   style?: StyleProp<ViewStyle>
+  testID?: string
 }
 
 /** Renders a translated action with the mobile client's shared icon and button treatment.
@@ -25,6 +26,7 @@ export function NativeActionButton({
   disabled = false,
   loading = false,
   style,
+  testID,
 }: NativeActionButtonProps): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
@@ -38,6 +40,7 @@ export function NativeActionButton({
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}
+      testID={testID}
       style={({ pressed }) => [styles.button, surface, style, stateStyle(variant, pressed, disabled, styles)]}
     >
       {loading ? <ActivityIndicator color={glyph} /> : <NativeIcon name={icon} color={glyph} size={17} />}

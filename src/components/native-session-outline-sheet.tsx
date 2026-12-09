@@ -8,8 +8,9 @@ import type { TranscriptListEntry } from '@/hooks/use-conversation-transcript'
 import { t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
+import { FlashList } from '@shopify/flash-list'
 import { useMemo, useState } from 'react'
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 
 export function NativeSessionOutlineSheet({
   invertedEntries,
@@ -75,7 +76,8 @@ export function NativeSessionOutlineSheet({
           </Text>
           <Text style={s.sectionCount}>{items.length}</Text>
         </View>
-        <FlatList
+        <FlashList
+          getItemType={(item) => item.kind}
           contentContainerStyle={s.list}
           data={items}
           keyboardShouldPersistTaps="handled"

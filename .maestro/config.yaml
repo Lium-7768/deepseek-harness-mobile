@@ -1,0 +1,10 @@
+flows:
+  - 01-connect-validation.yaml
+  - 02-session-drawer-and-composer.yaml
+  - 03-settings-and-diagnostics.yaml
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-connect-validation
+    - 02-session-drawer-and-composer
+    - 03-settings-and-diagnostics

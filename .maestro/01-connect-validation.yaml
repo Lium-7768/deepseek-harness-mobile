@@ -1,0 +1,26 @@
+appId: ai.deepseek.harness
+name: 01-connect-validation
+tags:
+  - smoke
+  - connect
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "connect-address-input"
+- assertVisible:
+    id: "connect-password-input"
+- assertVisible:
+    id: "connect-scan-button"
+- tapOn:
+    id: "connect-address-input"
+- inputText: "http://example.com"
+- tapOn:
+    id: "connect-password-input"
+- inputText: "smoke-test-password"
+- hideKeyboard
+- tapOn:
+    id: "connect-submit-button"
+- assertVisible:
+    id: "connect-error-banner"
+- assertVisible: "公网地址必须使用 https.*"

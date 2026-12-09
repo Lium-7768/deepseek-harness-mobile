@@ -1,3 +1,5 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
+import { FlashList } from '@shopify/flash-list'
 import { usesStackedFields } from '@/components/native-layout'
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
@@ -28,19 +30,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { memo, useCallback, useMemo, useState } from 'react'
-import {
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native'
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 type AnswerDraft = Record<string, { selected: string[]; custom: string }>
@@ -133,12 +123,12 @@ export default function InteractionsScreen(): React.JSX.Element {
         </Pressable>
       }
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <NativeKeyboardAvoidingView
         keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
         style={styles.container}
       >
-        <FlatList
+        <FlashList
+          getItemType={(item) => item.type}
           style={styles.container}
           data={interactions.data?.items ?? []}
           keyExtractor={keyExtractor}
@@ -161,7 +151,7 @@ export default function InteractionsScreen(): React.JSX.Element {
             />
           }
         />
-      </KeyboardAvoidingView>
+      </NativeKeyboardAvoidingView>
     </WorkspaceShell>
   )
 }

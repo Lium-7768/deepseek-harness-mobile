@@ -1,3 +1,4 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { authenticateMobilePassword, mobileErrorMessage } from '@/api/mobile-api'
 import { NativeActionButton } from '@/components/native-action-button'
 import { NativeBrandMark } from '@/components/native-brand-mark'
@@ -10,7 +11,7 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export default function ConnectScreen(): React.JSX.Element {
@@ -50,8 +51,7 @@ export default function ConnectScreen(): React.JSX.Element {
   }
   return (
     <WorkspaceShell title={message('connect.title')} showMenu={false}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <NativeKeyboardAvoidingView
         keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
         style={styles.flex}
       >
@@ -73,6 +73,7 @@ export default function ConnectScreen(): React.JSX.Element {
               onChangeText={setGatewayUrl}
               placeholder={message('connect.addressPlaceholder')}
               keyboardType="url"
+              testID="connect-address-input"
             />
             <Field
               label={message('connect.passwordLabel')}
@@ -80,9 +81,10 @@ export default function ConnectScreen(): React.JSX.Element {
               onChangeText={setPassword}
               placeholder={message('connect.passwordPlaceholder')}
               secureTextEntry
+              testID="connect-password-input"
             />
             {error !== '' ? (
-              <View accessibilityRole="alert" style={styles.error}>
+              <View accessibilityRole="alert" style={styles.error} testID="connect-error-banner">
                 <NativeIcon name="warning-outline" color={theme.colors.danger} size={18} />
                 <Text style={styles.errorText}>{error}</Text>
               </View>
@@ -94,6 +96,7 @@ export default function ConnectScreen(): React.JSX.Element {
               disabled={!gatewayUrl.trim() || !password.trim()}
               onPress={() => void connect()}
               style={styles.connectButton}
+              testID="connect-submit-button"
             />
             {/* One ghost row for the other way in: a second full-width button spent
                 as much room as the primary action it competes with. */}
@@ -101,6 +104,7 @@ export default function ConnectScreen(): React.JSX.Element {
               accessibilityRole="button"
               android_ripple={{ borderless: false }}
               onPress={() => router.push('/connect/scan')}
+              testID="connect-scan-button"
               style={({ pressed }) => [styles.scanRow, pressed && styles.pressed]}
             >
               <NativeIcon name="apps-add-outline" size={16} color={theme.colors.accent} />
@@ -108,7 +112,7 @@ export default function ConnectScreen(): React.JSX.Element {
             </Pressable>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </NativeKeyboardAvoidingView>
     </WorkspaceShell>
   )
 }
@@ -120,6 +124,7 @@ function Field(props: {
   placeholder: string
   secureTextEntry?: boolean
   keyboardType?: 'url'
+  testID?: string
 }): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
@@ -128,6 +133,7 @@ function Field(props: {
       <Text style={styles.label}>{props.label}</Text>
       <TextInput
         accessibilityLabel={props.label}
+        testID={props.testID}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete={props.secureTextEntry ? 'current-password' : 'url'}

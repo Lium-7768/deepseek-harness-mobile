@@ -1,3 +1,4 @@
+import { FlashList } from '@shopify/flash-list'
 import { formatFileMention } from '@/components/mention-logic'
 import { buildBreadcrumbSegments } from '@/components/workspace-files-logic'
 import { NativeIcon } from '@/components/native-icon'
@@ -6,17 +7,7 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileReferenceFileCandidate, MobileReferencePayload } from '@/types/mobile'
 import { useEffect, useMemo, useState } from 'react'
-import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 
 export function NativeWorkspaceFilesSheet({
   lookup,
@@ -118,7 +109,8 @@ export function NativeWorkspaceFilesSheet({
             </ScrollView>
           </View>
         ) : null}
-        <FlatList
+        <FlashList
+          getItemType={(item) => item.kind}
           contentContainerStyle={s.list}
           data={items}
           keyboardShouldPersistTaps="handled"

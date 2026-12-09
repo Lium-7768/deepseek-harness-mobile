@@ -1,3 +1,5 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
+import { FlashList } from '@shopify/flash-list'
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { ConversationDisclosureContext, useConversationDisclosuresState } from '@/components/conversation-disclosure'
@@ -40,7 +42,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /** Renders one desktop-owned direct child without treating the child as an ordinary root session. */
@@ -282,9 +284,8 @@ export default function SubagentSessionScreen(): React.JSX.Element {
       {!ready ? (
         <Unavailable onBack={() => backToSession(parentId)} text={message('subagent.missingAddress')} />
       ) : (
-        <KeyboardAvoidingView
+        <NativeKeyboardAvoidingView
           style={styles.canvas}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
         >
           <View style={styles.notice}>
@@ -315,20 +316,18 @@ export default function SubagentSessionScreen(): React.JSX.Element {
             />
           ) : null}
           <ConversationDisclosureContext.Provider value={disclosures}>
-            <FlatList
-              keyboardDismissMode="on-drag"
-              keyboardShouldPersistTaps="handled"
-              initialNumToRender={12}
-              maxToRenderPerBatch={8}
-              updateCellsBatchingPeriod={32}
-              windowSize={9}
-              removeClippedSubviews={Platform.OS === 'ios' && entries.length > 40}
-              data={entries}
-              keyExtractor={keyExtractor}
-              renderItem={renderEntry}
+            <FlashList
               contentContainerStyle={styles.list}
-              ListFooterComponent={listFooter}
+              data={entries}
+              drawDistance={500}
+              getItemType={(entry) => entry.row.kind}
+              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+              keyboardShouldPersistTaps="handled"
+              keyExtractor={keyExtractor}
               ListEmptyComponent={listEmpty}
+              ListFooterComponent={listFooter}
+              maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 96 }}
+              renderItem={renderEntry}
             />
           </ConversationDisclosureContext.Provider>
           {childMode === 'continuable' ? (
@@ -341,7 +340,7 @@ export default function SubagentSessionScreen(): React.JSX.Element {
               sending={send.isPending}
             />
           ) : null}
-        </KeyboardAvoidingView>
+        </NativeKeyboardAvoidingView>
       )}
     </WorkspaceShell>
   )

@@ -1,3 +1,4 @@
+import { FlashList } from '@shopify/flash-list'
 import { formatFileMention } from '@/components/mention-logic'
 import { NativeIcon } from '@/components/native-icon'
 import { t as message } from '@/locale'
@@ -5,7 +6,7 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileReferenceFileCandidate, MobileReferencePayload } from '@/types/mobile'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 
 export function NativeWorkspaceFilePicker({
   lookup,
@@ -78,7 +79,8 @@ export function NativeWorkspaceFilePicker({
           />
           {loading ? <ActivityIndicator size="small" color={theme.colors.accent} /> : null}
         </View>
-        <FlatList
+        <FlashList
+          getItemType={(item) => item.kind}
           contentContainerStyle={s.list}
           data={files}
           keyboardShouldPersistTaps="handled"

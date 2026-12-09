@@ -1,3 +1,4 @@
+import { FlashList } from '@shopify/flash-list'
 import { MobileApi, MobileApiError, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { ConfirmSheet } from '@/components/confirm-sheet'
@@ -27,7 +28,7 @@ import type { MobileScheduleCreateRequest, MobileScheduleEntry, MobileScheduleTi
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 
 /** Desktop-owned automation catalog; all visible controls invoke the corresponding schedule API. */
 export default function SchedulesScreen(): React.JSX.Element {
@@ -177,7 +178,7 @@ export default function SchedulesScreen(): React.JSX.Element {
           onRetry={() => void catalog.refetch()}
         />
       ) : (
-        <FlatList
+        <FlashList
           contentContainerStyle={s.list}
           data={visibleItems}
           keyExtractor={keyExtractor}

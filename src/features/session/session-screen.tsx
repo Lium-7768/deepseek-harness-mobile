@@ -1,3 +1,4 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { MobileApi } from '@/api/mobile-api'
 import type { ComposerDock } from '@/components/composer-dock-chips'
 import { ConversationDisclosureContext, useConversationDisclosuresState } from '@/components/conversation-disclosure'
@@ -34,7 +35,6 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   RefreshControl,
@@ -430,8 +430,7 @@ export default function SessionScreen(): React.JSX.Element {
           </View>
         }
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        <NativeKeyboardAvoidingView
           keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
           style={s.canvas}
         >
@@ -483,7 +482,7 @@ export default function SessionScreen(): React.JSX.Element {
                   }}
                   renderItem={renderItem}
                   contentContainerStyle={s.list}
-                  keyboardDismissMode="on-drag"
+                  keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
                   keyboardShouldPersistTaps="handled"
                   refreshControl={
                     <RefreshControl
@@ -653,7 +652,7 @@ export default function SessionScreen(): React.JSX.Element {
               />
             </>
           )}
-        </KeyboardAvoidingView>
+        </NativeKeyboardAvoidingView>
       </WorkspaceShell>
     </ConversationDisclosureContext.Provider>
   )

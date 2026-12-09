@@ -1,3 +1,4 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
 import { submitSessionInput } from '@/components/command-submit-logic'
 import { showSnackbar } from '@/state/snackbar'
@@ -31,7 +32,7 @@ import type { MobileAgentPresetEntry, MobilePromptContent, SessionEventsPayload 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router, useNavigation } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, KeyboardAvoidingView, ScrollView, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Alert, ScrollView, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export default function WorkspaceScreen(): React.JSX.Element {
@@ -181,8 +182,7 @@ export default function WorkspaceScreen(): React.JSX.Element {
       title={workspaceTitle}
       titleLeading={<NativeIcon name="folder-open" size={21} color={theme.colors.ink} />}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <NativeKeyboardAvoidingView
         keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
         style={s.canvas}
       >
@@ -281,7 +281,7 @@ export default function WorkspaceScreen(): React.JSX.Element {
             />
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </NativeKeyboardAvoidingView>
     </WorkspaceShell>
   )
 }

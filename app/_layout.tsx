@@ -7,6 +7,7 @@ import {
 import * as SplashScreen from 'expo-splash-screen'
 import 'react-native-gesture-handler'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { KeyboardProvider } from 'react-native-keyboard-controller'
 
 // Hold the native launch screen until the in-app cover is drawn, so the brand mark
 // never disappears between the two: the sequence is one screen handing over to the
@@ -68,39 +69,41 @@ export default function RootLayout(): React.JSX.Element {
     )
   return (
     <GestureHandlerRootView style={rootStyles.root}>
-      <AppErrorBoundary>
-        <ConnectionQueries connection={connection} key={connectionScope ?? 'unpaired'}>
-          <StatusBar barStyle={theme.appearance === 'dark' ? 'light-content' : 'dark-content'} />
-          <NavigationBar style={theme.appearance === 'dark' ? 'light' : 'dark'} />
-          <MobileSyncBridge />
-          <Drawer
-            drawerContent={(props) => <SessionDrawer {...props} />}
-            screenOptions={{
-              headerShown: false,
-              drawerPosition: 'left',
-              drawerType: 'front',
-              drawerStyle: { backgroundColor: theme.colors.drawerBackground, width: drawerWidthForViewport(width) },
-              overlayColor: theme.colors.scrim,
-              drawerItemStyle: { display: 'none' },
-            }}
-          >
-            <Drawer.Screen name="index" options={{ swipeEnabled: false }} />
-            <Drawer.Screen name="workspace" />
-            <Drawer.Screen name="connect" options={{ swipeEnabled: false }} />
-            <Drawer.Screen name="connect/scan" options={{ swipeEnabled: false }} />
-            <Drawer.Screen name="session/[sessionId]" />
-            <Drawer.Screen name="session/[sessionId]/interactions" />
-            <Drawer.Screen name="session/[sessionId]/rename" options={{ swipeEnabled: false }} />
-            <Drawer.Screen name="session/[sessionId]/subagent" options={{ swipeEnabled: false }} />
-            <Drawer.Screen name="workspace/[workspaceId]/rename" options={{ swipeEnabled: false }} />
-            <Drawer.Screen name="settings" />
-            <Drawer.Screen name="schedules" />
-          </Drawer>
-          <NativeSnackbar />
-          <NotificationFocus />
-          <NotificationRouter />
-        </ConnectionQueries>
-      </AppErrorBoundary>
+      <KeyboardProvider>
+        <AppErrorBoundary>
+          <ConnectionQueries connection={connection} key={connectionScope ?? 'unpaired'}>
+            <StatusBar barStyle={theme.appearance === 'dark' ? 'light-content' : 'dark-content'} />
+            <NavigationBar style={theme.appearance === 'dark' ? 'light' : 'dark'} />
+            <MobileSyncBridge />
+            <Drawer
+              drawerContent={(props) => <SessionDrawer {...props} />}
+              screenOptions={{
+                headerShown: false,
+                drawerPosition: 'left',
+                drawerType: 'front',
+                drawerStyle: { backgroundColor: theme.colors.drawerBackground, width: drawerWidthForViewport(width) },
+                overlayColor: theme.colors.scrim,
+                drawerItemStyle: { display: 'none' },
+              }}
+            >
+              <Drawer.Screen name="index" options={{ swipeEnabled: false }} />
+              <Drawer.Screen name="workspace" />
+              <Drawer.Screen name="connect" options={{ swipeEnabled: false }} />
+              <Drawer.Screen name="connect/scan" options={{ swipeEnabled: false }} />
+              <Drawer.Screen name="session/[sessionId]" />
+              <Drawer.Screen name="session/[sessionId]/interactions" />
+              <Drawer.Screen name="session/[sessionId]/rename" options={{ swipeEnabled: false }} />
+              <Drawer.Screen name="session/[sessionId]/subagent" options={{ swipeEnabled: false }} />
+              <Drawer.Screen name="workspace/[workspaceId]/rename" options={{ swipeEnabled: false }} />
+              <Drawer.Screen name="settings" />
+              <Drawer.Screen name="schedules" />
+            </Drawer>
+            <NativeSnackbar />
+            <NotificationFocus />
+            <NotificationRouter />
+          </ConnectionQueries>
+        </AppErrorBoundary>
+      </KeyboardProvider>
       <BootSplash ready={initialized} />
     </GestureHandlerRootView>
   )

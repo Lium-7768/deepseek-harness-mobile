@@ -1,3 +1,4 @@
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { tapFeedback } from '@/components/haptics'
@@ -33,7 +34,7 @@ import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 import { useDrawerStatus, type DrawerContentComponentProps } from 'expo-router/drawer'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Keyboard, Pressable, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /**
@@ -456,8 +457,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
   return (
     <SafeAreaView edges={['top', 'left', 'bottom']} style={styles.drawerSafe}>
       <View style={styles.drawerFrame}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        <NativeKeyboardAvoidingView
           keyboardVerticalOffset={insets.top}
           style={styles.drawerChrome}
           accessibilityElementsHidden={optionsOpen}
@@ -504,6 +504,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
               android_ripple={{ borderless: false }}
               accessibilityRole="button"
               accessibilityLabel={message('drawer.newSession')}
+              testID="drawer-new-session-button"
               accessibilityState={{ disabled: !connection }}
               disabled={!connection}
               hitSlop={4}
@@ -571,6 +572,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                       android_ripple={{ borderless: false }}
                       accessibilityRole="button"
                       accessibilityLabel={message('drawer.searchSessions')}
+                      testID="drawer-search-button"
                       accessibilityState={{ expanded: searchOpen }}
                       hitSlop={4}
                       onPress={() => {
@@ -585,6 +587,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                       android_ripple={{ borderless: false }}
                       accessibilityRole="button"
                       accessibilityLabel={message('drawer.viewSettings')}
+                      testID="drawer-settings-button"
                       accessibilityState={{ expanded: optionsOpen }}
                       hitSlop={4}
                       onPress={() => {
@@ -684,7 +687,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
             visibleRows={visibleRows}
             workspaces={workspaces}
           />
-        </KeyboardAvoidingView>
+        </NativeKeyboardAvoidingView>
         {optionsOpen ? (
           <DrawerViewMenu
             groupBy={groupBy}
