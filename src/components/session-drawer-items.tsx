@@ -161,79 +161,75 @@ export function SessionItem({
   ].filter((group) => group.options.length > 0)
   return (
     <>
-      <NativeSwipeableRow
-        disabled={blank}
-        onSwipeLeft={archived ? onRestore : onArchive}
-        onSwipeRight={onTogglePin}
-      >
-      <Pressable
-        android_ripple={{ borderless: false }}
-        accessibilityRole="button"
-        accessibilityLabel={format('drawer.openSession', { title })}
-        accessibilityState={{ selected }}
-        delayLongPress={350}
-        onLongPress={blank ? undefined : () => setMenuOpen(true)}
-        onPress={onPress}
-        hitSlop={{ top: 6, bottom: 6 }}
-        style={({ pressed }) => [
-          styles.session,
-          (selected || menuOpen) && styles.selected,
-          pressed && styles.rowPressed,
-        ]}
-      >
-        <View style={styles.sessionStatus}>
-          {session.running === true && !archived ? (
-            <NativeRunningRing />
-          ) : unread ? (
+      <NativeSwipeableRow disabled={blank} onSwipeLeft={archived ? onRestore : onArchive} onSwipeRight={onTogglePin}>
+        <Pressable
+          android_ripple={{ borderless: false }}
+          accessibilityRole="button"
+          accessibilityLabel={format('drawer.openSession', { title })}
+          accessibilityState={{ selected }}
+          delayLongPress={350}
+          onLongPress={blank ? undefined : () => setMenuOpen(true)}
+          onPress={onPress}
+          hitSlop={{ top: 6, bottom: 6 }}
+          style={({ pressed }) => [
+            styles.session,
+            (selected || menuOpen) && styles.selected,
+            pressed && styles.rowPressed,
+          ]}
+        >
+          <View style={styles.sessionStatus}>
+            {session.running === true && !archived ? (
+              <NativeRunningRing />
+            ) : unread ? (
+              <View
+                accessible
+                accessibilityLabel={message('drawer.unread')}
+                style={[styles.unreadDot, session.completionFailed === true && styles.unreadDotFailed]}
+              />
+            ) : pinned ? (
+              <View accessible accessibilityLabel={message('drawer.pinned')}>
+                <NativeIcon name="pin-outline" size={12} color={theme.colors.inkMuted} />
+              </View>
+            ) : null}
+          </View>
+          <Text
+            maxFontSizeMultiplier={DENSE_ROW_FONT_CAP}
+            numberOfLines={1}
+            style={[styles.sessionTitle, archived && styles.archivedLabel]}
+          >
+            {title}
+          </Text>
+          {subagentsRunning > 0 && !archived ? (
             <View
-              accessible
-              accessibilityLabel={message('drawer.unread')}
-              style={[styles.unreadDot, session.completionFailed === true && styles.unreadDotFailed]}
-            />
-          ) : pinned ? (
-            <View accessible accessibilityLabel={message('drawer.pinned')}>
-              <NativeIcon name="pin-outline" size={12} color={theme.colors.inkMuted} />
+              accessibilityLabel={format('drawer.subagentsRunning', { count: subagentsRunning })}
+              style={styles.subagentBadge}
+            >
+              <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} style={styles.subagentBadgeText}>
+                {subagentsRunning}
+              </Text>
             </View>
           ) : null}
-        </View>
-        <Text
-          maxFontSizeMultiplier={DENSE_ROW_FONT_CAP}
-          numberOfLines={1}
-          style={[styles.sessionTitle, archived && styles.archivedLabel]}
-        >
-          {title}
-        </Text>
-        {subagentsRunning > 0 && !archived ? (
-          <View
-            accessibilityLabel={format('drawer.subagentsRunning', { count: subagentsRunning })}
-            style={styles.subagentBadge}
-          >
-            <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} style={styles.subagentBadgeText}>
-              {subagentsRunning}
+          {blank ? null : (
+            <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} numberOfLines={1} style={styles.sessionTime}>
+              {time}
             </Text>
-          </View>
-        ) : null}
-        {blank ? null : (
-          <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} numberOfLines={1} style={styles.sessionTime}>
-            {time}
-          </Text>
-        )}
-        {blank ? null : (
-          <>
-            <Pressable
-              android_ripple={{ borderless: false }}
-              accessibilityLabel={format('drawer.sessionActionsFor', { title })}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: menuOpen }}
-              hitSlop={6}
-              onPress={() => setMenuOpen((current) => !current)}
-              style={({ pressed }) => [styles.rowAction, pressed && styles.pressed]}
-            >
-              <NativeIcon name="ellipsis-outline" size={13} color={theme.colors.inkMuted} />
-            </Pressable>
-          </>
-        )}
-      </Pressable>
+          )}
+          {blank ? null : (
+            <>
+              <Pressable
+                android_ripple={{ borderless: false }}
+                accessibilityLabel={format('drawer.sessionActionsFor', { title })}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: menuOpen }}
+                hitSlop={6}
+                onPress={() => setMenuOpen((current) => !current)}
+                style={({ pressed }) => [styles.rowAction, pressed && styles.pressed]}
+              >
+                <NativeIcon name="ellipsis-outline" size={13} color={theme.colors.inkMuted} />
+              </Pressable>
+            </>
+          )}
+        </Pressable>
       </NativeSwipeableRow>
       <NativeMenuPanel
         actionMenu

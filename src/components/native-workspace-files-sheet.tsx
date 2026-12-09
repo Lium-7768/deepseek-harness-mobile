@@ -6,7 +6,17 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileReferenceFileCandidate, MobileReferencePayload } from '@/types/mobile'
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 
 export function NativeWorkspaceFilesSheet({
   lookup,
@@ -28,7 +38,7 @@ export function NativeWorkspaceFilesSheet({
   const [loading, setLoading] = useState(false)
   const [items, setItems] = useState<MobileReferenceFileCandidate[]>([])
 
-  const effectiveQuery = filterText.trim() !== "" ? filterText.trim() : dirPrefix
+  const effectiveQuery = filterText.trim() !== '' ? filterText.trim() : dirPrefix
 
   useEffect(() => {
     if (!open) return
@@ -39,7 +49,7 @@ export function NativeWorkspaceFilesSheet({
         .then((res) => {
           if (!controller.signal.aborted) {
             const sorted = [...(res.files ?? [])].sort((a, b) => {
-              if (a.kind !== b.kind) return a.kind === "directory" ? -1 : 1
+              if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1
               return a.path.localeCompare(b.path)
             })
             setItems(sorted)
@@ -91,20 +101,18 @@ export function NativeWorkspaceFilesSheet({
           />
           {loading ? <ActivityIndicator size="small" color={theme.colors.accent} /> : null}
         </View>
-        {filterText.trim() === "" ? (
+        {filterText.trim() === '' ? (
           <View style={s.crumbWrap}>
             <ScrollView contentContainerStyle={s.crumbRow} horizontal showsHorizontalScrollIndicator={false}>
               {breadcrumbs.map((crumb, idx) => (
                 <Pressable
-                  key={crumb.prefix || "__root__"}
+                  key={crumb.prefix || '__root__'}
                   accessibilityRole="button"
                   onPress={() => setDirPrefix(crumb.prefix)}
                   style={({ pressed }) => [s.crumbChip, pressed && s.pressed]}
                 >
                   {idx > 0 ? <Text style={s.crumbSep}>/</Text> : null}
-                  <Text style={[s.crumbText, idx === breadcrumbs.length - 1 && s.crumbActive]}>
-                    {crumb.label}
-                  </Text>
+                  <Text style={[s.crumbText, idx === breadcrumbs.length - 1 && s.crumbActive]}>{crumb.label}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -125,7 +133,7 @@ export function NativeWorkspaceFilesSheet({
           renderItem={({ item }) => {
             const isDir = item.kind === 'directory'
             const displayName =
-              filterText.trim() === "" && dirPrefix !== "" && item.path.startsWith(dirPrefix)
+              filterText.trim() === '' && dirPrefix !== '' && item.path.startsWith(dirPrefix)
                 ? item.path.slice(dirPrefix.length)
                 : item.path
             return (
@@ -135,7 +143,7 @@ export function NativeWorkspaceFilesSheet({
                   onPress={() => {
                     if (isDir) {
                       setFilterText('')
-                      setDirPrefix(item.path.endsWith("/") ? item.path : `${item.path}/`)
+                      setDirPrefix(item.path.endsWith('/') ? item.path : `${item.path}/`)
                     } else {
                       onPreviewFile({ path: item.path })
                     }
@@ -195,7 +203,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 12,
     },
     title: { color: theme.colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-    closeBtn: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
+    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
     searchBar: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,
@@ -213,8 +221,8 @@ const makeStyles = (theme: AppTheme) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       marginTop: 8,
     },
-    crumbRow: { alignItems: "center", gap: 4, paddingHorizontal: 16, paddingVertical: 8 },
-    crumbChip: { alignItems: "center", flexDirection: "row", gap: 4 },
+    crumbRow: { alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingVertical: 8 },
+    crumbChip: { alignItems: 'center', flexDirection: 'row', gap: 4 },
     crumbSep: { color: theme.colors.inkFaint, fontSize: 13 },
     crumbText: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 18 },
     crumbActive: { color: theme.colors.ink, fontWeight: '600' },
@@ -225,12 +233,12 @@ const makeStyles = (theme: AppTheme) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       flexDirection: 'row',
     },
-    rowMain: { alignItems: "center", flex: 1, flexDirection: "row", gap: 10, minHeight: 46, paddingVertical: 8 },
+    rowMain: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 10, minHeight: 46, paddingVertical: 8 },
     rowText: { flex: 1, gap: 2, minWidth: 0 },
     rowTitle: { color: theme.colors.ink, fontSize: 14, lineHeight: 20 },
     rowSub: { color: theme.colors.inkTertiary, fontSize: 12, lineHeight: 16 },
-    insertBtn: { alignItems: "center", height: 36, justifyContent: "center", width: 36 },
-    empty: { alignItems: "center", paddingTop: 40 },
+    insertBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
+    empty: { alignItems: 'center', paddingTop: 40 },
     emptyText: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 20 },
     pressed: { opacity: 0.6 },
   })

@@ -1,10 +1,8 @@
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
-import { AddWorkspaceSheet } from '@/components/add-workspace-sheet'
-import { ConfirmSheet } from '@/components/confirm-sheet'
-import { tapFeedback, warnFeedback } from '@/components/haptics'
+import { tapFeedback } from '@/components/haptics'
 import { DrawerViewMenu } from '@/components/drawer-view-menu'
-import { DrawerSearchInput, DrawerSearchRow } from '@/components/drawer-search'
+import { DrawerSearchInput } from '@/components/drawer-search'
 import {
   drawerSearchResults,
   drawerViewRows,
@@ -17,14 +15,13 @@ import { defaultDrawerView, useDrawerViewStore } from '@/state/drawer-view'
 import { showSnackbar } from '@/state/snackbar'
 import { NativeBrandMark } from '@/components/native-brand-mark'
 import { NativeIcon } from '@/components/native-icon'
-import { NativeListRow } from '@/components/native-list'
-import { SessionItem, WorkspaceItem } from '@/components/session-drawer-items'
 import { runningSubagentCounts, sessionDisplayTitle, sessionIdFromRoute } from '@/components/session-drawer-logic'
+import { SessionDrawerList } from '@/components/session-drawer-list'
+import { DrawerNavChip, SessionDrawerOverlays, type DrawerConfirmState } from '@/components/session-drawer-overlays'
 import { makeSessionDrawerStyles } from '@/components/session-drawer-styles'
 import { shareSessionLog } from '@/export/session-log-share'
 import { format, t as message } from '@/locale'
 import { noteReadState, setConversationCovered } from '@/state/completion-notices'
-import { ChoiceSheet } from '@/components/settings/settings-shared'
 import { profileIdOf } from '@/state/connection-profiles'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
@@ -34,7 +31,7 @@ import type { MobileSessionSearchItem, SessionListPayload, SessionSummary } from
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
-import { DrawerContentScrollView, useDrawerStatus, type DrawerContentComponentProps } from 'expo-router/drawer'
+import { useDrawerStatus, type DrawerContentComponentProps } from 'expo-router/drawer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -71,11 +68,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
     return () => setConversationCovered(false)
   }, [drawerStatus])
   const [searchOpen, setSearchOpen] = useState(false)
-  const [confirm, setConfirm] = useState<
-    | { kind: 'archive'; session: SessionSummary; activity?: readonly string[] }
-    | { kind: 'deleteWorkspace'; title: string; workspaceId: string }
-    | undefined
-  >(undefined)
+  const [confirm, setConfirm] = useState<DrawerConfirmState>(undefined)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedText(search.trim(), 250)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -494,24 +487,13 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={message('drawer.switchDesktopHost')}
+                accessibilityState={{ expanded: hostPickerOpen }}
+                hitSlop={6}
                 onPress={() => setHostPickerOpen(true)}
-                style={({ pressed }) => [
-                  {
-                    alignItems: "center",
-                    alignSelf: "flex-start",
-                    backgroundColor: theme.colors.surfaceMuted,
-                    borderRadius: theme.radius.md,
-                    flexDirection: "row",
-                    gap: 6,
-                    marginTop: 6,
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                  },
-                  pressed && styles.pressed,
-                ]}
+                style={({ pressed }) => [styles.hostPickerChip, pressed && styles.pressed]}
               >
                 <NativeIcon name="globe-outline" size={13} color={theme.colors.accent} />
-                <Text numberOfLines={1} style={{ color: theme.colors.ink, fontSize: 12, fontWeight: "600", maxWidth: 180 }}>
+                <Text numberOfLines={1} style={styles.hostPickerText}>
                   {activeProfile?.label ?? message('drawer.switchDesktopHost')}
                 </Text>
                 <NativeIcon name="chevron-down-outline" size={12} color={theme.colors.inkTertiary} />
@@ -522,7 +504,9 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
               android_ripple={{ borderless: false }}
               accessibilityRole="button"
               accessibilityLabel={message('drawer.newSession')}
+              accessibilityState={{ disabled: !connection }}
               disabled={!connection}
+              hitSlop={4}
               onPress={() => void createSession()}
               style={({ pressed }) => [
                 styles.newSession,
@@ -573,6 +557,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                         android_ripple={{ borderless: false }}
                         accessibilityRole="button"
                         accessibilityLabel={message('drawer.addWorkspace')}
+                        hitSlop={4}
                         onPress={() => {
                           Keyboard.dismiss()
                           setAddWorkspaceOpen(true)
@@ -587,6 +572,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                       accessibilityRole="button"
                       accessibilityLabel={message('drawer.searchSessions')}
                       accessibilityState={{ expanded: searchOpen }}
+                      hitSlop={4}
                       onPress={() => {
                         setOptionsOpen(false)
                         setSearchOpen(true)
@@ -600,6 +586,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                       accessibilityRole="button"
                       accessibilityLabel={message('drawer.viewSettings')}
                       accessibilityState={{ expanded: optionsOpen }}
+                      hitSlop={4}
                       onPress={() => {
                         Keyboard.dismiss()
                         setOptionsOpen((current) => !current)
@@ -618,6 +605,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
                       accessibilityRole="button"
                       accessibilityState={{ busy: syncing, disabled: syncing }}
                       disabled={syncing}
+                      hitSlop={4}
                       onPress={() => void syncSessions()}
                       style={({ pressed }) => [styles.actionIcon, pressed && styles.pressed]}
                     >
@@ -632,218 +620,70 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
               )}
             </View>
           </View>
-          <DrawerContentScrollView
-            {...props}
-            contentContainerStyle={styles.drawerContent}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            style={styles.drawerScroll}
-          >
-            <View style={styles.listArea}>
-              <View style={styles.list}>
-                {searchActive ? (
-                  <>
-                    {searchResults.items.map((result) => (
-                      <DrawerSearchRow
-                        key={result.session.sessionId}
-                        result={result}
-                        selected={result.session.sessionId === currentSessionId}
-                        onPress={() => {
-  const q = search.trim()
-  if (q.length > 0 && result.snippet) {
-    setPendingSearchTarget({
-      sessionId: result.session.sessionId,
-      query: q,
-      snippet: result.snippet,
-    })
-  }
-  openSession(result.session.sessionId)
-}}
-                        onRestore={() => void restoreSession(result.session.sessionId)}
-                      />
-                    ))}
-                    {searchPending ? (
-                      <View
-                        accessibilityRole="progressbar"
-                        accessibilityLabel={message('drawer.searching')}
-                        style={styles.searchSkeletons}
-                      >
-                        {(searchResults.items.length === 0 ? [0, 1] : [0]).map((index) => (
-                          <View key={index} style={styles.searchSkeleton}>
-                            <View style={styles.skeletonLine} />
-                            <View style={[styles.skeletonLine, styles.skeletonShort]} />
-                          </View>
-                        ))}
-                      </View>
-                    ) : null}
-                    {!searchPending && contentSearch.isError ? (
-                      <Text accessibilityRole="alert" style={styles.searchHint}>
-                        {message('drawer.searchFailed')}
-                      </Text>
-                    ) : null}
-                    {!searchPending && searchResults.items.length === 0 && !contentSearch.isError ? (
-                      <Text style={styles.emptyState}>{message('drawer.noSearchResults')}</Text>
-                    ) : null}
-                    {searchResults.hasMore || (remoteCurrent && contentSearch.data?.hasMore) ? (
-                      <Text style={styles.searchHint}>{message('drawer.searchTooManyResults')}</Text>
-                    ) : null}
-                  </>
-                ) : rows.length === 0 ? (
-                  query.isFetching ? (
-                    <ActivityIndicator color={theme.colors.accent} style={styles.emptyState} />
-                  ) : (
-                    <Text style={styles.emptyState}>
-                      {query.isError ? message('drawer.sessionsLoadFailed') : message('drawer.noSessions')}
-                    </Text>
-                  )
-                ) : (
-                  visibleRows.map((item) =>
-                    item.kind === 'workspace' ? (
-                      <View key={item.key} style={{ marginLeft: item.depth * 12 }}>
-                        <WorkspaceItem
-                          active={
-                            item.workspace !== undefined && item.workspace.sessionIds.includes(currentSessionId ?? '')
-                          }
-                          workspaceKey={item.key}
-                          label={item.label}
-                          collapsed={collapsedWorkspaceKeys.has(item.key)}
-                          onPress={() => toggleWorkspace(item.key)}
-                          onLongPress={
-                            item.workspace === undefined
-                              ? undefined
-                              : () =>
-                                  setExpandedWorkspaceId((current) =>
-                                    current === item.workspace?.workspaceId ? undefined : item.workspace?.workspaceId,
-                                  )
-                          }
-                        />
-                        {item.workspace !== undefined && expandedWorkspaceId === item.workspace.workspaceId ? (
-                          <View
-                            accessible
-                            accessibilityLabel={message('drawer.workspaceActions')}
-                            style={styles.sessionActions}
-                          >
-                            <NativeListRow
-                              title={message('drawer.newSessionInWorkspace')}
-                              accessibilityRole="button"
-                              onPress={() => void createSession(item.workspace?.workspaceId)}
-                              right={<NativeIcon name="new-chat-outline" size={18} color={theme.colors.inkMuted} />}
-                            />
-                            {workspaceReorderTarget(workspaces, groupBy, item.workspace.workspaceId, -1) !==
-                            undefined ? (
-                              <NativeListRow
-                                title={message('drawer.moveWorkspaceUp')}
-                                accessibilityRole="button"
-                                onPress={() => void moveWorkspace(item.workspace?.workspaceId ?? '', -1)}
-                                right={<NativeIcon name="chevron-up-outline" size={18} color={theme.colors.inkMuted} />}
-                              />
-                            ) : null}
-                            {workspaceReorderTarget(workspaces, groupBy, item.workspace.workspaceId, 1) !==
-                            undefined ? (
-                              <NativeListRow
-                                title={message('drawer.moveWorkspaceDown')}
-                                accessibilityRole="button"
-                                onPress={() => void moveWorkspace(item.workspace?.workspaceId ?? '', 1)}
-                                right={
-                                  <NativeIcon name="chevron-down-outline" size={18} color={theme.colors.inkMuted} />
-                                }
-                              />
-                            ) : null}
-                            <NativeListRow
-                              title={message('drawer.renameWorkspace')}
-                              accessibilityRole="button"
-                              onPress={() => {
-                                closeDrawer()
-                                router.push({
-                                  pathname: '/workspace/[workspaceId]/rename',
-                                  params: {
-                                    workspaceId: item.workspace?.workspaceId ?? '',
-                                    title: item.workspace?.title ?? item.label,
-                                  },
-                                })
-                              }}
-                              right={<NativeIcon name="edit-outline" size={18} color={theme.colors.inkMuted} />}
-                            />
-                            <NativeListRow
-                              title={message('drawer.removeWorkspace')}
-                              description={message('drawer.removeWorkspaceDetail')}
-                              accessibilityRole="button"
-                              onPress={() =>
-                                confirmDeleteWorkspace(
-                                  item.workspace?.workspaceId ?? '',
-                                  item.workspace?.title ?? item.label,
-                                )
-                              }
-                              right={<NativeIcon name="folder-close" size={18} color={theme.colors.danger} />}
-                            />
-                          </View>
-                        ) : null}
-                      </View>
-                    ) : item.kind === 'overflow' ? (
-                      <Pressable
-                        android_ripple={{ borderless: false }}
-                        key={item.key}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          item.expanded
-                            ? message('drawer.collapseSession')
-                            : format('drawer.expandMore', { count: item.hiddenCount })
-                        }
-                        accessibilityState={{ expanded: item.expanded }}
-                        onPress={() => toggleWorkspaceSessions(item.workspaceKey)}
-                        style={({ pressed }) => [
-                          styles.expandButton,
-                          { marginLeft: item.depth * 12 },
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.expandText}>
-                          {item.expanded
-                            ? message('drawer.collapse')
-                            : format('drawer.expandMore', { count: item.hiddenCount })}
-                        </Text>
-                        <NativeIcon
-                          name={item.expanded ? 'chevron-up-outline' : 'chevron-down-outline'}
-                          size={18}
-                          color={theme.colors.inkMuted}
-                        />
-                      </Pressable>
-                    ) : (
-                      <View key={item.key} style={{ marginLeft: item.depth * 12 }}>
-                        <SessionItem
-                          archived={archivedSessionIds.has(item.session.sessionId)}
-                          pinned={pinnedSessionIds.has(item.session.sessionId)}
-                          onTogglePin={() => void togglePin(item.session)}
-                          onToggleUnread={() => void toggleSessionReadState(item.session)}
-                          onCopyId={() => void copySessionId(item.session)}
-                          subagentsRunning={runningSubagents.get(item.session.sessionId) ?? 0}
-                          onRestore={() => void restoreSession(item.session.sessionId)}
-                          onMoveUp={orderBy === 'manual' ? () => moveSession(item.session.sessionId, -1) : undefined}
-                          onMoveDown={orderBy === 'manual' ? () => moveSession(item.session.sessionId, 1) : undefined}
-                          onArchive={() => void confirmArchive(item.session)}
-                          onExport={() => void exportSession(item.session)}
-                          onFork={() => void forkSession(item.session.sessionId)}
-                          onRename={() => {
-                            closeDrawer()
-                            router.push({
-                              pathname: '/session/[sessionId]/rename',
-                              params: {
-                                sessionId: item.session.sessionId,
-                                title: item.session.title ?? message('session.untitled'),
-                              },
-                            })
-                          }}
-                          session={item.session}
-                          selected={item.session.sessionId === currentSessionId}
-                          onPress={() => openSession(item.session.sessionId)}
-                        />
-                      </View>
-                    ),
-                  )
-                )}
-              </View>
-            </View>
-          </DrawerContentScrollView>
+          <SessionDrawerList
+            archivedSessionIds={archivedSessionIds}
+            collapsedWorkspaceKeys={collapsedWorkspaceKeys}
+            currentSessionId={currentSessionId}
+            expandedWorkspaceId={expandedWorkspaceId}
+            groupBy={groupBy}
+            hasAnyRows={rows.length > 0}
+            isListError={query.isError}
+            isListFetching={query.isFetching}
+            isSearchError={contentSearch.isError}
+            onArchive={(session) => void confirmArchive(session)}
+            onConfirmDeleteWorkspace={confirmDeleteWorkspace}
+            onCopyId={(session) => void copySessionId(session)}
+            onCreateSessionInWorkspace={(workspaceId) => void createSession(workspaceId)}
+            onExport={(session) => void exportSession(session)}
+            onFork={(sessionId) => void forkSession(sessionId)}
+            onMoveSession={orderBy === 'manual' ? moveSession : undefined}
+            onMoveWorkspace={(workspaceId, direction) => void moveWorkspace(workspaceId, direction)}
+            onOpenSearchResult={(result) => {
+              const q = search.trim()
+              if (q.length > 0 && result.snippet) {
+                setPendingSearchTarget({
+                  sessionId: result.session.sessionId,
+                  query: q,
+                  snippet: result.snippet,
+                })
+              }
+              openSession(result.session.sessionId)
+            }}
+            onOpenSession={openSession}
+            onRenameSession={(session) => {
+              closeDrawer()
+              router.push({
+                pathname: '/session/[sessionId]/rename',
+                params: {
+                  sessionId: session.sessionId,
+                  title: session.title ?? message('session.untitled'),
+                },
+              })
+            }}
+            onRenameWorkspace={(workspaceId, title) => {
+              closeDrawer()
+              router.push({
+                pathname: '/workspace/[workspaceId]/rename',
+                params: { workspaceId, title },
+              })
+            }}
+            onRestoreSession={(sessionId) => void restoreSession(sessionId)}
+            onToggleExpandWorkspaceActions={(workspaceId) =>
+              setExpandedWorkspaceId((current) => (current === workspaceId ? undefined : workspaceId))
+            }
+            onTogglePin={(session) => void togglePin(session)}
+            onToggleUnread={(session) => void toggleSessionReadState(session)}
+            onToggleWorkspace={toggleWorkspace}
+            onToggleWorkspaceSessions={toggleWorkspaceSessions}
+            pinnedSessionIds={pinnedSessionIds}
+            runningSubagents={runningSubagents}
+            searchActive={searchActive}
+            searchHasMore={Boolean(searchResults.hasMore || (remoteCurrent && contentSearch.data?.hasMore))}
+            searchItems={searchResults.items}
+            searchPending={searchPending}
+            visibleRows={visibleRows}
+            workspaces={workspaces}
+          />
         </KeyboardAvoidingView>
         {optionsOpen ? (
           <DrawerViewMenu
@@ -857,105 +697,22 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
           />
         ) : null}
       </View>
-      <AddWorkspaceSheet
-        open={addWorkspaceOpen}
-        submitting={addingWorkspace}
-        onCancel={() => setAddWorkspaceOpen(false)}
-        onSubmit={(path) => void addWorkspace(path)}
-      />
-      <ConfirmSheet
-        open={confirm !== undefined}
-        title={
-          confirm?.kind === 'archive'
-            ? message(confirm.activity === undefined ? 'drawer.archiveSession' : 'drawer.archiveStopTitle')
-            : message('drawer.removeWorkspace')
-        }
-        body={
-          confirm?.kind === 'archive'
-            ? [
-                format(confirm.activity === undefined ? 'drawer.archiveSessionBody' : 'drawer.archiveStopBody', {
-                  title:
-                    typeof confirm.session.title === 'string' && confirm.session.title.trim()
-                      ? confirm.session.title
-                      : message('drawer.newSession'),
-                }),
-                ...(confirm.activity === undefined ? [] : ['', ...confirm.activity.map((line) => `· ${line}`)]),
-              ].join('\n')
-            : confirm?.kind === 'deleteWorkspace'
-              ? format('drawer.removeWorkspaceBody', { title: confirm.title })
-              : ''
-        }
-        confirmLabel={
-          confirm?.kind === 'archive'
-            ? message(confirm.activity === undefined ? 'drawer.archive' : 'drawer.archiveStopAction')
-            : message('drawer.remove')
-        }
-        onCancel={() => setConfirm(undefined)}
-        onConfirm={() => {
-          const pending = confirm
-          setConfirm(undefined)
-          if (pending?.kind === 'archive') {
-            warnFeedback()
-            void archiveSession(pending.session.sessionId, pending.activity !== undefined)
-          } else if (pending?.kind === 'deleteWorkspace') void deleteWorkspace(pending.workspaceId)
-        }}
-      />
-      <ChoiceSheet
-        onClose={() => setHostPickerOpen(false)}
-        picker={
-          hostPickerOpen
-            ? {
-                title: message('drawer.switchDesktopHost'),
-                value: connection !== undefined ? profileIdOf(connection) : undefined,
-                options: profiles.map((p) => ({
-                  description: p.connection.gatewayUrl,
-                  label: p.label,
-                  value: p.id,
-                })),
-                onSelect: (profileId: string) => {
-                  const target = profiles.find((p) => p.id === profileId)
-                  void switchProfile(profileId).then(() => {
-                    if (target) showSnackbar(format("settings.savedProfileSwitched", { name: target.label }))
-                  })
-                },
-              }
-            : undefined
-        }
+      <SessionDrawerOverlays
+        addWorkspaceOpen={addWorkspaceOpen}
+        addingWorkspace={addingWorkspace}
+        confirm={confirm}
+        connection={connection}
+        hostPickerOpen={hostPickerOpen}
+        onAddWorkspace={(path) => void addWorkspace(path)}
+        onArchiveSession={(sessionId, force) => void archiveSession(sessionId, force)}
+        onCloseAddWorkspace={() => setAddWorkspaceOpen(false)}
+        onCloseConfirm={() => setConfirm(undefined)}
+        onCloseHostPicker={() => setHostPickerOpen(false)}
+        onDeleteWorkspace={(workspaceId) => void deleteWorkspace(workspaceId)}
+        onSwitchProfile={switchProfile}
+        profiles={profiles}
       />
     </SafeAreaView>
-  )
-}
-
-/**
- * One sidebar destination as a compact chip.
- *
- * @param props - The glyph, the label, and where it navigates.
- * @returns The chip.
- */
-function DrawerNavChip({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: 'plugin-pinwheel-outline' | 'clock-outline' | 'settings-outline'
-  label: string
-  onPress: () => void
-}): React.JSX.Element {
-  const theme = useAppTheme()
-  const styles = useThemedStyles(makeSessionDrawerStyles)
-  return (
-    <Pressable
-      android_ripple={{ borderless: false }}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.navChip, pressed && styles.pressed]}
-    >
-      <NativeIcon name={icon} size={16} color={theme.colors.ink} />
-      <Text numberOfLines={1} style={styles.navChipLabel}>
-        {label}
-      </Text>
-    </Pressable>
   )
 }
 

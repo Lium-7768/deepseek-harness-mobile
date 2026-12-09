@@ -164,21 +164,17 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function expandBaselineRecords(
-  records: readonly unknown[],
-  turn: number,
-  step: number,
-): SessionEventItem[] {
+function expandBaselineRecords(records: readonly unknown[], turn: number, step: number): SessionEventItem[] {
   const items: SessionEventItem[] = []
   for (const raw of records) {
-    if (!isPlainObject(raw) || typeof raw.type !== "string") continue
+    if (!isPlainObject(raw) || typeof raw.type !== 'string') continue
     if (raw.type === 'text-chunks' && typeof raw.index === 'number' && Array.isArray(raw.texts)) {
       const text = raw.texts.filter((t): t is string => typeof t === 'string').join('')
       if (text !== '') {
         items.push({
           event: {
             type: 'assistant/chunk',
-            data: { turn, step, chunk: { type: "text-delta", index: raw.index, text } },
+            data: { turn, step, chunk: { type: 'text-delta', index: raw.index, text } },
           },
         })
       }
@@ -190,7 +186,7 @@ function expandBaselineRecords(
         items.push({
           event: {
             type: 'assistant/chunk',
-            data: { turn, step, chunk: { type: "reasoning-delta", index: raw.index, text } },
+            data: { turn, step, chunk: { type: 'reasoning-delta', index: raw.index, text } },
           },
         })
       }
@@ -265,13 +261,9 @@ function applyAssistantStreamBatch(
     }
 
     const frame = isPlainObject(streamEvent.payload.frame) ? streamEvent.payload.frame : undefined
-    if (frame === undefined || typeof frame.type !== "string") continue
+    if (frame === undefined || typeof frame.type !== 'string') continue
     if (frame.type === 'start') {
-      if (
-        typeof frame.attemptId === 'string' &&
-        typeof frame.turn === 'number' &&
-        typeof frame.step === 'number'
-      ) {
+      if (typeof frame.attemptId === 'string' && typeof frame.turn === 'number' && typeof frame.step === 'number') {
         activeAssistantAttempts.set(sessionId, {
           attemptId: frame.attemptId,
           turn: frame.turn,
@@ -333,18 +325,18 @@ function applyAssistantStreamBatch(
     return {
       since: current?.since ?? 0,
       items: window.items,
-      ...(window.truncated ? { windowStartSeq: window.items[0]?.seq } : current?.windowStartSeq === undefined ? {} : { windowStartSeq: current.windowStartSeq }),
+      ...(window.truncated
+        ? { windowStartSeq: window.items[0]?.seq }
+        : current?.windowStartSeq === undefined
+          ? {}
+          : { windowStartSeq: current.windowStartSeq }),
       status: markRunning ? 'running' : (current?.status ?? 'idle'),
     }
   })
 }
 
 function isGoalEvent(value: unknown): boolean {
-  return (
-    isPlainObject(value) &&
-    typeof value.type === 'string' &&
-    value.type.startsWith('goal/')
-  )
+  return isPlainObject(value) && typeof value.type === 'string' && value.type.startsWith('goal/')
 }
 
 /** A sequence gap refreshes history at most this often per session. */

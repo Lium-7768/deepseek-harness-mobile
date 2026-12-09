@@ -1,4 +1,4 @@
-import { MobileApi } from '@/api/mobile-api'
+import { type MobileApi } from '@/api/mobile-api'
 import { tapFeedback } from '@/components/haptics'
 import { NativeAnchoredPanel } from '@/components/native-anchored-panel'
 import { NativeDeliverablePreviewSheet } from '@/components/native-deliverable-preview-sheet'
@@ -139,7 +139,7 @@ const makeStyles = (theme: AppTheme) =>
     },
     fileMain: { flex: 1, paddingVertical: 8 },
     fileCopy: { flex: 1, gap: 2, minWidth: 0 },
-    copyBtn: { alignItems: "center", height: 34, justifyContent: "center", width: 34 },
+    copyBtn: { alignItems: 'center', height: 34, justifyContent: 'center', width: 34 },
     path: { color: theme.colors.ink, fontSize: 14, lineHeight: 20 },
     dirPath: { color: theme.colors.inkTertiary, fontSize: 12, lineHeight: 16 },
     description: { color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 },

@@ -1,4 +1,4 @@
-import { MobileApi } from '@/api/mobile-api'
+import { type MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { sessionEventsOptions } from '@/api/session-query-options'
 import { hydrateSessionBootstrap } from '@/features/session/session-bootstrap'

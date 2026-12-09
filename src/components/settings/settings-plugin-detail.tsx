@@ -1,4 +1,4 @@
-import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
+import { type MobileApi, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { NativeActionButton } from '@/components/native-action-button'
 import { NativeIcon } from '@/components/native-icon'
@@ -46,7 +46,7 @@ function parseIntegerInput(
   opts: { min: number; max?: number; errorMessage: string },
 ): { ok: true; op: MobileSettingsPathOp; field: string } | { ok: false; error: string } {
   const trimmed = raw.trim()
-  if (trimmed === "") {
+  if (trimmed === '') {
     return { ok: true, op: { op: 'unset', path: [] }, field: '' }
   }
   if (!/^\d+$/.test(trimmed)) {
@@ -92,46 +92,46 @@ export function PluginDetailSettings({
   const [errorText, setErrorText] = useState<string | undefined>(undefined)
   const [picker, setPicker] = useState<SettingsPicker | undefined>(undefined)
 
-  const shellNs = namespace(settingsData, "pwsh-sandbox") !== undefined ? "pwsh-sandbox" : "bash-sandbox"
-  const agentLoopRec = readRecord(namespaceValue(settingsData, "agent-loop"))
+  const shellNs = namespace(settingsData, 'pwsh-sandbox') !== undefined ? 'pwsh-sandbox' : 'bash-sandbox'
+  const agentLoopRec = readRecord(namespaceValue(settingsData, 'agent-loop'))
   const shellRec = readRecord(namespaceValue(settingsData, shellNs))
-  const subagentRec = readRecord(namespaceValue(settingsData, "subagent"))
-  const subagentModelDesc = namespace(settingsData, "subagent-model-selection-settings")
-  const subagentModelRec = readRecord(namespaceValue(settingsData, "subagent-model-selection-settings"))
-  const webRec = readRecord(namespaceValue(settingsData, "web"))
-  const webApiDesc = namespace(settingsData, "web-deepseek-api")
-  const webApiRec = readRecord(namespaceValue(settingsData, "web-deepseek-api"))
-  const webLegacyDesc = namespace(settingsData, "web-search-deepseek")
-  const webLegacyRec = readRecord(namespaceValue(settingsData, "web-search-deepseek"))
+  const subagentRec = readRecord(namespaceValue(settingsData, 'subagent'))
+  const subagentModelDesc = namespace(settingsData, 'subagent-model-selection-settings')
+  const subagentModelRec = readRecord(namespaceValue(settingsData, 'subagent-model-selection-settings'))
+  const webRec = readRecord(namespaceValue(settingsData, 'web'))
+  const webApiDesc = namespace(settingsData, 'web-deepseek-api')
+  const webApiRec = readRecord(namespaceValue(settingsData, 'web-deepseek-api'))
+  const webLegacyDesc = namespace(settingsData, 'web-search-deepseek')
+  const webLegacyRec = readRecord(namespaceValue(settingsData, 'web-search-deepseek'))
 
-  const [maxParallel, setMaxParallel] = useState(() => readNumText(agentLoopRec, "maxParallelToolCalls"))
-  const [timeoutMs, setTimeoutMs] = useState(() => readNumText(shellRec, "timeoutMs"))
-  const [maxOutputBytes, setMaxOutputBytes] = useState(() => readNumText(shellRec, "maxOutputBytes"))
-  const [maxDepth, setMaxDepth] = useState(() => readNumText(subagentRec, "maxDepth"))
-  const [maxActive, setMaxActive] = useState(() => readNumText(subagentRec, "maxActiveSubagents"))
-  const [webCount, setWebCount] = useState(() => readNumText(webApiRec, "count"))
-  const [webMaxUses, setWebMaxUses] = useState(() => readNumText(webLegacyRec, "maxUses"))
+  const [maxParallel, setMaxParallel] = useState(() => readNumText(agentLoopRec, 'maxParallelToolCalls'))
+  const [timeoutMs, setTimeoutMs] = useState(() => readNumText(shellRec, 'timeoutMs'))
+  const [maxOutputBytes, setMaxOutputBytes] = useState(() => readNumText(shellRec, 'maxOutputBytes'))
+  const [maxDepth, setMaxDepth] = useState(() => readNumText(subagentRec, 'maxDepth'))
+  const [maxActive, setMaxActive] = useState(() => readNumText(subagentRec, 'maxActiveSubagents'))
+  const [webCount, setWebCount] = useState(() => readNumText(webApiRec, 'count'))
+  const [webMaxUses, setWebMaxUses] = useState(() => readNumText(webLegacyRec, 'maxUses'))
 
   useEffect(() => {
-    setMaxParallel(readNumText(readRecord(namespaceValue(settingsData, "agent-loop")), "maxParallelToolCalls"))
-    setTimeoutMs(readNumText(readRecord(namespaceValue(settingsData, shellNs)), "timeoutMs"))
-    setMaxOutputBytes(readNumText(readRecord(namespaceValue(settingsData, shellNs)), "maxOutputBytes"))
-    setMaxDepth(readNumText(readRecord(namespaceValue(settingsData, "subagent")), "maxDepth"))
-    setMaxActive(readNumText(readRecord(namespaceValue(settingsData, "subagent")), "maxActiveSubagents"))
-    setWebCount(readNumText(readRecord(namespaceValue(settingsData, "web-deepseek-api")), "count"))
-    setWebMaxUses(readNumText(readRecord(namespaceValue(settingsData, "web-search-deepseek")), "maxUses"))
+    setMaxParallel(readNumText(readRecord(namespaceValue(settingsData, 'agent-loop')), 'maxParallelToolCalls'))
+    setTimeoutMs(readNumText(readRecord(namespaceValue(settingsData, shellNs)), 'timeoutMs'))
+    setMaxOutputBytes(readNumText(readRecord(namespaceValue(settingsData, shellNs)), 'maxOutputBytes'))
+    setMaxDepth(readNumText(readRecord(namespaceValue(settingsData, 'subagent')), 'maxDepth'))
+    setMaxActive(readNumText(readRecord(namespaceValue(settingsData, 'subagent')), 'maxActiveSubagents'))
+    setWebCount(readNumText(readRecord(namespaceValue(settingsData, 'web-deepseek-api')), 'count'))
+    setWebMaxUses(readNumText(readRecord(namespaceValue(settingsData, 'web-search-deepseek')), 'maxUses'))
   }, [settingsData, shellNs])
 
   const subagentModelsEnabled = subagentModelRec?.enabled === true
   const allowedSubagentRoutes = readAllowedSubagentModels(subagentModelRec)
   const allowedSubagentKeys = new Set(allowedSubagentRoutes.map(subagentRouteKey))
   const modelCatalog = useQuery({
-    enabled: group === "subagent" && subagentModelsEnabled,
+    enabled: group === 'subagent' && subagentModelsEnabled,
     queryKey: queryKeys.models(connection.gatewayUrl, connection.deviceId),
     queryFn: ({ signal }) => client.withSignal(signal).llmModels(),
   })
   const webProviders = useQuery({
-    enabled: group === "web",
+    enabled: group === 'web',
     queryKey: queryKeys.webProviders(connection.gatewayUrl, connection.deviceId),
     queryFn: ({ signal }) => client.withSignal(signal).listWebProviders(),
   })
@@ -163,54 +163,72 @@ export function PluginDetailSettings({
   }
 
   const saveNumberForm = async (): Promise<void> => {
-    if (group === "agent-loop") {
+    if (group === 'agent-loop') {
       const parsed = parseIntegerInput(maxParallel, {
         min: 1,
         errorMessage: message('settings.pluginInvalidPositiveInt'),
       })
-      if (!parsed.ok) { setErrorText(parsed.error); return }
-      await mutateNamespaces([{ ns: "agent-loop", ops: [{ ...parsed.op, path: ["maxParallelToolCalls"] }] }])
+      if (!parsed.ok) {
+        setErrorText(parsed.error)
+        return
+      }
+      await mutateNamespaces([{ ns: 'agent-loop', ops: [{ ...parsed.op, path: ['maxParallelToolCalls'] }] }])
       return
     }
-    if (group === "shell") {
-      const p1 = parseIntegerInput(timeoutMs, { min: 1, errorMessage: message("settings.pluginInvalidPositiveInt") })
-      if (!p1.ok) { setErrorText(p1.error); return }
-      const p2 = parseIntegerInput(maxOutputBytes, { min: 1, errorMessage: message("settings.pluginInvalidPositiveInt") })
-      if (!p2.ok) { setErrorText(p2.error); return }
+    if (group === 'shell') {
+      const p1 = parseIntegerInput(timeoutMs, { min: 1, errorMessage: message('settings.pluginInvalidPositiveInt') })
+      if (!p1.ok) {
+        setErrorText(p1.error)
+        return
+      }
+      const p2 = parseIntegerInput(maxOutputBytes, {
+        min: 1,
+        errorMessage: message('settings.pluginInvalidPositiveInt'),
+      })
+      if (!p2.ok) {
+        setErrorText(p2.error)
+        return
+      }
       await mutateNamespaces([
         {
           ns: shellNs,
           ops: [
-            { ...p1.op, path: ["timeoutMs"] },
-            { ...p2.op, path: ["maxOutputBytes"] },
+            { ...p1.op, path: ['timeoutMs'] },
+            { ...p2.op, path: ['maxOutputBytes'] },
           ],
         },
       ])
       return
     }
-    if (group === "subagent") {
+    if (group === 'subagent') {
       const p1 = parseIntegerInput(maxDepth, {
         min: 0,
         errorMessage: message('settings.pluginInvalidNonNegativeInt'),
       })
-      if (!p1.ok) { setErrorText(p1.error); return }
+      if (!p1.ok) {
+        setErrorText(p1.error)
+        return
+      }
       const p2 = parseIntegerInput(maxActive, {
         min: 1,
         errorMessage: message('settings.pluginInvalidPositiveInt'),
       })
-      if (!p2.ok) { setErrorText(p2.error); return }
+      if (!p2.ok) {
+        setErrorText(p2.error)
+        return
+      }
       await mutateNamespaces([
         {
-          ns: "subagent",
+          ns: 'subagent',
           ops: [
-            { ...p1.op, path: ["maxDepth"] },
-            { ...p2.op, path: ["maxActiveSubagents"] },
+            { ...p1.op, path: ['maxDepth'] },
+            { ...p2.op, path: ['maxActiveSubagents'] },
           ],
         },
       ])
       return
     }
-    if (group === "web") {
+    if (group === 'web') {
       const batches: Array<{ ns: string; ops: MobileSettingsPathOp[] }> = []
       if (webApiDesc !== undefined) {
         const pCount = parseIntegerInput(webCount, {
@@ -218,16 +236,22 @@ export function PluginDetailSettings({
           max: 50,
           errorMessage: message('settings.pluginInvalidCount'),
         })
-        if (!pCount.ok) { setErrorText(pCount.error); return }
-        batches.push({ ns: "web-deepseek-api", ops: [{ ...pCount.op, path: ["count"] }] })
+        if (!pCount.ok) {
+          setErrorText(pCount.error)
+          return
+        }
+        batches.push({ ns: 'web-deepseek-api', ops: [{ ...pCount.op, path: ['count'] }] })
       }
       if (webLegacyDesc !== undefined) {
         const pUses = parseIntegerInput(webMaxUses, {
           min: 1,
           errorMessage: message('settings.pluginInvalidPositiveInt'),
         })
-        if (!pUses.ok) { setErrorText(pUses.error); return }
-        batches.push({ ns: "web-search-deepseek", ops: [{ ...pUses.op, path: ["maxUses"] }] })
+        if (!pUses.ok) {
+          setErrorText(pUses.error)
+          return
+        }
+        batches.push({ ns: 'web-search-deepseek', ops: [{ ...pUses.op, path: ['maxUses'] }] })
       }
       await mutateNamespaces(batches)
     }
@@ -246,16 +270,16 @@ export function PluginDetailSettings({
       <View style={local.inputBlock}>
         <View style={local.inputHeader}>
           <Text style={styles.fieldLabel}>{opts.label}</Text>
-          {overridden ? <Text style={styles.pluginCardTag}>{message("settings.pluginOverriddenTag")}</Text> : null}
+          {overridden ? <Text style={styles.pluginCardTag}>{message('settings.pluginOverriddenTag')}</Text> : null}
           {overridden && writable ? (
             <Pressable
               accessibilityRole="button"
               disabled={saving}
               hitSlop={6}
-              onPress={() => void mutateNamespaces([{ ns: opts.ns, ops: [{ op: "unset", path: [opts.field] }] }])}
+              onPress={() => void mutateNamespaces([{ ns: opts.ns, ops: [{ op: 'unset', path: [opts.field] }] }])}
               style={({ pressed }) => [local.resetLink, pressed && styles.pressed]}
             >
-              <Text style={local.resetText}>{message("settings.pluginResetDefault")}</Text>
+              <Text style={local.resetText}>{message('settings.pluginResetDefault')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -275,21 +299,21 @@ export function PluginDetailSettings({
   }
 
   const title =
-    group === "agent-loop"
-      ? message("settings.agentLoopTitle")
-      : group === "shell"
-        ? message("settings.shellTitle")
-        : group === "subagent"
-          ? message("settings.subagentTitle")
-          : message("settings.webSearchTitle")
+    group === 'agent-loop'
+      ? message('settings.agentLoopTitle')
+      : group === 'shell'
+        ? message('settings.shellTitle')
+        : group === 'subagent'
+          ? message('settings.subagentTitle')
+          : message('settings.webSearchTitle')
   const description =
-    group === "agent-loop"
-      ? message("settings.agentLoopDescription")
-      : group === "shell"
-        ? message("settings.shellDescription")
-        : group === "subagent"
-          ? message("settings.subagentDescription")
-          : message("settings.webSearchDescription")
+    group === 'agent-loop'
+      ? message('settings.agentLoopDescription')
+      : group === 'shell'
+        ? message('settings.shellDescription')
+        : group === 'subagent'
+          ? message('settings.subagentDescription')
+          : message('settings.webSearchDescription')
 
   const searchProviders = webProviders.data?.search ?? []
   const fetchProviders = webProviders.data?.fetch ?? []
@@ -313,23 +337,23 @@ export function PluginDetailSettings({
           <Text style={styles.subtitle}>{description}</Text>
         </View>
         {errorText ? <Text style={styles.notice}>{errorText}</Text> : null}
-        {group === "agent-loop" ? (
-          renderNumInput({
-            label: message('settings.agentLoopMaxParallel'),
-            hint: message('settings.agentLoopMaxParallelHint'),
-            ns: "agent-loop",
-            field: "maxParallelToolCalls",
-            value: maxParallel,
-            onChange: setMaxParallel,
-          })
-        ) : null}
-        {group === "shell" ? (
+        {group === 'agent-loop'
+          ? renderNumInput({
+              label: message('settings.agentLoopMaxParallel'),
+              hint: message('settings.agentLoopMaxParallelHint'),
+              ns: 'agent-loop',
+              field: 'maxParallelToolCalls',
+              value: maxParallel,
+              onChange: setMaxParallel,
+            })
+          : null}
+        {group === 'shell' ? (
           <>
             {renderNumInput({
               label: message('settings.shellTimeoutMs'),
               hint: message('settings.shellTimeoutMsHint'),
               ns: shellNs,
-              field: "timeoutMs",
+              field: 'timeoutMs',
               value: timeoutMs,
               onChange: setTimeoutMs,
             })}
@@ -337,29 +361,29 @@ export function PluginDetailSettings({
               label: message('settings.shellMaxOutputBytes'),
               hint: message('settings.shellMaxOutputBytesHint'),
               ns: shellNs,
-              field: "maxOutputBytes",
+              field: 'maxOutputBytes',
               value: maxOutputBytes,
               onChange: setMaxOutputBytes,
             })}
           </>
         ) : null}
-        {group === "subagent" ? (
+        {group === 'subagent' ? (
           <>
-            {namespace(settingsData, "subagent") !== undefined ? (
+            {namespace(settingsData, 'subagent') !== undefined ? (
               <>
                 {renderNumInput({
                   label: message('settings.subagentMaxDepth'),
                   hint: message('settings.subagentMaxDepthHint'),
-                  ns: "subagent",
-                  field: "maxDepth",
+                  ns: 'subagent',
+                  field: 'maxDepth',
                   value: maxDepth,
                   onChange: setMaxDepth,
                 })}
                 {renderNumInput({
                   label: message('settings.subagentMaxActive'),
                   hint: message('settings.subagentMaxActiveHint'),
-                  ns: "subagent",
-                  field: "maxActiveSubagents",
+                  ns: 'subagent',
+                  field: 'maxActiveSubagents',
                   value: maxActive,
                   onChange: setMaxActive,
                 })}
@@ -383,7 +407,7 @@ export function PluginDetailSettings({
                       setPicker(undefined)
                       void mutateNamespaces([
                         {
-                          ns: "subagent-model-selection-settings",
+                          ns: 'subagent-model-selection-settings',
                           ops: [{ op: 'set', path: ['enabled'], value: choice === 'on' }],
                         },
                       ])
@@ -391,12 +415,11 @@ export function PluginDetailSettings({
                   })
                 }
               />
-
             ) : null}
             {subagentModelDesc !== undefined && subagentModelsEnabled ? (
               <View style={local.allowedSection}>
                 <View style={local.inputHeader}>
-                  <Text style={styles.fieldLabel}>{message("settings.subagentAllowedModelsTitle")}</Text>
+                  <Text style={styles.fieldLabel}>{message('settings.subagentAllowedModelsTitle')}</Text>
                   {writable && (modelCatalog.data?.groups?.length ?? 0) > 0 ? (
                     <View style={local.bulkActions}>
                       <Pressable
@@ -406,14 +429,14 @@ export function PluginDetailSettings({
                           const all = allCatalogSubagentRoutes(modelCatalog.data?.groups ?? [])
                           void mutateNamespaces([
                             {
-                              ns: "subagent-model-selection-settings",
-                              ops: [{ op: "set", path: ["allowedModels"], value: all }],
+                              ns: 'subagent-model-selection-settings',
+                              ops: [{ op: 'set', path: ['allowedModels'], value: all }],
                             },
                           ])
                         }}
                         style={({ pressed }) => [pressed && styles.pressed]}
                       >
-                        <Text style={local.resetText}>{message("settings.subagentAllowedModelsSelectAll")}</Text>
+                        <Text style={local.resetText}>{message('settings.subagentAllowedModelsSelectAll')}</Text>
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
@@ -421,19 +444,19 @@ export function PluginDetailSettings({
                         onPress={() => {
                           void mutateNamespaces([
                             {
-                              ns: "subagent-model-selection-settings",
-                              ops: [{ op: "set", path: ["allowedModels"], value: [] }],
+                              ns: 'subagent-model-selection-settings',
+                              ops: [{ op: 'set', path: ['allowedModels'], value: [] }],
                             },
                           ])
                         }}
                         style={({ pressed }) => [pressed && styles.pressed]}
                       >
-                        <Text style={local.resetText}>{message("settings.subagentAllowedModelsClear")}</Text>
+                        <Text style={local.resetText}>{message('settings.subagentAllowedModelsClear')}</Text>
                       </Pressable>
                     </View>
                   ) : null}
                 </View>
-                <Text style={styles.fieldDescription}>{message("settings.subagentAllowedModelsHint")}</Text>
+                <Text style={styles.fieldDescription}>{message('settings.subagentAllowedModelsHint')}</Text>
                 {(modelCatalog.data?.groups ?? []).map((providerGroup) => (
                   <View key={providerGroup.id} style={local.providerGroup}>
                     <Text style={local.providerTitle}>{providerGroup.name}</Text>
@@ -450,22 +473,19 @@ export function PluginDetailSettings({
                             const next = toggleAllowedSubagentModel(allowedSubagentRoutes, route)
                             void mutateNamespaces([
                               {
-                                ns: "subagent-model-selection-settings",
-                                ops: [{ op: "set", path: ["allowedModels"], value: next }],
+                                ns: 'subagent-model-selection-settings',
+                                ops: [{ op: 'set', path: ['allowedModels'], value: next }],
                               },
                             ])
                           }}
                           style={({ pressed }) => [local.modelCheckRow, pressed && styles.pressed]}
                         >
                           <NativeIcon
-                            name={checked ? "check-outline" : "plus-outline"}
+                            name={checked ? 'check-outline' : 'plus-outline'}
                             size={15}
                             color={checked ? theme.colors.accent : theme.colors.inkTertiary}
                           />
-                          <Text
-                            numberOfLines={1}
-                            style={[local.modelCheckText, checked && local.modelCheckTextActive]}
-                          >
+                          <Text numberOfLines={1} style={[local.modelCheckText, checked && local.modelCheckTextActive]}>
                             {mdl.name || mdl.id}
                           </Text>
                         </Pressable>
@@ -474,13 +494,13 @@ export function PluginDetailSettings({
                   </View>
                 ))}
                 {!modelCatalog.isPending && (modelCatalog.data?.groups?.length ?? 0) === 0 ? (
-                  <Text style={styles.fieldDescription}>{message("settings.subagentAllowedModelsEmpty")}</Text>
+                  <Text style={styles.fieldDescription}>{message('settings.subagentAllowedModelsEmpty')}</Text>
                 ) : null}
               </View>
             ) : null}
           </>
         ) : null}
-        {group === "web" ? (
+        {group === 'web' ? (
           <>
             {webProviders.isError ? (
               <QueryErrorNotice
@@ -488,7 +508,7 @@ export function PluginDetailSettings({
                 onRetry={() => void webProviders.refetch()}
               />
             ) : null}
-            {namespace(settingsData, "web") !== undefined ? (
+            {namespace(settingsData, 'web') !== undefined ? (
               <>
                 <SettingsFieldRow
                   label={message('settings.webSearchProvider')}
@@ -512,7 +532,7 @@ export function PluginDetailSettings({
                         setPicker(undefined)
                         void mutateNamespaces([
                           {
-                            ns: "web",
+                            ns: 'web',
                             ops: [
                               choice === '__auto__'
                                 ? { op: 'unset', path: ['searchProvider'] }
@@ -546,7 +566,7 @@ export function PluginDetailSettings({
                         setPicker(undefined)
                         void mutateNamespaces([
                           {
-                            ns: "web",
+                            ns: 'web',
                             ops: [
                               choice === '__auto__'
                                 ? { op: 'unset', path: ['fetchProvider'] }
@@ -564,8 +584,8 @@ export function PluginDetailSettings({
               ? renderNumInput({
                   label: message('settings.webSearchCount'),
                   hint: message('settings.webSearchCountHint'),
-                  ns: "web-deepseek-api",
-                  field: "count",
+                  ns: 'web-deepseek-api',
+                  field: 'count',
                   value: webCount,
                   onChange: setWebCount,
                 })
@@ -574,15 +594,15 @@ export function PluginDetailSettings({
               ? renderNumInput({
                   label: message('settings.webLegacyMaxUses'),
                   hint: message('settings.webLegacyMaxUsesHint'),
-                  ns: "web-search-deepseek",
-                  field: "maxUses",
+                  ns: 'web-search-deepseek',
+                  field: 'maxUses',
                   value: webMaxUses,
                   onChange: setWebMaxUses,
                 })
               : null}
           </>
         ) : null}
-        {writable && (group !== "web" || webApiDesc !== undefined || webLegacyDesc !== undefined) ? (
+        {writable && (group !== 'web' || webApiDesc !== undefined || webLegacyDesc !== undefined) ? (
           <View style={styles.actionButton}>
             <NativeActionButton
               disabled={saving}
@@ -603,7 +623,7 @@ export function PluginDetailSettings({
 
 const makeLocalStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    backRow: { alignItems: "center", flexDirection: "row", gap: 4, paddingTop: 4, paddingBottom: 6 },
+    backRow: { alignItems: 'center', flexDirection: 'row', gap: 4, paddingTop: 4, paddingBottom: 6 },
     backText: { color: theme.colors.accent, fontSize: 14, fontWeight: '500', lineHeight: 20 },
     inputBlock: {
       borderBottomColor: theme.colors.borderHairline,
@@ -611,7 +631,7 @@ const makeLocalStyles = (theme: AppTheme) =>
       gap: 6,
       paddingVertical: 14,
     },
-    inputHeader: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    inputHeader: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     resetLink: { marginLeft: 'auto' },
     resetText: { color: theme.colors.accent, fontSize: 12, lineHeight: 18 },
     allowedSection: {
@@ -620,14 +640,14 @@ const makeLocalStyles = (theme: AppTheme) =>
       gap: 10,
       paddingVertical: 14,
     },
-    bulkActions: { flexDirection: "row", gap: 12, marginLeft: "auto" },
+    bulkActions: { flexDirection: 'row', gap: 12, marginLeft: 'auto' },
     providerGroup: { gap: 6, marginTop: 4 },
     providerTitle: { color: theme.colors.inkTertiary, fontSize: 12, fontWeight: '600', lineHeight: 16 },
     modelCheckRow: {
-      alignItems: "center",
+      alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.md,
-      flexDirection: "row",
+      flexDirection: 'row',
       gap: 8,
       minHeight: 38,
       paddingHorizontal: 10,

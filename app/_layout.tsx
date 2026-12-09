@@ -1,6 +1,12 @@
-import { clearPersistedDrafts, hydratePersistedDrafts, persistComposerDrafts, useComposerDraftStore } from '@/state/composer-drafts'
+import {
+  clearPersistedDrafts,
+  hydratePersistedDrafts,
+  persistComposerDrafts,
+  useComposerDraftStore,
+} from '@/state/composer-drafts'
 import * as SplashScreen from 'expo-splash-screen'
 import 'react-native-gesture-handler'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 // Hold the native launch screen until the in-app cover is drawn, so the brand mark
 // never disappears between the two: the sequence is one screen handing over to the
@@ -33,7 +39,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { NavigationBar } from 'expo-navigation-bar'
 import { Drawer } from 'expo-router/drawer'
 import { useEffect, useState } from 'react'
-import { StatusBar, useWindowDimensions, View } from 'react-native'
+import { StatusBar, StyleSheet, useWindowDimensions } from 'react-native'
 
 export default function RootLayout(): React.JSX.Element {
   const connection = useConnectionStore((state) => state.connection)
@@ -61,7 +67,7 @@ export default function RootLayout(): React.JSX.Element {
       </>
     )
   return (
-    <View style={{ flex: 1 }}>
+    <GestureHandlerRootView style={rootStyles.root}>
       <AppErrorBoundary>
         <ConnectionQueries connection={connection} key={connectionScope ?? 'unpaired'}>
           <StatusBar barStyle={theme.appearance === 'dark' ? 'light-content' : 'dark-content'} />
@@ -96,7 +102,7 @@ export default function RootLayout(): React.JSX.Element {
         </ConnectionQueries>
       </AppErrorBoundary>
       <BootSplash ready={initialized} />
-    </View>
+    </GestureHandlerRootView>
   )
 }
 
@@ -164,3 +170,7 @@ function ConnectionQueries({
   }, [queryClient])
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }
+
+const rootStyles = StyleSheet.create({
+  root: { flex: 1 },
+})

@@ -256,5 +256,35 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       width: theme.touch.minTarget,
     },
     footerSyncBusy: { opacity: 0.7 },
+    hostPickerChip: {
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      backgroundColor: theme.colors.surfaceMuted,
+      borderRadius: theme.radius.md,
+      flexDirection: 'row',
+      gap: 6,
+      marginTop: 6,
+      minHeight: 32,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    hostPickerText: {
+      color: theme.colors.ink,
+      fontSize: 12,
+      fontWeight: '600',
+      maxWidth: 180,
+    },
     pressed: { opacity: 0.62 },
   })
+
+const INDENT_STYLE_CACHE = new Map<number, { marginLeft: number }>()
+
+export function drawerIndentStyle(depth: number): { marginLeft: number } {
+  const marginLeft = depth * 12
+  let cached = INDENT_STYLE_CACHE.get(marginLeft)
+  if (!cached) {
+    cached = { marginLeft }
+    INDENT_STYLE_CACHE.set(marginLeft, cached)
+  }
+  return cached
+}

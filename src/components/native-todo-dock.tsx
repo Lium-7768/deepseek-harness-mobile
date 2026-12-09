@@ -85,17 +85,10 @@ export function NativeTodoDock({ todos }: { todos: TodoItem[] | undefined }): Re
  * @returns The ring or the solid dot.
  */
 function TodoMarker({ status }: { status: TodoItem['status'] }): React.JSX.Element {
-  const theme = useAppTheme()
+  const styles = useThemedStyles(makeStyles)
   if (status === 'in_progress') return <NativeRunningRing />
   return (
-    <View
-      style={{
-        backgroundColor: status === 'completed' ? theme.colors.success : theme.colors.inkFaint,
-        borderRadius: 3,
-        height: 6,
-        width: 6,
-      }}
-    />
+    <View style={[styles.markerDot, status === 'completed' ? styles.markerDotCompleted : styles.markerDotPending]} />
   )
 }
 
@@ -113,6 +106,9 @@ const makeStyles = (theme: AppTheme) =>
     },
     // `.body`: column, 8px between the header and the list, `6px 12px`.
     body: { flexDirection: 'column', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
+    markerDot: { borderRadius: 3, height: 6, width: 6 },
+    markerDotCompleted: { backgroundColor: theme.colors.success },
+    markerDotPending: { backgroundColor: theme.colors.inkFaint },
     // `.header`: one row 10px apart with the chevron trailing.
     header: { alignItems: 'center', flexDirection: 'row', gap: 10, minWidth: 0 },
     // `.lead`: a 16pt glyph slot in the tertiary tone, matching `.glyph` below.

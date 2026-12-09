@@ -73,20 +73,20 @@ export function upsertProfileList(
 export async function loadConnectionProfiles(): Promise<SavedDesktopProfile[]> {
   try {
     const store = await loadSecureStore()
-  if (!store) return []
-  const raw = await store.getItemAsync(PROFILES_KEY)
+    if (!store) return []
+    const raw = await store.getItemAsync(PROFILES_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []
     return parsed.filter(
       (item): item is SavedDesktopProfile =>
         item !== null &&
-        typeof item === "object" &&
-        typeof (item as SavedDesktopProfile).id === "string" &&
-        typeof (item as SavedDesktopProfile).label === "string" &&
-        typeof (item as SavedDesktopProfile).connection?.gatewayUrl === "string" &&
-        typeof (item as SavedDesktopProfile).connection?.deviceId === "string" &&
-        typeof (item as SavedDesktopProfile).connection?.accessToken === "string",
+        typeof item === 'object' &&
+        typeof (item as SavedDesktopProfile).id === 'string' &&
+        typeof (item as SavedDesktopProfile).label === 'string' &&
+        typeof (item as SavedDesktopProfile).connection?.gatewayUrl === 'string' &&
+        typeof (item as SavedDesktopProfile).connection?.deviceId === 'string' &&
+        typeof (item as SavedDesktopProfile).connection?.accessToken === 'string',
     )
   } catch {
     return []

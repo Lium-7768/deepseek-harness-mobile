@@ -5,7 +5,7 @@ import { nativeModelSelectionKey, type NativeModelSelection } from '@/components
 import { ModelChoiceSheet } from '@/components/settings/model-choice-sheet'
 import { catalogModelLabel, selectedCatalogModel } from '@/components/session-selection-logic'
 import { format, t as message } from '@/locale'
-import { useConnectionStore } from '@/state/connection'
+import { type useConnectionStore } from '@/state/connection'
 import { useThemedStyles } from '@/theme/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'

@@ -1,4 +1,4 @@
-import { MobileApi } from '@/api/mobile-api'
+import { type MobileApi } from '@/api/mobile-api'
 import {
   NativeCommandRow,
   NativeCompactionRow,
@@ -106,7 +106,7 @@ export const MessageRow = memo(function MessageRow({
               return (
                 <Pressable
                   accessibilityLabel={message('conversation.referenceChip')}
-                  accessibilityRole={handlePress ? "button" : undefined}
+                  accessibilityRole={handlePress ? 'button' : undefined}
                   disabled={!handlePress}
                   key={`${reference.kind}:${reference.target}`}
                   onPress={handlePress}
@@ -394,9 +394,7 @@ export function MessageActions({
           <NativeIcon name="flat-list-outline" size={14} color={theme.colors.inkTertiary} />
         </Pressable>
       )}
-      {selectOpen ? (
-        <NativeSelectTextSheet open={selectOpen} onClose={() => setSelectOpen(false)} text={text} />
-      ) : null}
+      {selectOpen ? <NativeSelectTextSheet open={selectOpen} onClose={() => setSelectOpen(false)} text={text} /> : null}
       {onQuote === undefined ? null : (
         <Pressable
           android_ripple={{ borderless: false }}

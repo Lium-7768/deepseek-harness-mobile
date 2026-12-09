@@ -65,7 +65,7 @@ export function noticeContent(
   approval?: ApprovalQuickActionMeta,
 ): NoticeContent {
   const name = title?.trim()
-  const hasQuickApproval = kind === "approve" && typeof approval?.rpcId === "string" && approval.rpcId !== ""
+  const hasQuickApproval = kind === 'approve' && typeof approval?.rpcId === 'string' && approval.rpcId !== ''
   return {
     title: name === undefined || name === '' ? message('completion.appName') : name,
     subtitle: SUBTITLE[kind](),

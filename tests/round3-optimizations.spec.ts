@@ -14,10 +14,7 @@ import { actionableToolFilePath, extractWebSearchSources } from '@/components/to
 import { userReferenceTargets } from '@/components/user-references'
 import { profileIdOf, upsertProfileList } from '@/state/connection-profiles'
 import { useOfflineOutboxStore } from '@/state/offline-outbox'
-import {
-  hydrateCachedSessionTranscript,
-  persistCachedSessionTranscript,
-} from '@/state/session-transcript-cache'
+import { hydrateCachedSessionTranscript, persistCachedSessionTranscript } from '@/state/session-transcript-cache'
 import type { SessionListStorage } from '@/state/session-list-cache'
 
 function createMemoryStorage(): SessionListStorage {
@@ -76,9 +73,13 @@ describe('Round 3 mobile optimizations', () => {
     await useOfflineOutboxStore.getState().enqueue('sess-a', [{ type: 'text', text: 'first' }], storage)
     await useOfflineOutboxStore.getState().enqueue('sess-a', [{ type: 'text', text: 'second' }], storage)
     const sent: string[] = []
-    const count = await useOfflineOutboxStore.getState().flushSession('sess-a', async (content) => {
-      if (content[0]?.type === 'text') sent.push(content[0].text)
-    }, storage)
+    const count = await useOfflineOutboxStore.getState().flushSession(
+      'sess-a',
+      async (content) => {
+        if (content[0]?.type === 'text') sent.push(content[0].text)
+      },
+      storage,
+    )
     expect(count).toBe(2)
     expect(sent).toEqual(['first', 'second'])
     expect(useOfflineOutboxStore.getState().items).toHaveLength(0)
@@ -116,10 +117,10 @@ describe('Round 3 mobile optimizations', () => {
   })
 
   it('incrementally parses growing streamed Markdown identically to full parseBlocks', () => {
-    const p1 = "# Title\n\n" + "First settled paragraph with enough length. ".repeat(12) + "\n\n"
-    const p2 = "```ts\nconst x = 1\nconst y = 2\n```\n\n"
-    const tail1 = "Streaming tail token 1"
-    const tail2 = "Streaming tail token 1 and token 2 with `code`"
+    const p1 = '# Title\n\n' + 'First settled paragraph with enough length. '.repeat(12) + '\n\n'
+    const p2 = '```ts\nconst x = 1\nconst y = 2\n```\n\n'
+    const tail1 = 'Streaming tail token 1'
+    const tail2 = 'Streaming tail token 1 and token 2 with `code`'
     const step1 = parseBlocksIncremental(p1 + tail1, undefined)
     expect(step1.snapshot.settledPrefix.length).toBeGreaterThan(0)
     expect(step1.blocks).toEqual(parseBlocks(p1 + tail1))
@@ -131,8 +132,8 @@ describe('Round 3 mobile optimizations', () => {
     expect(pinchDistance({ pageX: 0, pageY: 0 }, { pageX: 30, pageY: 40 })).toBe(50)
     expect(clampZoomScale(6.2)).toBe(4)
     expect(clampZoomScale(0.4)).toBe(1)
-    expect(horizontalSwipeDecision(-80, 10)).toBe("left")
-    expect(horizontalSwipeDecision(75, 12)).toBe("right")
+    expect(horizontalSwipeDecision(-80, 10)).toBe('left')
+    expect(horizontalSwipeDecision(75, 12)).toBe('right')
     expect(horizontalSwipeDecision(-40, 38)).toBeNull()
   })
 
@@ -140,7 +141,7 @@ describe('Round 3 mobile optimizations', () => {
     expect(actionableToolFilePath({ kind: 'read', path: 'src/app.ts' })).toBe('src/app.ts')
     expect(actionableToolFilePath({ kind: 'command', command: 'ls' })).toBeUndefined()
     const sources = extractWebSearchSources(
-      "1. [Expo Docs](https://docs.expo.dev/router/introduction/)\n2. [React Native](https://reactnative.dev/docs/getting-started)\nDuplicate https://reactnative.dev/docs/getting-started",
+      '1. [Expo Docs](https://docs.expo.dev/router/introduction/)\n2. [React Native](https://reactnative.dev/docs/getting-started)\nDuplicate https://reactnative.dev/docs/getting-started',
     )
     expect(sources).toEqual([
       { title: 'Expo Docs', url: 'https://docs.expo.dev/router/introduction/', domain: 'docs.expo.dev' },

@@ -1,16 +1,9 @@
-// React Hook correctness gate.
+// React Hook & TypeScript engineering correctness gate.
 //
-// Two rules are enabled: `rules-of-hooks` (a violation is a runtime crash, so it fails the
-// build) and `exhaustive-deps` (a violation is a stale closure, reported as a warning so it
-// can be reviewed in context). These are the two the React team ships as its baseline.
-//
-// The compiler-era rules in `recommended-latest` — `refs`, `purity`, `immutability`,
-// `set-state-in-effect` — are intentionally off. This client keeps "latest value" refs that
-// are written during render so a stable callback reads the current commit
-// (`eventBySeqRef`, `openStepsRef`, `busyEnterRef`), which is the documented pattern the
-// `refs` rule rejects, and it resets state on identity change (`sessionId`), which
-// `set-state-in-effect` rejects. Enabling those rules would flag deliberate designs
-// without pointing at a defect.
+// Enforces React Hook rules (`rules-of-hooks`, `exhaustive-deps`), explicit type-only imports
+// (`@typescript-eslint/consistent-type-imports` so Metro/esbuild elide type imports cleanly),
+// zero `any` escapes (`@typescript-eslint/no-explicit-any`), and structured logging discipline
+// (`no-console` allowing only `console.warn` / `console.error`).
 import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 
@@ -28,17 +21,27 @@ export default [
   {
     files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
     ...parser,
-    plugins: { 'react-hooks': reactHooks },
+    plugins: { '@typescript-eslint': tseslint.plugin, 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
+      'react-hooks/exhaustive-deps': 'error',
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
+        { prefer: 'type-imports', fixStyle: 'inline-type-imports', disallowTypeAnnotations: false },
+      ],
+      '@typescript-eslint/no-explicit-any': 'error',
+      'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
   {
-    // Hook tests call a hook outside a component on purpose: `react` is mocked, so the hook
-    // is a plain function and the test needs no renderer. `rules-of-hooks` cannot express
-    // that and reports every such helper, so both rules stay off for tests.
     files: ['tests/**/*.{ts,tsx}'],
     ...parser,
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: {
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
+        { prefer: 'type-imports', fixStyle: 'inline-type-imports', disallowTypeAnnotations: false },
+      ],
+    },
   },
 ]

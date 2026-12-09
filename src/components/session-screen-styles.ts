@@ -201,5 +201,31 @@ export const makeSessionStyles = (theme: AppTheme) =>
     statusPending: { backgroundColor: theme.colors.warning },
     statusOffline: { backgroundColor: theme.colors.inkFaint },
     statusText: { color: theme.colors.inkMuted, fontSize: 11, lineHeight: 16 },
+    offlineOutboxBar: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.surfaceRaised,
+      borderColor: theme.colors.border,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    offlineOutboxText: {
+      color: theme.colors.inkMuted,
+      flex: 1,
+      fontSize: 12,
+    },
+    offlineOutboxRetry: {
+      color: theme.colors.accent,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    offlineOutboxDiscard: {
+      color: theme.colors.danger,
+      fontSize: 12,
+    },
     pressed: { opacity: 0.62 },
   })

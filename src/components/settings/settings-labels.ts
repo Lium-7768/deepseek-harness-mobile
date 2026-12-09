@@ -25,7 +25,7 @@ export function pluginLabel(ns: string): string {
   return labels[ns] ?? ns
 }
 
-export type ConfigurablePluginGroup = "agent-loop" | "shell" | "subagent" | "web"
+export type ConfigurablePluginGroup = 'agent-loop' | 'shell' | 'subagent' | 'web'
 
 /** Maps a served settings namespace to its configurable desktop plugin editor group, if any. */
 export function configurablePluginGroup(ns: string): ConfigurablePluginGroup | undefined {

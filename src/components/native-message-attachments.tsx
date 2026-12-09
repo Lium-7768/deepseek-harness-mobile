@@ -1,4 +1,4 @@
-import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
+import { type MobileApi, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { NativeIcon } from '@/components/native-icon'
 import { NativePinchZoomSurface } from '@/components/native-pinch-zoom-surface'
@@ -79,11 +79,18 @@ function NativeMessageAttachment({
       const file = new File(Paths.cache, fileName)
       file.create({ overwrite: true })
       file.write(image.data.data, { encoding: 'base64' })
-      const uri = file.uri
-      await Sharing.shareAsync(uri, {
-        dialogTitle: message('attachment.shareAction'),
-        mimeType: image.data.attachment.mediaType,
-      })
+      try {
+        await Sharing.shareAsync(file.uri, {
+          dialogTitle: message('attachment.shareAction'),
+          mimeType: image.data.attachment.mediaType,
+        })
+      } finally {
+        try {
+          if (file.exists) file.delete()
+        } catch {
+          // Ignore temporary share cache cleanup errors.
+        }
+      }
     } catch (error) {
       Alert.alert(
         message('attachment.shareFailedTitle'),

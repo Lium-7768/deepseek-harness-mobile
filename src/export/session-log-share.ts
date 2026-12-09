@@ -6,7 +6,7 @@
  * to whatever share target the device has. Nothing leaves the device until the
  * reader picks a target.
  */
-import { MobileApi } from '@/api/mobile-api'
+import { type MobileApi } from '@/api/mobile-api'
 import { projectNativeConversationRows } from '@/components/session-conversation-logic'
 import { t } from '@/locale'
 import type { SharedEventItem } from '@/shared/dsh-presentation'
@@ -46,8 +46,15 @@ export async function shareSessionLog(
   const file = new File(Paths.cache, sessionLogFileName(session.sessionId))
   file.create({ overwrite: true })
   file.write(markdown)
-  const uri = file.uri
-  await Sharing.shareAsync(uri, { dialogTitle: t('log.dialogTitle'), mimeType: 'text/markdown' })
+  try {
+    await Sharing.shareAsync(file.uri, { dialogTitle: t('log.dialogTitle'), mimeType: 'text/markdown' })
+  } finally {
+    try {
+      if (file.exists) file.delete()
+    } catch {
+      // Ignore temporary share cache cleanup errors.
+    }
+  }
   return 'shared'
 }
 

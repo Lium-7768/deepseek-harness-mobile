@@ -1,4 +1,4 @@
-import { MobileApi } from '@/api/mobile-api'
+import { type MobileApi } from '@/api/mobile-api'
 import { diagnosticReason, jobStatusLabel } from '@/components/native-agent-activity'
 import { NativeAnchoredPanel } from '@/components/native-anchored-panel'
 import { NativeIcon } from '@/components/native-icon'
@@ -87,7 +87,10 @@ export function NativeSessionCatalogSheet({
                   <View key={entry.id} style={s.row}>
                     <NativeIcon name="warning-outline" size={14} color={theme.colors.warningText} />
                     <Text numberOfLines={2} style={[s.meta, s.diagnostic]}>
-                      {format('activity.subagentDiagnostic', { name: entry.id, reason: diagnosticReason(entry.reason) })}
+                      {format('activity.subagentDiagnostic', {
+                        name: entry.id,
+                        reason: diagnosticReason(entry.reason),
+                      })}
                     </Text>
                   </View>
                 ))}
@@ -102,7 +105,7 @@ export function NativeSessionCatalogSheet({
                 </View>
                 {jobs.map((job) => (
                   <Pressable
-                    accessibilityRole={canOpenJob ? "button" : undefined}
+                    accessibilityRole={canOpenJob ? 'button' : undefined}
                     disabled={!canOpenJob}
                     key={job.id}
                     onPress={() => {

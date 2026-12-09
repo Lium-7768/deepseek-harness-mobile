@@ -28,7 +28,7 @@ export function NativeSessionOutlineSheet({
 
   const prompts = useMemo(() => (open ? buildPromptOutline(invertedEntries) : []), [invertedEntries, open])
   const searchMatches = useMemo(
-    () => (open && query.trim() !== "" ? searchTranscriptEntries(invertedEntries, query) : []),
+    () => (open && query.trim() !== '' ? searchTranscriptEntries(invertedEntries, query) : []),
     [invertedEntries, open, query],
   )
 
@@ -64,7 +64,7 @@ export function NativeSessionOutlineSheet({
             value={query}
           />
           {searching ? (
-            <Pressable hitSlop={8} onPress={() => setQuery("")} style={s.clearBtn}>
+            <Pressable hitSlop={8} onPress={() => setQuery('')} style={s.clearBtn}>
               <NativeIcon name="close-fill" size={14} color={theme.colors.inkTertiary} />
             </Pressable>
           ) : null}
@@ -130,7 +130,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 12,
     },
     title: { color: theme.colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-    closeBtn: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
+    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
     searchBar: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,
@@ -143,7 +143,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 8,
     },
     searchInput: { color: theme.colors.ink, flex: 1, fontSize: 14, lineHeight: 20, paddingVertical: 2 },
-    clearBtn: { alignItems: "center", height: 24, justifyContent: "center", width: 24 },
+    clearBtn: { alignItems: 'center', height: 24, justifyContent: 'center', width: 24 },
     sectionHead: {
       alignItems: 'center',
       flexDirection: 'row',
@@ -174,7 +174,7 @@ const makeStyles = (theme: AppTheme) =>
     },
     rowBody: { flex: 1, minWidth: 0 },
     preview: { color: theme.colors.ink, fontSize: 14, lineHeight: 20 },
-    empty: { alignItems: "center", paddingTop: 48 },
+    empty: { alignItems: 'center', paddingTop: 48 },
     emptyText: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 20 },
     pressed: { opacity: 0.6 },
   })

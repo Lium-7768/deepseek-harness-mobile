@@ -6,9 +6,10 @@
  * Use it for a screen's first paint, and keep `ActivityIndicator` for actions
  * that are already in view (a submit button's pending state).
  */
-import { useAppTheme } from '@/theme/hooks'
+import type { AppTheme } from '@/theme'
+import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useEffect, useState } from 'react'
-import { AccessibilityInfo, View, type ViewStyle } from 'react-native'
+import { AccessibilityInfo, StyleSheet, View, type ViewStyle } from 'react-native'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -96,15 +97,12 @@ export function SkeletonBlock({
  */
 export function SkeletonConversation(): React.JSX.Element {
   const theme = useAppTheme()
+  const styles = useThemedStyles(makeSkeletonStyles)
   const widths: ViewStyle['width'][] = ['72%', '88%', '64%', '92%', '78%']
   return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{ gap: theme.spacing.lg, padding: theme.spacing.lg }}
-    >
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.conversation}>
       {widths.map((width, index) => (
-        <View key={index} style={{ gap: theme.spacing.sm }}>
+        <View key={index} style={styles.conversationGroup}>
           <SkeletonBlock delay={index * 70} height={12} radius={theme.radius.pill} width="22%" />
           <SkeletonBlock delay={index * 70 + 40} height={14} width={width} />
           {index % 2 === 1 ? <SkeletonBlock delay={index * 70 + 80} height={14} width="52%" /> : null}
@@ -137,3 +135,9 @@ function useReducedMotion(): boolean {
   }, [])
   return reduced
 }
+
+const makeSkeletonStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    conversation: { gap: theme.spacing.lg, padding: theme.spacing.lg },
+    conversationGroup: { gap: theme.spacing.sm },
+  })

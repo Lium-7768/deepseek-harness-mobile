@@ -57,7 +57,16 @@ export function startMobileSync(options: SyncOptions): () => void {
     const controller = new AbortController()
     active = controller
     const valid = (): boolean => !stopped && !controller.signal.aborted && active === controller
-    const api = new MobileApi(connection, { signal: controller.signal })
+    let api: MobileApi
+    try {
+      api = new MobileApi(connection, { signal: controller.signal })
+    } catch {
+      stopped = true
+      controller.abort()
+      setStatus('disconnected')
+      options.onUnauthorized()
+      return
+    }
     const subscribed = new Set<string>()
     const pending = new Set<string>()
     const seen = new Set<string>()
@@ -213,7 +222,7 @@ export function startMobileSync(options: SyncOptions): () => void {
     armWatchdog(HANDSHAKE_TIMEOUT)
     void consumeEventStream(
       options.fetchStream,
-      `${connection.gatewayUrl}/v1/events`,
+      `${api.gatewayUrl}/v1/events`,
       mobileAuthorization(connection),
       controller.signal,
       (event) => {

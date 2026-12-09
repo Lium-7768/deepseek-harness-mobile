@@ -34,7 +34,7 @@ function collectConversationTexts(row: NativeConversationRow): string[] {
       return []
     case 'tool':
       return [row.summary, row.toolName, row.toolInput, row.output].filter(
-        (v): v is string => typeof v === "string" && v.length > 0,
+        (v): v is string => typeof v === 'string' && v.length > 0,
       )
     case 'deliverables':
       return row.files.flatMap((f) => (f.description ? [f.path, f.description] : [f.path]))
@@ -120,7 +120,7 @@ export function findMatchingTranscriptEntry(
   const cleanedSnippet = snippet ? normalizeText(snippet.replace(/^[…\.]{1,3}|[…\.]{1,3}$/g, '')).toLowerCase() : ''
   const snippetProbes = [
     cleanedSnippet,
-    cleanedSnippet.length > 28 ? cleanedSnippet.slice(0, 28) : "",
+    cleanedSnippet.length > 28 ? cleanedSnippet.slice(0, 28) : '',
     normalizeText(query).toLowerCase(),
   ].filter((p) => p.length > 0)
 

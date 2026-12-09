@@ -15,7 +15,7 @@ import { toolFileChange } from '@/components/tool-diff-logic'
 import { describeRow, toolRowView, toolTitleKey } from '@/components/tool-row-view'
 import { ToolTodoList } from '@/components/native-tool-todo-list'
 import { ToolQuestionList } from '@/components/native-tool-question-list'
-import { MobileApi } from '@/api/mobile-api'
+import { type MobileApi } from '@/api/mobile-api'
 import { extractSpillFilePath } from '@/components/spill-path'
 import { actionableToolFilePath, extractWebSearchSources } from '@/components/tool-specialized-view'
 import { format, t as message } from '@/locale'
@@ -204,9 +204,7 @@ export function NativeToolCard({
           <ToolQuestionList items={view.items} />
         ) : view.kind === 'web' && webSources.length > 0 ? (
           <View style={styles.webSourcesWrap}>
-            <Text style={styles.webSourcesHeader}>
-              {format('tool.webSourcesTitle', { count: webSources.length })}
-            </Text>
+            <Text style={styles.webSourcesHeader}>{format('tool.webSourcesTitle', { count: webSources.length })}</Text>
             {webSources.map((src) => (
               <Pressable
                 key={src.url}
@@ -226,11 +224,23 @@ export function NativeToolCard({
               </Pressable>
             ))}
             {view.body ? (
-              <ToolPayload api={api} failed={failed} label={message('tool.output')} sessionId={sessionId} text={view.body} />
+              <ToolPayload
+                api={api}
+                failed={failed}
+                label={message('tool.output')}
+                sessionId={sessionId}
+                text={view.body}
+              />
             ) : null}
           </View>
         ) : view.body !== undefined ? (
-          <ToolPayload api={api} failed={failed} label={message('tool.output')} sessionId={sessionId} text={view.body} />
+          <ToolPayload
+            api={api}
+            failed={failed}
+            label={message('tool.output')}
+            sessionId={sessionId}
+            text={view.body}
+          />
         ) : inputText ? (
           <ToolPayload label={message('tool.input')} text={inputText} />
         ) : null}
@@ -404,7 +414,10 @@ function ToolPayload({
       >
         {displayedText}
       </Text>
-      {api !== undefined && sessionId !== undefined && spillPath !== undefined && (spillText === undefined || !spillEof) ? (
+      {api !== undefined &&
+      sessionId !== undefined &&
+      spillPath !== undefined &&
+      (spillText === undefined || !spillEof) ? (
         <Pressable
           accessibilityRole="button"
           disabled={loadingSpill}
@@ -467,7 +480,7 @@ const makeStyles = (theme: AppTheme) =>
     payloadActions: { alignItems: 'center', flexDirection: 'row', gap: 10, marginLeft: 'auto' },
     payloadFold: { alignItems: 'center', flexDirection: 'row', gap: 2 },
     payloadFoldPressed: { opacity: 0.62 },
-    spillBtn: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: 5, paddingTop: 6 },
+    spillBtn: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 5, paddingTop: 6 },
     payloadFoldText: { color: theme.colors.accent, fontSize: 12, fontWeight: '500', lineHeight: 16 },
     payloadCopy: { alignItems: 'center', height: 16, justifyContent: 'center', width: 16 },
     detailText: { color: theme.colors.ink, fontFamily: MONOSPACE_FONT, fontSize: 12, lineHeight: 18 },
@@ -490,10 +503,10 @@ const makeStyles = (theme: AppTheme) =>
     webSourcesWrap: { gap: 6 },
     webSourcesHeader: { color: theme.colors.inkTertiary, fontSize: 11, fontWeight: '600', lineHeight: 16 },
     webSourceRow: {
-      alignItems: "center",
+      alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.md,
-      flexDirection: "row",
+      flexDirection: 'row',
       gap: 8,
       paddingHorizontal: 10,
       paddingVertical: 7,

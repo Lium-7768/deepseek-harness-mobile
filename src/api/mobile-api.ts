@@ -1,12 +1,10 @@
-import appConfig from '../../app.json'
-import { format, t as message } from '@/locale'
 import { isGoalRef, isGoalView } from '@/api/goal-payload'
+import { t as message } from '@/locale'
 import type {
-  MobileAgentPresetDetail,
-  MobileAgentPresetListPayload,
   MobileAccountBalance,
   MobileAccountProfile,
-  MobileAccountWallet,
+  MobileAgentPresetDetail,
+  MobileAgentPresetListPayload,
   MobileCommandDescriptor,
   MobileCommandExecutionResult,
   MobileCommandSubmitAttachment,
@@ -15,295 +13,74 @@ import type {
   MobileFeedbackListResult,
   MobileFeedbackPutResult,
   MobileFeedbackRating,
-  MobileGatewayFault,
   MobileGoalRef,
   MobileGoalView,
   MobileImageAttachmentPayload,
+  MobileJobOutputPayload,
   MobileJobsPayload,
   MobileModelCatalogPayload,
-  MobilePairingCredential,
-  MobilePairingQrPayload,
   MobilePromptContent,
   MobileQueuePayload,
+  MobileReferencePayload,
+  MobileRunningSessionsPayload,
   MobileScheduleCreateRequest,
   MobileScheduleDeleteInactiveResult,
-  MobileScheduleDeliveryReceipt,
-  MobileScheduleDeliveryRecord,
   MobileScheduleEntry,
   MobileScheduleHistoryPage,
   MobileSchedulePatch,
-  MobileReferenceFileCandidate,
-  MobileReferencePayload,
-  MobileReferenceSessionCandidate,
-  MobileRunningSessionsPayload,
+  MobileSessionBootstrapPayload,
   MobileSessionModelsPayload,
   MobileSessionSearchPayload,
-  MobileJobOutputPayload,
   MobileSessionSubscriptionPayload,
-  MobileWebProvidersPayload,
-  MobileWorkspaceFileBytes,
-  MobileWorkspaceFilePage,
-  MobileSkillDescriptor,
   MobileSettingsMutatePayload,
   MobileSettingsNamespaceView,
   MobileSettingsPayload,
   MobileSettingsUpdatePayload,
+  MobileSkillDescriptor,
   MobileSubagentCatalogPayload,
+  MobileWebProvidersPayload,
   MobileWorkspace,
+  MobileWorkspaceFileBytes,
+  MobileWorkspaceFilePage,
   PendingInteractionsPayload,
   SessionEventsPayload,
-  MobileSessionBootstrapPayload,
   SessionHistoryPayload,
   SessionListPayload,
 } from '@/types/mobile'
-import { RequestCancelledError, RequestTimeoutError, requestJson, type RequestOptions } from './request'
+import {
+  createError,
+  MobileApiError,
+  mobileErrorMessage,
+  type MobileApiDiagnostic,
+  type MobileApiErrorKind,
+} from './mobile-api-errors'
+import {
+  accountClientMetadata,
+  isAccountProfile,
+  isAccountWallet,
+  isCommandDescriptor,
+  isRecord,
+  isReferenceFile,
+  isReferenceSession,
+  isScheduleEntry,
+  isScheduleHistoryPage,
+  isSkillDescriptor,
+} from './mobile-api-guards'
+import { isLocalNetworkHost, mobileAuthorization, normalizeGatewayUrl } from './mobile-api-url'
+import { postGatewayJson } from './mobile-api-transport'
+import type { RequestOptions } from './request'
 
-interface GatewayEnvelope<T> {
-  contractVersion: 1
-  data: T
+export {
+  isLocalNetworkHost,
+  MobileApiError,
+  mobileAuthorization,
+  mobileErrorMessage,
+  normalizeGatewayUrl,
+  type MobileApiDiagnostic,
+  type MobileApiErrorKind,
 }
 
-export type MobileApiErrorKind =
-  | 'network'
-  | 'timeout'
-  | 'credentials'
-  | 'pairing-invalid'
-  | 'session-not-found'
-  | 'desktop-unavailable'
-  | 'model-unavailable'
-  | 'agent-preset-locked'
-  | 'agent-preset-not-found'
-  | 'agent-preset-invalid'
-  | 'settings-rejected'
-  | 'settings-conflict'
-  | 'schedule-conflict'
-  | 'schedule-not-found'
-  | 'unsupported'
-  | 'protocol'
-  | 'http'
-  | 'unknown'
-
-export interface MobileApiDiagnostic {
-  kind: MobileApiErrorKind
-  code?: string
-  status?: number
-  rawMessage?: string
-}
-
-/** Carries stable Chinese UI text separately from gateway and network diagnostics. */
-export class MobileApiError extends Error {
-  readonly kind: MobileApiErrorKind
-  readonly userMessage: string
-  readonly diagnostic: MobileApiDiagnostic
-
-  /**
-   * @param kind - Stable category used for diagnostics and UI policy.
-   * @param userMessage - Chinese text safe for direct user presentation.
-   * @param diagnostic - Original gateway or network details for diagnostics.
-   */
-  constructor(kind: MobileApiErrorKind, userMessage: string, diagnostic: Omit<MobileApiDiagnostic, 'kind'> = {}) {
-    super(userMessage)
-    this.name = 'MobileApiError'
-    this.kind = kind
-    this.userMessage = userMessage
-    this.diagnostic = { kind, ...diagnostic }
-  }
-}
-
-/**
- * Returns safe Chinese UI text without exposing an unknown English exception.
- * @param error - Unknown failure received from a request or local operation.
- * @param fallback - Chinese text used when the failure is not recognized.
- * @returns Chinese text suitable for a user-facing error surface.
- */
-export function mobileErrorMessage(error: unknown, fallback = message('errors.requestFailed')): string {
-  if (error instanceof MobileApiError) return error.userMessage
-  if (error instanceof Error && containsChinese(error.message)) return error.message
-  return fallback
-}
-
-/** Builds the device-bound bearer value required by every authenticated Mobile Gateway route. */
-export function mobileAuthorization(connection: Pick<MobileConnection, 'deviceId' | 'accessToken'>): string {
-  return `Bearer ${connection.deviceId}.${connection.accessToken}`
-}
-
-/**
- * Whether a host is only reachable on this network: loopback, a private or
- * link-local address, or carrier-grade NAT (Tailscale and similar).
- *
- * Plain http is accepted only for these. A public address must be https, because
- * the pairing secret, the password and every bearer token travel over it.
- *
- * @param hostname - `URL.hostname`, with or without IPv6 brackets.
- * @returns True for a host that is not on the public internet.
- */
-export function isLocalNetworkHost(hostname: string): boolean {
-  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase()
-  if (host === 'localhost' || host.endsWith('.localhost')) return true
-  if (host === '::1' || host.startsWith('fe80:') || /^f[cd][0-9a-f]{0,2}:/.test(host)) return true
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
-  if (v4 === null) return false
-  const a = Number(v4[1])
-  const b = Number(v4[2])
-  if ([a, b, Number(v4[3]), Number(v4[4])].some((octet) => octet > 255)) return false
-  return (
-    a === 10 ||
-    a === 127 ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 169 && b === 254) ||
-    (a === 100 && b >= 64 && b <= 127)
-  )
-}
-
-/**
- * Validates a gateway address before any secret is sent to it.
- *
- * Keeps a path prefix (a gateway may live under one) but drops credentials, the
- * query and the fragment, which would otherwise corrupt every `${gatewayUrl}/v1/…`.
- *
- * @param raw - Address from the QR payload or the login form.
- * @param invalidText - Chinese text for an address that does not parse.
- * @returns The normalized base URL without a trailing slash.
- * @throws {MobileApiError} When the address is invalid or is public plain http.
- */
-export function normalizeGatewayUrl(raw: string, invalidText: string): string {
-  let parsed: URL
-  try {
-    parsed = new URL(raw.trim())
-  } catch (error) {
-    throw createError('protocol', invalidText, { rawMessage: rawMessage(error) }, false)
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
-    throw createError('protocol', invalidText, { rawMessage: `unsupported protocol ${parsed.protocol}` }, false)
-  if (parsed.protocol === 'http:' && !isLocalNetworkHost(parsed.hostname))
-    throw createError('protocol', message('errors.addressInsecure'), { rawMessage: 'public plain http' }, false)
-  parsed.username = ''
-  parsed.password = ''
-  parsed.search = ''
-  parsed.hash = ''
-  return parsed.toString().replace(/\/$/, '')
-}
-
-/** How far the phone's clock may trail or lead the desktop before a QR code is refused locally. */
-const PAIRING_CLOCK_SKEW_MS = 10 * 60 * 1_000
-
-/** Exchanges a desktop-issued short-lived QR payload for one durable mobile device credential. */
-export async function redeemMobilePairing(
-  payload: MobilePairingQrPayload,
-  options: RequestOptions = {},
-): Promise<MobileConnection> {
-  const gatewayUrl = normalizeGatewayUrl(payload.gatewayUrl, message('errors.qrGatewayInvalid'))
-  const expiresAt = Date.parse(payload.expiresAt)
-  // The desktop decides whether a code is still valid. The phone's clock may be off by
-  // minutes, so it rejects locally only a code that is clearly stale on any clock.
-  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() - PAIRING_CLOCK_SKEW_MS)
-    throw createError('pairing-invalid', message('errors.pairingExpired'), {}, false)
-  let result: Awaited<ReturnType<typeof requestJson>>
-  try {
-    result = await requestJson(
-      `${gatewayUrl}/v1/pairing/redeem`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ pairingId: payload.pairingId, pairingSecret: payload.pairingSecret }),
-      },
-      options,
-    )
-  } catch (error) {
-    if (error instanceof RequestCancelledError) throw error
-    if (error instanceof RequestTimeoutError) throw createError('timeout', message('errors.requestTimeout'), {}, false)
-    throw createError('network', message('errors.pairingUnreachable'), {}, false)
-  }
-  const { response, decoded, decodeError } = result
-  if (decodeError !== undefined && response.ok)
-    throw createError('protocol', message('errors.pairingResponseInvalid'), { status: response.status }, false)
-  if (!response.ok) {
-    const fault = readGatewayFault(decoded)
-    const code = fault?.code
-    const kind = errorKind(code, response.status)
-    throw createError(kind, userMessage(kind, code, response.status, fault?.message), {
-      code,
-      status: response.status,
-      rawMessage: fault?.message,
-    })
-  }
-  if (!isGatewayEnvelope<MobilePairingCredential>(decoded) || !isPairingCredential(decoded.data))
-    throw createError('protocol', message('errors.pairingResponseInvalid'), { status: response.status })
-  return { gatewayUrl, deviceId: decoded.data.deviceId, accessToken: decoded.data.accessToken }
-}
-
-/**
- * One desktop-published address plus the password that address accepts.
- *
- * Typed entry is the primary way in: the desktop shows a public address and a
- * password, and the user types both. It needs no camera and survives a desktop
- * restart that rotates the address.
- */
-export interface MobilePasswordLogin {
-  /** Public base URL the desktop published, without a trailing slash. */
-  gatewayUrl: string
-  /** Password the desktop is currently accepting. */
-  password: string
-}
-
-/**
- * Exchanges a typed address and password for one durable mobile device credential.
- *
- * The gateway answers with the same `{ deviceId, accessToken }` envelope a
- * redeemed pairing returns, so the stored connection is identical either way.
- *
- * @param login - Desktop address and password as typed by the user.
- * @returns The stored connection shape, including the normalized gateway URL.
- */
-export async function authenticateMobilePassword(
-  login: MobilePasswordLogin,
-  options: RequestOptions = {},
-): Promise<MobileConnection> {
-  const gatewayUrl = normalizeGatewayUrl(login.gatewayUrl, message('errors.addressInvalid'))
-  const password = login.password.trim()
-  if (password === '') throw createError('credentials', message('errors.passwordRequired'), {}, false)
-  let result: Awaited<ReturnType<typeof requestJson>>
-  try {
-    result = await requestJson(
-      `${gatewayUrl}/v1/auth`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ password }),
-      },
-      options,
-    )
-  } catch (error) {
-    if (error instanceof RequestCancelledError) throw error
-    if (error instanceof RequestTimeoutError) throw createError('timeout', message('errors.requestTimeout'), {}, false)
-    throw createError(
-      'network',
-      message(gatewayUrl.startsWith('http:') ? 'errors.addressBlockedCleartext' : 'errors.addressUnreachable'),
-      {},
-      false,
-    )
-  }
-  const { response, decoded, decodeError } = result
-  if (decodeError !== undefined && response.ok)
-    throw createError('protocol', message('errors.loginResponseInvalid'), { status: response.status }, false)
-  if (!response.ok) {
-    const fault = readGatewayFault(decoded)
-    const code = fault?.code
-    const kind = errorKind(code, response.status)
-    // Never report this failure: a gateway that echoes the rejected password in
-    // its fault message would otherwise write that password to the device log.
-    throw createError(
-      kind,
-      userMessage(kind, code, response.status, fault?.message),
-      { code, status: response.status, rawMessage: fault?.code === undefined ? undefined : fault.message },
-      false,
-    )
-  }
-  if (!isGatewayEnvelope<MobilePairingCredential>(decoded) || !isPairingCredential(decoded.data))
-    throw createError('protocol', message('errors.loginResponseInvalid'), { status: response.status }, false)
-  return { gatewayUrl, deviceId: decoded.data.deviceId, accessToken: decoded.data.accessToken }
-}
+export { authenticateMobilePassword, redeemMobilePairing, type MobilePasswordLogin } from './mobile-api-auth'
 
 /** Calls only the versioned Mobile Gateway API with a paired-device credential. */
 export class MobileApi {
@@ -317,6 +94,11 @@ export class MobileApi {
       ...connection,
       gatewayUrl: normalizeGatewayUrl(connection.gatewayUrl, message('errors.gatewayInvalid')),
     }
+  }
+
+  /** Normalized, transport-validated Gateway base URL without a trailing slash. */
+  get gatewayUrl(): string {
+    return this.#connection.gatewayUrl
   }
 
   /** Binds read operations to the query or stream generation that owns them. */
@@ -949,285 +731,7 @@ export class MobileApi {
     })
   }
 
-  async #post<T>(path: string, body: object): Promise<T> {
-    let result: Awaited<ReturnType<typeof requestJson>>
-    try {
-      result = await requestJson(
-        `${this.#connection.gatewayUrl}${path}`,
-        {
-          method: 'POST',
-          headers: {
-            authorization: mobileAuthorization(this.#connection),
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify(body),
-        },
-        this.#options,
-      )
-    } catch (error) {
-      if (error instanceof RequestCancelledError) throw error
-      if (error instanceof RequestTimeoutError)
-        throw createError('timeout', message('errors.requestTimeout'), {}, false)
-      throw createError('network', message('errors.network'), { rawMessage: rawMessage(error) })
-    }
-    const { response, decoded, decodeError } = result
-    if (decodeError !== undefined && response.ok)
-      throw createError('protocol', message('errors.responseInvalid'), { status: response.status })
-    if (!response.ok) throw this.#httpError(response.status, decoded)
-    if (!isGatewayEnvelope<T>(decoded))
-      throw createError('protocol', message('errors.responseInvalid'), { status: response.status })
-    return decoded.data
+  #post<T>(path: string, body: object): Promise<T> {
+    return postGatewayJson<T>(this.#connection, path, body, this.#options)
   }
-
-  #httpError(status: number, decoded: unknown): MobileApiError {
-    const fault = readGatewayFault(decoded)
-    const code = fault?.code
-    const raw = fault?.message
-    const kind = errorKind(code, status)
-    return createError(kind, userMessage(kind, code, status, raw), { code, status, rawMessage: raw })
-  }
-}
-
-function isPairingCredential(value: unknown): value is MobilePairingCredential {
-  return (
-    isRecord(value) &&
-    typeof value.deviceId === 'string' &&
-    value.deviceId !== '' &&
-    typeof value.accessToken === 'string' &&
-    value.accessToken !== ''
-  )
-}
-
-function isGatewayEnvelope<T>(value: unknown): value is GatewayEnvelope<T> {
-  if (!isRecord(value) || value.contractVersion !== 1) return false
-  return 'data' in value
-}
-
-function readGatewayFault(value: unknown): MobileGatewayFault['error'] | undefined {
-  if (!isRecord(value) || !isRecord(value.error)) return undefined
-  const code = typeof value.error.code === 'string' ? value.error.code : undefined
-  const message = typeof value.error.message === 'string' ? value.error.message : undefined
-  return code !== undefined && message !== undefined ? { code, message } : undefined
-}
-
-/**
- * Gateway codes that mean this phone's credential (or the typed password) was refused.
- *
- * Only these, on a 401, count as `credentials`: that kind makes the app delete its
- * pairing. A 403 from Cloudflare or another proxy, or a 401 without a gateway
- * envelope, says nothing about the device token and must not sign the phone out.
- */
-const CREDENTIAL_FAULT_CODES = new Set(['unauthorized', 'device-unauthorized', 'credentials'])
-
-function errorKind(code: string | undefined, status: number): MobileApiErrorKind {
-  const normalized = code?.toLowerCase()
-  if (status === 401 && normalized !== undefined && CREDENTIAL_FAULT_CODES.has(normalized)) return 'credentials'
-  if (normalized === 'pairing-not-found') return 'pairing-invalid'
-  if (normalized === 'session-not-found' || normalized === 'not-found') return 'session-not-found'
-  if (normalized === 'model-unavailable') return 'model-unavailable'
-  if (normalized === 'agent-preset-locked') return 'agent-preset-locked'
-  if (normalized === 'agent-preset-not-found') return 'agent-preset-not-found'
-  if (normalized === 'agent-preset-invalid') return 'agent-preset-invalid'
-  if (normalized === 'settings-rejected') return 'settings-rejected'
-  if (normalized === 'settings-conflict') return 'settings-conflict'
-  if (status === 404) return 'session-not-found'
-  // The desktop answered and refused: not an outage, so it is not retried as one.
-  if (normalized === 'upstream-rejected') return 'http'
-  if (normalized === 'upstream-unavailable' || status === 502 || status === 503 || status === 504)
-    return 'desktop-unavailable'
-  if (normalized === 'bad-request' || (status >= 400 && status < 500)) return 'http'
-  return status >= 400 ? 'http' : 'unknown'
-}
-
-function userMessage(
-  kind: MobileApiErrorKind,
-  code: string | undefined,
-  status: number,
-  raw: string | undefined,
-): string {
-  if (raw !== undefined && containsChinese(raw)) return raw
-  if (kind === 'credentials') return message('errors.credentials')
-  if (kind === 'pairing-invalid') return message('errors.pairingInvalid')
-  if (kind === 'session-not-found') return message('errors.notFound')
-  if (kind === 'model-unavailable') return message('errors.modelUnavailable')
-  if (kind === 'agent-preset-locked') return message('errors.agentModeLocked')
-  if (kind === 'agent-preset-not-found') return message('errors.agentPresetNotFound')
-  if (kind === 'agent-preset-invalid') return message('errors.agentPresetLocked')
-  if (kind === 'settings-rejected') return message('errors.settingsRejected')
-  if (kind === 'settings-conflict') return message('errors.settingsConflict')
-  if (kind === 'desktop-unavailable') return message('errors.desktopUnavailable')
-  if (code === 'bad-request') return message('errors.requestInvalid')
-  return format('errors.httpFailed', { status })
-}
-
-function createError(
-  kind: MobileApiErrorKind,
-  message: string,
-  diagnostic: Omit<MobileApiDiagnostic, 'kind'> = {},
-  report = true,
-): MobileApiError {
-  const error = new MobileApiError(kind, message, diagnostic)
-  if (report) console.warn('[mobile-api]', error.diagnostic)
-  return error
-}
-
-function rawMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function containsChinese(value: string): boolean {
-  return /[\u3400-\u9fff]/u.test(value)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-/** Client metadata the account reads require; the gateway validates it again. */
-function accountClientMetadata(): { version: string; locale: string; timezoneOffsetSeconds: number } {
-  return {
-    locale: Intl.DateTimeFormat().resolvedOptions().locale,
-    // `getTimezoneOffset` counts minutes west of UTC; the Host expects the same sign.
-    timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
-    version: appConfig.expo.version,
-  }
-}
-
-function isAccountWallet(value: unknown): value is MobileAccountWallet {
-  return (
-    isRecord(value) &&
-    (value.currency === 'CNY' || value.currency === 'USD') &&
-    typeof value.balance === 'string' &&
-    value.balance.trim() !== ''
-  )
-}
-
-function isAccountProfile(value: unknown): value is {
-  avatarUrl?: string | null
-  contact: string | null
-  name: string | null
-} {
-  return (
-    isRecord(value) &&
-    (value.name === null || typeof value.name === 'string') &&
-    (value.contact === null || typeof value.contact === 'string') &&
-    (value.avatarUrl === undefined || value.avatarUrl === null || typeof value.avatarUrl === 'string')
-  )
-}
-
-/** One slash command the Host advertises; only `name` is required to send it. */
-function isSkillDescriptor(value: unknown): value is MobileSkillDescriptor {
-  return (
-    isRecord(value) &&
-    typeof value.name === 'string' &&
-    value.name.trim() !== '' &&
-    value.name.startsWith('/') === false &&
-    typeof value.description === 'string' &&
-    typeof value.modelInvocable === 'boolean'
-  )
-}
-
-function isReferenceFile(value: unknown): value is MobileReferenceFileCandidate {
-  return (
-    isRecord(value) &&
-    typeof value.path === 'string' &&
-    value.path !== '' &&
-    (value.kind === 'file' || value.kind === 'directory')
-  )
-}
-
-function isReferenceSession(value: unknown): value is MobileReferenceSessionCandidate {
-  return (
-    isRecord(value) &&
-    typeof value.sessionId === 'string' &&
-    value.sessionId !== '' &&
-    typeof value.label === 'string' &&
-    typeof value.mention === 'string' &&
-    value.mention !== '' &&
-    typeof value.sameWorkspace === 'boolean' &&
-    typeof value.createdAt === 'number'
-  )
-}
-
-function isCommandDescriptor(value: unknown): value is MobileCommandDescriptor {
-  return (
-    isRecord(value) &&
-    typeof value.name === 'string' &&
-    value.name.trim() !== '' &&
-    value.name.startsWith('/') === false &&
-    typeof value.description === 'string'
-  )
-}
-
-function isScheduleDeliveryReceipt(value: unknown): value is MobileScheduleDeliveryReceipt {
-  return (
-    isRecord(value) &&
-    typeof value.scheduledAt === 'string' &&
-    typeof value.deliveredAt === 'string' &&
-    typeof value.messageId === 'string' &&
-    value.messageId.trim() !== '' &&
-    typeof value.targetSessionId === 'string' &&
-    value.targetSessionId.trim() !== ''
-  )
-}
-
-function isScheduleDeliveryRecord(value: unknown): value is MobileScheduleDeliveryRecord {
-  return (
-    isScheduleDeliveryReceipt(value) &&
-    isRecord(value) &&
-    (value.prompt === undefined || typeof value.prompt === 'string')
-  )
-}
-
-function isScheduleHistoryPage(value: unknown): value is MobileScheduleHistoryPage {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    value.id.trim() !== '' &&
-    Array.isArray(value.records) &&
-    value.records.every(isScheduleDeliveryRecord) &&
-    typeof value.earlierRecordsUnavailable === 'boolean' &&
-    typeof value.earlierRecordsPruned === 'boolean' &&
-    isRecord(value.retention) &&
-    typeof value.retention.days === 'number' &&
-    typeof value.retention.records === 'number' &&
-    (value.nextBefore === undefined || typeof value.nextBefore === 'string')
-  )
-}
-
-function isScheduleEntry(value: unknown): value is MobileScheduleEntry {
-  if (!isRecord(value) || !isRecord(value.target)) return false
-  return (
-    typeof value.id === 'string' &&
-    value.id.trim() !== '' &&
-    (value.kind === undefined ||
-      value.kind === 'after' ||
-      value.kind === 'at' ||
-      value.kind === 'every' ||
-      value.kind === 'daily' ||
-      value.kind === 'weekly' ||
-      value.kind === 'cron' ||
-      value.kind === 'rrule') &&
-    typeof value.title === 'string' &&
-    typeof value.prompt === 'string' &&
-    typeof value.scheduledAt === 'string' &&
-    (value.createdAt === undefined || typeof value.createdAt === 'string') &&
-    (value.updatedAt === undefined || typeof value.updatedAt === 'string') &&
-    (value.time === undefined || typeof value.time === 'string') &&
-    (value.timeZone === undefined || typeof value.timeZone === 'string') &&
-    (value.weekdays === undefined ||
-      (Array.isArray(value.weekdays) && value.weekdays.every((day) => typeof day === 'number'))) &&
-    (value.everySeconds === undefined || typeof value.everySeconds === 'number') &&
-    (value.afterSeconds === undefined || typeof value.afterSeconds === 'number') &&
-    (value.expression === undefined || typeof value.expression === 'string') &&
-    (value.rrule === undefined || typeof value.rrule === 'string') &&
-    (value.executionActive === undefined || typeof value.executionActive === 'boolean') &&
-    (value.deliveryFloorEndsAt === undefined || typeof value.deliveryFloorEndsAt === 'string') &&
-    (value.lastDelivery === undefined || isScheduleDeliveryReceipt(value.lastDelivery)) &&
-    (value.status === 'active' || value.status === 'paused' || value.status === 'ended') &&
-    (value.target.kind === 'new' ||
-      ((value.target.kind === 'session' || value.target.kind === 'new_once') &&
-        typeof value.target.sessionId === 'string' &&
-        value.target.sessionId.trim() !== ''))
-  )
 }

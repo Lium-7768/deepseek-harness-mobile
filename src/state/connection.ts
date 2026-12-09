@@ -38,10 +38,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
     if (get().initialized && !get().initializationError) return
     if (initialization !== undefined) return initialization
     set({ initialized: false, initializationError: undefined })
-    initialization = Promise.all([
-      loadConnection(),
-      loadConnectionProfiles().catch(() => [] as SavedDesktopProfile[]),
-    ])
+    initialization = Promise.all([loadConnection(), loadConnectionProfiles().catch(() => [] as SavedDesktopProfile[])])
       .then(async ([connection, storedProfiles]) => {
         if (connection === undefined) {
           set({ connection: undefined, initialized: true, profiles: storedProfiles })

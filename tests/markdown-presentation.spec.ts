@@ -39,7 +39,10 @@ it('gives every assistant block its own copy control instead of only the closing
   // `TurnTailNodeView` because a pointer can drag-select any earlier block. A phone
   // cannot, so the strip is unconditional.
   const { readFileSync } = await import('node:fs')
-  const screen = readFileSync(new URL('../src/features/session/session-screen.tsx', import.meta.url), 'utf8')
+  const screen = [
+    readFileSync(new URL('../src/features/session/session-screen.tsx', import.meta.url), 'utf8'),
+    readFileSync(new URL('../src/features/session/use-session-transcript-renderers.tsx', import.meta.url), 'utf8'),
+  ].join('\n')
   expect(screen).toContain('showActions\n')
   expect(screen).not.toContain('assistantActionSequences')
 })

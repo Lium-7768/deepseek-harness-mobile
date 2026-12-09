@@ -34,9 +34,7 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
   if (!head) return null
 
   const isApproval = head.type === 'approval/requested'
-  const kicker = isApproval
-    ? message('interactions.permissionRequest')
-    : message('interactions.question')
+  const kicker = isApproval ? message('interactions.permissionRequest') : message('interactions.question')
   const summaryTitle = isApproval
     ? head.payload.toolName
     : (head.payload.questions[0]?.question ?? message('interactions.question'))
@@ -56,7 +54,7 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
           />
           <Text numberOfLines={1} style={s.kicker}>
             {kicker}
-            {interactions.length > 1 ? ` · 1/${interactions.length}` : ""}
+            {interactions.length > 1 ? ` · 1/${interactions.length}` : ''}
           </Text>
           {collapsed ? (
             <Text numberOfLines={1} style={s.collapsedSummary}>
@@ -71,9 +69,7 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
             onPress={onOpenFullScreen}
             style={({ pressed }) => [s.linkBtn, pressed && s.pressed]}
           >
-            <Text style={s.linkText}>
-              {format('interactions.inlineExpandAll', { count: interactions.length })}
-            </Text>
+            <Text style={s.linkText}>{format('interactions.inlineExpandAll', { count: interactions.length })}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -262,7 +258,11 @@ function InlineQuestionBody({
         {questions.map((q) => (
           <View key={q.id} style={s.questionBlock}>
             <Text style={s.title}>{q.question}</Text>
-            {q.detail ? <Text numberOfLines={2} style={s.detail}>{q.detail}</Text> : null}
+            {q.detail ? (
+              <Text numberOfLines={2} style={s.detail}>
+                {q.detail}
+              </Text>
+            ) : null}
             <View style={s.optionsWrap}>
               {(q.options ?? []).map((opt) => {
                 const active = (draft[q.id]?.selected ?? []).includes(opt.label)
@@ -331,23 +331,23 @@ const makeStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.lg,
       borderWidth: 1,
       marginBottom: 8,
-      overflow: "hidden",
+      overflow: 'hidden',
     },
     header: {
-      alignItems: "center",
+      alignItems: 'center',
       backgroundColor: theme.colors.warningSoft,
-      flexDirection: "row",
-      justifyContent: "space-between",
+      flexDirection: 'row',
+      justifyContent: 'space-between',
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
-    headerTitleRow: { alignItems: "center", flex: 1, flexDirection: "row", gap: 6, minWidth: 0 },
-    headerActions: { alignItems: "center", flexDirection: "row", gap: 8 },
+    headerTitleRow: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 6, minWidth: 0 },
+    headerActions: { alignItems: 'center', flexDirection: 'row', gap: 8 },
     kicker: { color: theme.colors.warningText, fontSize: 12, fontWeight: '600', lineHeight: 16 },
     collapsedSummary: { color: theme.colors.inkMuted, flex: 1, fontSize: 12, lineHeight: 16 },
     linkBtn: { paddingHorizontal: 4, paddingVertical: 2 },
     linkText: { color: theme.colors.accent, fontSize: 12, fontWeight: '500', lineHeight: 16 },
-    iconBtn: { alignItems: "center", height: 24, justifyContent: "center", width: 24 },
+    iconBtn: { alignItems: 'center', height: 24, justifyContent: 'center', width: 24 },
     body: { gap: 8, padding: 12 },
     title: { color: theme.colors.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
     detail: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 18 },
@@ -356,13 +356,13 @@ const makeStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.md,
       padding: 8,
     },
-    btnRow: { flexDirection: "row", gap: 8, marginTop: 2 },
-    btnRowStack: { flexDirection: "column" },
+    btnRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
+    btnRowStack: { flexDirection: 'column' },
     btn: { flex: 1 },
     btnStack: { flex: 0, width: '100%' },
     questionScroll: { maxHeight: 230 },
     questionBlock: { gap: 6 },
-    optionsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    optionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     optionChip: {
       borderColor: theme.colors.borderStrong,
       borderRadius: theme.radius.md,
@@ -373,7 +373,7 @@ const makeStyles = (theme: AppTheme) =>
     optionChipActive: { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accent },
     optionText: { color: theme.colors.ink, fontSize: 13, fontWeight: '500', lineHeight: 18 },
     optionTextActive: { color: theme.colors.accent },
-    customLink: { alignItems: "center", flexDirection: "row", gap: 4, paddingVertical: 2 },
+    customLink: { alignItems: 'center', flexDirection: 'row', gap: 4, paddingVertical: 2 },
     customInput: {
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.border,

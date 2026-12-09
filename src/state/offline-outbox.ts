@@ -16,7 +16,11 @@ interface OfflineOutboxState {
   flushing: boolean
   items: QueuedOutboundPrompt[]
   hydrate: (storageOverride?: SessionListStorage) => Promise<void>
-  enqueue: (sessionId: string, content: MobilePromptContent, storageOverride?: SessionListStorage) => Promise<QueuedOutboundPrompt>
+  enqueue: (
+    sessionId: string,
+    content: MobilePromptContent,
+    storageOverride?: SessionListStorage,
+  ) => Promise<QueuedOutboundPrompt>
   remove: (id: string, storageOverride?: SessionListStorage) => Promise<void>
   flushSession: (
     sessionId: string,
@@ -65,9 +69,9 @@ export const useOfflineOutboxStore = create<OfflineOutboxState>((set, get) => ({
         ? parsed.filter(
             (x): x is QueuedOutboundPrompt =>
               x !== null &&
-              typeof x === "object" &&
-              typeof (x as QueuedOutboundPrompt).id === "string" &&
-              typeof (x as QueuedOutboundPrompt).sessionId === "string" &&
+              typeof x === 'object' &&
+              typeof (x as QueuedOutboundPrompt).id === 'string' &&
+              typeof (x as QueuedOutboundPrompt).sessionId === 'string' &&
               (x as QueuedOutboundPrompt).content !== undefined,
           )
         : []

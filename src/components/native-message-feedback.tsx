@@ -1,4 +1,4 @@
-import { MobileApi, mobileErrorMessage } from '@/api/mobile-api'
+import { type MobileApi, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { NativeIcon } from '@/components/native-icon'
 import { MESSAGE_ACTION_HIT_SLOP, messageActionLayout } from '@/components/session-message-logic'

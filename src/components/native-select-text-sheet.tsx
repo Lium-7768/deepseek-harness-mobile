@@ -56,7 +56,7 @@ const makeStyles = (theme: AppTheme) =>
     headerCopy: { flex: 1, gap: 2 },
     title: { color: theme.colors.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
     hint: { color: theme.colors.inkTertiary, fontSize: 12, lineHeight: 16 },
-    closeBtn: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
+    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
     textInput: {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.lg,

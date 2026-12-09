@@ -1,5 +1,5 @@
 import { useAppTheme } from '@/theme/hooks'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { AccessibilityInfo, StyleSheet, View } from 'react-native'
 import Animated, {
   Easing,
@@ -104,8 +104,9 @@ export function NativeWhaleMark({
     transform: [{ scale: interpolate(progress.value, [0.35, 1], [1, 1.02]) * (1 + pulse.value * 0.075) }],
   }))
   const height = (size * VIEWBOX.height) / VIEWBOX.width
+  const frameStyle = useMemo(() => ({ height, width: size }), [height, size])
   return (
-    <View accessibilityElementsHidden style={{ height, width: size }}>
+    <View accessibilityElementsHidden style={frameStyle}>
       <Animated.View style={[StyleSheet.absoluteFill, stillStyle]}>
         <Svg height={height} viewBox={`0 0 ${VIEWBOX.width} ${VIEWBOX.height}`} width={size}>
           <Path d={WHALE_PATH} fill={theme.colors.launchInk} />

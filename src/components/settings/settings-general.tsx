@@ -15,7 +15,7 @@ import { NativeIcon } from '@/components/native-icon'
 import { agentPresetDescription, agentPresetName } from '@/components/session-composer-logic'
 import { format, t as message } from '@/locale'
 import { useAppearanceStore } from '@/state/appearance'
-import { useConnectionStore } from '@/state/connection'
+import { type useConnectionStore } from '@/state/connection'
 import { useNotificationPrivacyStore } from '@/state/notification-privacy'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -89,8 +89,7 @@ export function GeneralSettings({
   const performanceUsageLabel = (mode: PerformanceUsageMode): string =>
     mode === 'compact' ? message('settings.performanceUsageCompact') : message('settings.performanceUsageDetailed')
   const sessionLogDescriptor = namespace(settings.data, 'session-log-deepseek')
-  const sessionLogEnabled =
-    readRecord(namespaceValue(settings.data, 'session-log-deepseek'))?.enabled === true
+  const sessionLogEnabled = readRecord(namespaceValue(settings.data, 'session-log-deepseek'))?.enabled === true
   const permissionDefault =
     readString(readRecord(namespaceValue(settings.data, 'permission'))?.defaultPreset) ?? 'workspace-write'
   // The phone renders its own stored preference: the desktop value describes the

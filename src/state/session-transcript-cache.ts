@@ -41,9 +41,8 @@ function lruKey(connection: MobileConnection | undefined): string | undefined {
 }
 
 function sanitizeHistoryPayload(payload: SessionHistoryPayload): SessionHistoryPayload {
-  const items = payload.items.length > MAX_EVENTS_PER_SESSION
-    ? payload.items.slice(-MAX_EVENTS_PER_SESSION)
-    : payload.items
+  const items =
+    payload.items.length > MAX_EVENTS_PER_SESSION ? payload.items.slice(-MAX_EVENTS_PER_SESSION) : payload.items
   return {
     ...payload,
     delta: false,
@@ -101,7 +100,9 @@ export async function persistCachedSessionTranscript(
   try {
     const rawIndex = await store.getItem(indexKey).catch(() => null)
     const list = rawIndex ? (JSON.parse(rawIndex) as unknown) : []
-    const prev = Array.isArray(list) ? list.filter((id): id is string => typeof id === "string" && id !== sessionId) : []
+    const prev = Array.isArray(list)
+      ? list.filter((id): id is string => typeof id === 'string' && id !== sessionId)
+      : []
     const next = [sessionId, ...prev]
     const evicted = next.slice(MAX_CACHED_SESSIONS)
     const kept = next.slice(0, MAX_CACHED_SESSIONS)

@@ -20,14 +20,15 @@ export function extractWebSearchSources(body: string | undefined, primaryUrl?: s
   const out: WebSearchSourceItem[] = []
   const seen = new Set<string>()
   const add = (rawUrl: string, rawTitle?: string) => {
-    const cleaned = rawUrl.trim().replace(/[),.;\]]+$/, "")
+    const cleaned = rawUrl.trim().replace(/[),.;\]]+$/, '')
     if (!/^https?:\/\//i.test(cleaned)) return
     if (seen.has(cleaned)) return
     try {
       const parsed = new URL(cleaned)
       seen.add(cleaned)
-      const domain = parsed.hostname.replace(/^www\./i, "")
-      const title = rawTitle && rawTitle.trim() !== "" ? rawTitle.trim() : domain + (parsed.pathname !== "/" ? parsed.pathname : "")
+      const domain = parsed.hostname.replace(/^www\./i, '')
+      const title =
+        rawTitle && rawTitle.trim() !== '' ? rawTitle.trim() : domain + (parsed.pathname !== '/' ? parsed.pathname : '')
       out.push({ title, url: cleaned, domain })
     } catch {
       // Ignore malformed URL.

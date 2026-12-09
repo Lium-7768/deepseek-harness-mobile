@@ -2,7 +2,7 @@ import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { NativeIcon } from '@/components/native-icon'
 import { t as message } from '@/locale'
-import { useConnectionStore } from '@/state/connection'
+import { type useConnectionStore } from '@/state/connection'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { memo, useMemo, useState } from 'react'
@@ -109,12 +109,7 @@ export function PluginSettings({
           {message(namespaces.length === 0 ? 'settings.noPlugins' : 'settings.noPluginMatches')}
         </Text>
       }
-      renderItem={({ item }) => (
-        <PluginRow
-          item={item}
-          onOpenGroup={setActiveGroup}
-        />
-      )}
+      renderItem={({ item }) => <PluginRow item={item} onOpenGroup={setActiveGroup} />}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { MobileApi } from '@/api/mobile-api'
+import { type MobileApi } from '@/api/mobile-api'
 import { tapFeedback } from '@/components/haptics'
 import { NativeActionButton } from '@/components/native-action-button'
 import { NativeIcon } from '@/components/native-icon'
@@ -12,7 +12,7 @@ import { MONOSPACE_FONT } from '@/theme/platform'
 import { File, Paths } from 'expo-file-system'
 import { Image } from 'expo-image'
 import * as Sharing from 'expo-sharing'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp|bmp|heic|heif)$/i
@@ -20,6 +20,35 @@ const MARKDOWN_EXTENSIONS = /\.(md|mdx|markdown)$/i
 const BINARY_EXTENSIONS = /\.(pdf|docx?|xlsx?|pptx?|zip|tar|gz|tgz|7z|rar|mp3|mp4|mov|wav|sqlite3?|db|ipa|dmg)$/i
 const SHARE_CHUNK_BYTES = 1024 * 1024
 const SHARE_MAX_BYTES = 25 * 1024 * 1024
+const PREVIEW_CACHE_PREFIX = 'dsh-preview-'
+const STALE_PREVIEW_MAX_AGE_MS = 30 * 60 * 1000
+let sweptStalePreviewsOnBoot = false
+
+function deletePreviewFileQuietly(target: File): void {
+  try {
+    if (target.exists) target.delete()
+  } catch {
+    // Ignore cache deletion races when OS already purged temporary storage.
+  }
+}
+
+function sweepStalePreviewCacheFilesOnce(): void {
+  if (sweptStalePreviewsOnBoot) return
+  sweptStalePreviewsOnBoot = true
+  try {
+    const now = Date.now()
+    for (const entry of Paths.cache.list()) {
+      if (!(entry instanceof File) || !entry.name.startsWith(PREVIEW_CACHE_PREFIX)) continue
+      const match = /^dsh-preview-(\d+)-/.exec(entry.name)
+      const createdAt = match ? Number(match[1]) : 0
+      if (!Number.isFinite(createdAt) || now - createdAt >= STALE_PREVIEW_MAX_AGE_MS) {
+        deletePreviewFileQuietly(entry)
+      }
+    }
+  } catch {
+    // Ignore if cache directory has not been initialized yet.
+  }
+}
 
 function formatByteSize(bytes: number | undefined): string {
   if (bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return '—'
@@ -56,6 +85,28 @@ export function NativeDeliverablePreviewSheet({
   const [binaryMeta, setBinaryMeta] = useState<{ mediaType: string; size?: number } | undefined>(undefined)
   const [errorText, setErrorText] = useState<string | undefined>(undefined)
   const [renderMarkdown, setRenderMarkdown] = useState(true)
+  const trackedCacheFilesRef = useRef<Set<File>>(new Set())
+  const sharingActiveRef = useRef(false)
+  const deferredFlushRef = useRef(false)
+
+  const flushTrackedCacheFiles = useCallback(() => {
+    if (sharingActiveRef.current) {
+      deferredFlushRef.current = true
+      return
+    }
+    deferredFlushRef.current = false
+    for (const cached of trackedCacheFilesRef.current) {
+      deletePreviewFileQuietly(cached)
+    }
+    trackedCacheFilesRef.current.clear()
+  }, [])
+
+  useEffect(() => {
+    sweepStalePreviewCacheFilesOnce()
+    return () => {
+      flushTrackedCacheFiles()
+    }
+  }, [flushTrackedCacheFiles])
 
   const fileName = useMemo(() => {
     if (!file) return ''
@@ -67,8 +118,9 @@ export function NativeDeliverablePreviewSheet({
 
   const downloadToCacheFile = useCallback(
     async (targetPath: string, name: string): Promise<{ uri: string; mediaType: string; size?: number }> => {
-      const cacheFile = new File(Paths.cache, `dsh-preview-${Date.now()}-${sanitizeFileName(name)}`)
+      const cacheFile = new File(Paths.cache, `${PREVIEW_CACHE_PREFIX}${Date.now()}-${sanitizeFileName(name)}`)
       cacheFile.create({ overwrite: true })
+      trackedCacheFilesRef.current.add(cacheFile)
       let offset = 0
       let mediaType = 'application/octet-stream'
       let totalSize: number | undefined
@@ -144,8 +196,9 @@ export function NativeDeliverablePreviewSheet({
 
     return () => {
       cancelled = true
+      flushTrackedCacheFiles()
     }
-  }, [api, downloadToCacheFile, file, fileName, sessionId])
+  }, [api, downloadToCacheFile, file, fileName, flushTrackedCacheFiles, sessionId])
 
   const loadMore = async (): Promise<void> => {
     if (!file || loadingMore || eof) return
@@ -164,6 +217,7 @@ export function NativeDeliverablePreviewSheet({
 
   const shareFile = async (): Promise<void> => {
     if (!file || sharing) return
+    sharingActiveRef.current = true
     setSharing(true)
     try {
       if (!(await Sharing.isAvailableAsync())) return
@@ -175,33 +229,34 @@ export function NativeDeliverablePreviewSheet({
         error instanceof Error ? error.message : message('common.retry'),
       )
     } finally {
+      sharingActiveRef.current = false
       setSharing(false)
+      if (deferredFlushRef.current) flushTrackedCacheFiles()
     }
   }
 
   const copyPath = (): void => {
     if (!file) return
-    void import('expo-clipboard').then((clipboardMod) => clipboardMod.setStringAsync(file.path)).then(() => {
-      tapFeedback()
-      showSnackbar(message('copy.pathCopied'))
-    })
+    void import('expo-clipboard')
+      .then((clipboardMod) => clipboardMod.setStringAsync(file.path))
+      .then(() => {
+        tapFeedback()
+        showSnackbar(message('copy.pathCopied'))
+      })
   }
 
   const copyContent = (): void => {
     if (!textContent) return
-    void import('expo-clipboard').then((clipboardMod) => clipboardMod.setStringAsync(textContent)).then(() => {
-      tapFeedback()
-      showSnackbar(message('conversation.copied'))
-    })
+    void import('expo-clipboard')
+      .then((clipboardMod) => clipboardMod.setStringAsync(textContent))
+      .then(() => {
+        tapFeedback()
+        showSnackbar(message('conversation.copied'))
+      })
   }
 
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={onClose}
-      presentationStyle="pageSheet"
-      visible={file !== undefined}
-    >
+    <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={file !== undefined}>
       <View style={s.root}>
         <View style={s.header}>
           <View style={s.headerTitleWrap}>
@@ -221,7 +276,9 @@ export function NativeDeliverablePreviewSheet({
               style={({ pressed }) => [s.pillBtn, pressed && s.pressed]}
             >
               <Text style={s.pillText}>
-                {renderMarkdown ? message('conversation.deliverableRawToggle') : message('conversation.deliverableRenderedToggle')}
+                {renderMarkdown
+                  ? message('conversation.deliverableRawToggle')
+                  : message('conversation.deliverableRenderedToggle')}
               </Text>
             </Pressable>
           ) : null}
@@ -279,7 +336,12 @@ export function NativeDeliverablePreviewSheet({
           <View style={s.center}>
             <NativeIcon name="warning-outline" size={24} color={theme.colors.danger} />
             <Text style={s.errorText}>{errorText}</Text>
-            <NativeActionButton label={message('conversation.copyPath')} icon="copy-outline" variant="secondary" onPress={copyPath} />
+            <NativeActionButton
+              label={message('conversation.copyPath')}
+              icon="copy-outline"
+              variant="secondary"
+              onPress={copyPath}
+            />
           </View>
         ) : imageUri !== undefined ? (
           <View style={s.imageWrap}>
@@ -307,7 +369,9 @@ export function NativeDeliverablePreviewSheet({
             {isMarkdown && renderMarkdown ? (
               <NativeMarkdown
                 markdown={textContent ?? ''}
-                onCopyCode={(code) => { void import('expo-clipboard').then((clipboardMod) => clipboardMod.setStringAsync(code)) }}
+                onCopyCode={(code) => {
+                  void import('expo-clipboard').then((clipboardMod) => clipboardMod.setStringAsync(code))
+                }}
               />
             ) : (
               <Text selectable style={s.code}>
@@ -362,11 +426,11 @@ const makeStyles = (theme: AppTheme) =>
     pillText: { color: theme.colors.inkMuted, fontSize: 12, fontWeight: '500', lineHeight: 16 },
     body: { gap: 12, padding: 16 },
     code: { color: theme.colors.ink, fontFamily: MONOSPACE_FONT, fontSize: 12, lineHeight: 18 },
-    loadMoreWrap: { alignItems: "center", paddingVertical: 12 },
-    center: { alignItems: "center", flex: 1, gap: 14, justifyContent: "center", paddingHorizontal: 28 },
-    centerText: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 20, textAlign: "center" },
-    errorText: { color: theme.colors.danger, fontSize: 13, lineHeight: 20, textAlign: "center" },
+    loadMoreWrap: { alignItems: 'center', paddingVertical: 12 },
+    center: { alignItems: 'center', flex: 1, gap: 14, justifyContent: 'center', paddingHorizontal: 28 },
+    centerText: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+    errorText: { color: theme.colors.danger, fontSize: 13, lineHeight: 20, textAlign: 'center' },
     imageWrap: { flex: 1, padding: 12 },
-    image: { flex: 1, width: "100%" },
+    image: { flex: 1, width: '100%' },
     pressed: { opacity: 0.6 },
   })

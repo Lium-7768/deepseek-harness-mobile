@@ -19,6 +19,47 @@ vi.mock('@/theme/hooks', async () => {
     useThemedStyles: (factory: (theme: unknown) => unknown) => factory(themes.dark),
   }
 })
+vi.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children?: unknown }) => children ?? null,
+  Gesture: {
+    Pan: () => {
+      const g: Record<string, () => unknown> = {}
+      for (const m of [
+        'enabled',
+        'activeOffsetX',
+        'failOffsetY',
+        'minPointers',
+        'maxPointers',
+        'onStart',
+        'onUpdate',
+        'onEnd',
+        'onFinalize',
+      ])
+        g[m] = () => g
+      return g
+    },
+    Pinch: () => {
+      const g: Record<string, () => unknown> = {}
+      for (const m of ['onStart', 'onUpdate', 'onEnd']) g[m] = () => g
+      return g
+    },
+    Tap: () => {
+      const g: Record<string, () => unknown> = {}
+      for (const m of ['numberOfTaps', 'maxDuration', 'onEnd']) g[m] = () => g
+      return g
+    },
+    Simultaneous: (...gestures: unknown[]) => gestures,
+  },
+}))
+vi.mock('react-native-reanimated', () => ({
+  default: { View: 'View' },
+  useSharedValue: <T>(initial: T) => ({ value: initial }),
+  useAnimatedStyle: (updater: () => object) => updater(),
+  withSpring: <T>(target: T) => target,
+}))
+vi.mock('react-native-worklets', () => ({
+  scheduleOnRN: <Args extends unknown[]>(fn: (...args: Args) => unknown, ...args: Args) => fn(...args),
+}))
 vi.mock('@/components/native-icon', () => ({ NativeIcon: 'Icon' }))
 vi.mock('expo-image', () => ({ Image: 'ExpoImage' }))
 vi.mock('expo-file-system', () => ({ File: vi.fn(), Paths: { cache: '/tmp' } }))

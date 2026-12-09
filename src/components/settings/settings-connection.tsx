@@ -213,15 +213,15 @@ const makeLocalStyles = (theme: AppTheme) =>
     actionsCol: { gap: 10, marginTop: 8 },
     profilesCard: { gap: 10, marginTop: 14 },
     profileRow: {
-      alignItems: "center",
+      alignItems: 'center',
       borderTopColor: theme.colors.borderHairline,
       borderTopWidth: StyleSheet.hairlineWidth,
-      flexDirection: "row",
+      flexDirection: 'row',
       gap: 10,
       paddingTop: 10,
     },
     profileMain: { flex: 1, gap: 2, minWidth: 0 },
-    profileTitleRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    profileTitleRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     profileLabel: { color: theme.colors.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
     profileUrl: { color: theme.colors.inkTertiary, fontSize: 12, lineHeight: 16 },
     activeBadge: {
@@ -233,7 +233,7 @@ const makeLocalStyles = (theme: AppTheme) =>
     activeBadgeText: { color: theme.colors.accent, fontSize: 11, fontWeight: '600', lineHeight: 15 },
     pingText: { color: theme.colors.success, fontSize: 11, lineHeight: 15 },
     pingOffline: { color: theme.colors.danger },
-    profileButtons: { alignItems: "center", flexDirection: "row", gap: 8 },
+    profileButtons: { alignItems: 'center', flexDirection: 'row', gap: 8 },
     switchBtn: {
       backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,
@@ -243,6 +243,6 @@ const makeLocalStyles = (theme: AppTheme) =>
       paddingVertical: 5,
     },
     switchText: { color: theme.colors.accent, fontSize: 12, fontWeight: '600', lineHeight: 16 },
-    removeBtn: { alignItems: "center", height: 30, justifyContent: "center", width: 30 },
+    removeBtn: { alignItems: 'center', height: 30, justifyContent: 'center', width: 30 },
     pressed: { opacity: 0.65 },
   })

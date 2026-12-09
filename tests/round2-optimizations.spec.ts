@@ -7,7 +7,11 @@ vi.mock('react-native', () => ({
   Text: 'Text',
 }))
 vi.mock('expo-router', () => ({ useLocalSearchParams: () => ({}) }))
-vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }))
+vi.mock('expo-secure-store', () => ({
+  getItemAsync: async () => null,
+  setItemAsync: async () => undefined,
+  deleteItemAsync: async () => undefined,
+}))
 
 import { QueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/api/query-keys'
@@ -91,7 +95,9 @@ describe('round-2 mobile desktop-parity optimizations', () => {
         type: 'session/event',
         sessionId: 's1',
         seq: 10,
-        payload: { event: { type: 'assistant/message', time: 1000, data: { turn: 3, step: 1, content: 'Hello world!' } } },
+        payload: {
+          event: { type: 'assistant/message', time: 1000, data: { turn: 3, step: 1, content: 'Hello world!' } },
+        },
       },
     ])
     const settled = qc.getQueryData<SessionEventsPayload>(queryKeys.sessionEvents('s1'))

@@ -322,7 +322,7 @@ export default function SubagentSessionScreen(): React.JSX.Element {
               maxToRenderPerBatch={8}
               updateCellsBatchingPeriod={32}
               windowSize={9}
-              removeClippedSubviews={Platform.OS === "ios" && entries.length > 40}
+              removeClippedSubviews={Platform.OS === 'ios' && entries.length > 40}
               data={entries}
               keyExtractor={keyExtractor}
               renderItem={renderEntry}

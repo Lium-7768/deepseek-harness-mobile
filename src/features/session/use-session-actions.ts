@@ -1,4 +1,4 @@
-import { MobileApi, MobileApiError } from '@/api/mobile-api'
+import { type MobileApi, MobileApiError } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { isGoalView } from '@/api/goal-payload'
 import { submitSessionInput } from '@/components/command-submit-logic'

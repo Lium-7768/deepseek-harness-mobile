@@ -1,4 +1,11 @@
-import { type ApprovalQuickActionMeta, awaySummary, type NoticeKind, noticeContent, noticeIdentifier, shouldNotice } from './notification-content'
+import {
+  type ApprovalQuickActionMeta,
+  awaySummary,
+  type NoticeKind,
+  noticeContent,
+  noticeIdentifier,
+  shouldNotice,
+} from './notification-content'
 import { notificationDetailsHidden } from './notification-privacy'
 import { showSnackbar } from '@/state/snackbar'
 import { t as message } from '@/locale'
@@ -350,7 +357,13 @@ async function present(
       // Posting under a stable identifier replaces the conversation's previous notice of
       // the same kind instead of stacking a second banner for one turn.
       identifier: noticeIdentifier(sessionId, kind),
-      content: noticeContent(kind, sessionId, hidden ? undefined : titles.get(sessionId), hidden ? undefined : detail, approval),
+      content: noticeContent(
+        kind,
+        sessionId,
+        hidden ? undefined : titles.get(sessionId),
+        hidden ? undefined : detail,
+        approval,
+      ),
       trigger: null,
     })
   } catch {

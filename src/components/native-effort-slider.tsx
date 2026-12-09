@@ -46,6 +46,7 @@ export function NativeEffortSlider({
   const locked = disabled || choices.length < 2
   const update = (x: number): number => {
     const next = effortIndexAtPosition(x, width, choices.length)
+    if (dragging.current === identity && preview?.identity === identity && preview.index === next) return next
     dragging.current = identity
     setPreview({ identity, index: next })
     onPreview(choices[next]?.id)

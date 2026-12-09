@@ -1,24 +1,13 @@
-import {
-  ATTACHMENT_DRAFT_BUDGET_BYTES,
-  MAX_ATTACHMENTS,
-  attachmentBytes,
-  attachmentsWithinBudget,
-  formatAttachmentBytes,
-} from '@/components/attachment-policy'
-import type { DraftImage } from '@/components/composer-types'
+import { attachmentBytes, formatAttachmentBytes } from '@/components/attachment-policy'
 import { tapFeedback } from '@/components/haptics'
-import { prepareAttachment } from '@/components/image-attachments'
 import { composerLayout } from '@/components/native-layout'
+import { useComposerAttachments } from '@/components/use-composer-attachments'
+import { WorkspaceComposerMenus } from '@/components/workspace-composer-menus'
+import { makeWorkspaceComposerStyles } from '@/components/workspace-composer-styles'
 import { catalogModelLabel, selectedCatalogModel } from '@/components/session-selection-logic'
 import { NativeIcon } from '@/components/native-icon'
-import { NativeMenuPanel, type NativeMenuGroup, type NativeMenuNotice } from '@/components/native-menu-panel'
-import { NativeModelPicker } from '@/components/native-model-picker'
-import { NativeInputTriggerMenu } from '@/components/native-input-trigger-menu'
-import { NativeMentionMenu } from '@/components/native-mention-menu'
-import { NativeWorkspaceFilePicker } from '@/components/native-workspace-file-picker'
+import type { NativeMenuGroup, NativeMenuNotice } from '@/components/native-menu-panel'
 import { showSnackbar } from '@/state/snackbar'
-import { applyCommandPick, type CommandTrigger } from '@/components/input-trigger-logic'
-import { pickMention } from '@/components/mention-logic'
 import { NativePlanChip } from '@/components/native-plan-chip'
 import type { PlanState } from '@/components/plan-logic'
 import { reasoningEffortLabel } from '@/components/model-picker-logic'
@@ -32,9 +21,7 @@ import {
 } from '@/components/session-composer-logic'
 import { format, t as message } from '@/locale'
 import { useComposerDraftStore } from '@/state/composer-drafts'
-import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import { MONOSPACE_FONT } from '@/theme/platform'
 import type {
   MobileAgentPresetEntry,
   MobileSessionModelsPayload,
@@ -46,18 +33,8 @@ import type {
   MobileSkillDescriptor,
 } from '@/types/mobile'
 import { Image } from 'expo-image'
-import * as ImagePicker from 'expo-image-picker'
 import { useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native'
+import { ActivityIndicator, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native'
 
 type Props = {
   variant?: 'hero' | 'docked'
@@ -166,7 +143,7 @@ export function WorkspaceComposer({
   draftScope,
 }: Props): React.JSX.Element {
   const theme = useAppTheme()
-  const s = useThemedStyles(makeStyles)
+  const s = useThemedStyles(makeWorkspaceComposerStyles)
   const { width, height, fontScale } = useWindowDimensions()
   const layout = composerLayout(width, fontScale)
   const draftKey = draftScope ?? sessionId ?? 'workspace'
@@ -183,7 +160,9 @@ export function WorkspaceComposer({
   const [caret, setCaret] = useState(0)
   const [commandMenuDismissed, setCommandMenuDismissed] = useState(false)
   const [mentionMenuDismissed, setMentionMenuDismissed] = useState(false)
-  const [draftImages, setDraftImages] = useState<DraftImage[]>([])
+  const controlsDisabled = disabled || sending || cancelling || continuing || selectionPending
+  const { chooseImageSource, draftImages, pasteClipboardImage, setDraftImages } =
+    useComposerAttachments(controlsDisabled)
   const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false)
   const modelTriggerRef = useRef<View>(null)
   const sendingRef = useRef(false)
@@ -223,122 +202,6 @@ export function WorkspaceComposer({
       sendingRef.current = false
     }
   }
-  /**
-   * Shrinks the picked files before anything reaches the draft.
-   *
-   * The picker returns full-resolution files and the gateway refuses a body over 12 MB,
-   * which four photos exceed once base64 inflates them by a third. Each image is
-   * re-encoded on the device; the ones that no longer fit the draft budget are reported
-   * instead of failing the send later.
-   */
-  const appendImages = async (assets: ImagePicker.ImagePickerAsset[]): Promise<void> => {
-    const room = MAX_ATTACHMENTS - draftImages.length
-    if (room <= 0) {
-      // The desktop names the cap instead of silently ignoring the pick.
-      Alert.alert(message('composer.imageAddFailedTitle'), format('composer.imageTooMany', { count: MAX_ATTACHMENTS }))
-      return
-    }
-    if (assets.length > room)
-      Alert.alert(
-        message('composer.imageAddFailedTitle'),
-        format('composer.imageTooManyPartial', {
-          count: MAX_ATTACHMENTS,
-          skipped: assets.length - room,
-        }),
-      )
-    const sliced = assets.slice(0, room)
-    const prepared = await Promise.all(
-      sliced.map((asset) =>
-        prepareAttachment({
-          ...(asset.width === null ? {} : { width: asset.width }),
-          ...(asset.height === null ? {} : { height: asset.height }),
-          ...(asset.fileName ? { name: asset.fileName } : {}),
-          uri: asset.uri,
-        }).catch(() => undefined),
-      ),
-    )
-    const usable = prepared.filter((image): image is DraftImage => image !== undefined)
-    if (usable.length === 0) {
-      Alert.alert(message('composer.imageAddFailedTitle'), message('composer.imageAddFailedBody'))
-      return
-    }
-    const accepted: DraftImage[] = []
-    let skipped = sliced.length - usable.length
-    for (const image of usable) {
-      if (attachmentsWithinBudget([...draftImages, ...accepted, image])) accepted.push(image)
-      else skipped += 1
-    }
-    if (accepted.length > 0) setDraftImages((current) => [...current, ...accepted].slice(0, MAX_ATTACHMENTS))
-    if (skipped > 0)
-      Alert.alert(
-        message('composer.imageSkippedTitle'),
-        format('composer.imageSkippedBody', {
-          count: skipped,
-          limit: formatAttachmentBytes(ATTACHMENT_DRAFT_BUDGET_BYTES),
-        }),
-      )
-    if (accepted.length > 0) tapFeedback()
-  }
-  const pickImage = async (): Promise<void> => {
-    if (controlsDisabled || draftImages.length >= MAX_ATTACHMENTS) return
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        allowsMultipleSelection: true,
-        base64: false,
-        mediaTypes: ['images'],
-        quality: 1,
-        selectionLimit: MAX_ATTACHMENTS - draftImages.length,
-      })
-      if (!result.canceled) await appendImages(result.assets)
-    } catch {
-      Alert.alert(message('composer.photoLibraryFailedTitle'), message('composer.photoLibraryFailedBody'))
-    }
-  }
-  const captureImage = async (): Promise<void> => {
-    if (controlsDisabled || draftImages.length >= MAX_ATTACHMENTS) return
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync()
-      if (!permission.granted) {
-        Alert.alert(message('composer.cameraPermissionTitle'), message('composer.cameraPermissionBody'))
-        return
-      }
-      const result = await ImagePicker.launchCameraAsync({ base64: false, mediaTypes: ['images'], quality: 1 })
-      if (!result.canceled) await appendImages(result.assets)
-    } catch {
-      Alert.alert(message('composer.cameraFailedTitle'), message('composer.cameraFailedBody'))
-    }
-  }
-  const pasteClipboardImage = async (): Promise<void> => {
-    if (controlsDisabled || draftImages.length >= MAX_ATTACHMENTS) return
-    try {
-      const Clipboard = await import('expo-clipboard')
-      const hasImg = await Clipboard.hasImageAsync()
-      if (!hasImg) {
-        showSnackbar(message('composer.clipboardNoImage'))
-        return
-      }
-      const pasted = await Clipboard.getImageAsync({ format: 'jpeg', jpegQuality: 0.92 })
-      if (!pasted?.data) {
-        showSnackbar(message('composer.clipboardNoImage'))
-        return
-      }
-      const rawBase64 = pasted.data.replace(/^data:image\/[^;]+;base64,/, '')
-      const { File, Paths } = await import('expo-file-system')
-      const tempFile = new File(Paths.cache, `dsh-clipboard-${Date.now()}.jpg`)
-      tempFile.create({ overwrite: true })
-      tempFile.write(rawBase64, { encoding: 'base64' })
-      await appendImages([
-        {
-          uri: tempFile.uri,
-          width: pasted.size?.width ?? 0,
-          height: pasted.size?.height ?? 0,
-          fileName: `clipboard-${Date.now()}.jpg`,
-        } as ImagePicker.ImagePickerAsset,
-      ])
-    } catch {
-      Alert.alert(message('composer.imageAddFailedTitle'), message('composer.imageAddFailedBody'))
-    }
-  }
   const insertPickedWorkspaceMention = (mention: string, isDirectory: boolean): void => {
     const at = Math.max(0, Math.min(caret, text.length))
     const before = text.slice(0, at)
@@ -348,14 +211,6 @@ export function WorkspaceComposer({
     const inserted = `${lead}${mention}${tail}`
     setText(`${before}${inserted}${after}`)
     setCaret(before.length + inserted.length)
-  }
-  const chooseImageSource = (): void => {
-    if (controlsDisabled || draftImages.length >= MAX_ATTACHMENTS) return
-    Alert.alert(message('composer.addImage'), message('composer.addImageDetail'), [
-      { text: message('composer.takePhoto'), onPress: () => void captureImage() },
-      { text: message('composer.choosePhoto'), onPress: () => void pickImage() },
-      { text: message('common.cancel'), style: 'cancel' },
-    ])
   }
   const hasSession = sessionId !== undefined && sessionId.length > 0
   const modeLabel = agentPresetLabel(agentPreset)
@@ -372,7 +227,6 @@ export function WorkspaceComposer({
     permissions === undefined
       ? message('session.permissionWorkspaceBadge')
       : permissionLabel(permissions.currentValue, permissions)
-  const controlsDisabled = disabled || sending || cancelling || continuing || selectionPending
   const submitting = sending || cancelling || continuing || selectionPending
 
   // The three pickers print the same rows the Web's `Menu` primitive does: the
@@ -775,263 +629,51 @@ export function WorkspaceComposer({
           </View>
         </View>
       </View>
-      <NativeMenuPanel
-        actionMenu
-        groups={addGroups}
-        onClose={() => setOpenPicker(undefined)}
-        onSelect={(value) => {
-          addActions[value]?.()
+      <WorkspaceComposerMenus
+        addActions={addActions}
+        addGroups={addGroups}
+        agentPreset={agentPreset}
+        caret={caret}
+        commandMenuDismissed={commandMenuDismissed}
+        commands={commands}
+        controlsDisabled={controlsDisabled}
+        hasSession={hasSession}
+        lookupReferences={lookupReferences}
+        mentionMenuDismissed={mentionMenuDismissed}
+        modeGroups={modeGroups}
+        modeNotice={modeNotice}
+        model={model}
+        modelCatalog={modelCatalog}
+        modelCatalogError={modelCatalogError}
+        modelCatalogLoading={modelCatalogLoading}
+        modelNotice={modelNotice}
+        modelTriggerRef={modelTriggerRef}
+        onCloseCommandMenu={() => setCommandMenuDismissed(true)}
+        onCloseMentionMenu={() => setMentionMenuDismissed(true)}
+        onClosePicker={() => setOpenPicker(undefined)}
+        onCloseWorkspacePicker={() => setWorkspacePickerOpen(false)}
+        onInsertWorkspaceMention={insertPickedWorkspaceMention}
+        onRetryModels={onRetryModels}
+        onSelectMode={onSelectMode}
+        onSelectModel={onSelectModel}
+        onSelectModelOption={selectModelOption}
+        onSelectPermission={onSelectPermission}
+        onTextAndCaretChange={(nextText, nextCaret, dismissed) => {
+          setText(nextText)
+          setCaret(nextCaret)
+          if (dismissed === 'command') setCommandMenuDismissed(true)
+          else setMentionMenuDismissed(true)
         }}
-        open={openPicker === 'add'}
-        title={message('composer.addContent')}
+        openPicker={openPicker}
+        permissionGroups={permissionGroups}
+        permissionLocked={permissionLocked}
+        permissionNotice={permissionNotice}
+        permissions={permissions}
+        skills={skills}
+        text={text}
+        workspacePickerOpen={workspacePickerOpen}
       />
-      <NativeMenuPanel
-        groups={permissionGroups}
-        notice={permissionNotice}
-        onClose={() => setOpenPicker(undefined)}
-        onSelect={(value) => {
-          if (!controlsDisabled && !permissionLocked && hasSession && value !== permissions?.currentValue)
-            void onSelectPermission?.(value)
-        }}
-        open={openPicker === 'permission'}
-        rowRole="select"
-        title={message('permission.selectTitle')}
-      />
-      <NativeMenuPanel
-        groups={modeGroups}
-        notice={modeNotice}
-        onClose={() => setOpenPicker(undefined)}
-        onSelect={(value) => {
-          if (!controlsDisabled && hasSession && value !== (agentPreset ?? 'standard')) void onSelectMode?.(value)
-        }}
-        open={openPicker === 'mode'}
-        rowRole="select"
-        title={message('mode.selectTitle')}
-      />
-      {commands === undefined || commandMenuDismissed ? null : (
-        <NativeInputTriggerMenu
-          caret={caret}
-          commands={commands}
-          skills={skills}
-          onClose={() => setCommandMenuDismissed(true)}
-          onPick={(picked, trigger: CommandTrigger) => {
-            const next = applyCommandPick(text, trigger, picked.name)
-            setText(next.text)
-            setCaret(next.caret)
-            setCommandMenuDismissed(true)
-          }}
-          text={text}
-        />
-      )}
-      {lookupReferences === undefined || mentionMenuDismissed ? null : (
-        <NativeMentionMenu
-          caret={caret}
-          lookup={lookupReferences}
-          onClose={() => setMentionMenuDismissed(true)}
-          onPick={(row, trigger) => {
-            const next = pickMention(text, trigger, row)
-            setText(next.text)
-            setCaret(next.caret)
-            setMentionMenuDismissed(true)
-          }}
-          text={text}
-        />
-      )}
-      <NativeModelPicker
-        anchorRef={modelTriggerRef}
-        disabled={controlsDisabled || !hasSession || onSelectModel === undefined}
-        effort={model?.reasoningEffort}
-        groups={modelCatalog?.groups ?? []}
-        failures={modelCatalog?.failures ?? []}
-        routable={modelCatalog?.routable}
-        loading={modelCatalogLoading}
-        failed={modelCatalogError}
-        onRetry={onRetryModels}
-        notice={modelNotice?.text}
-        onClose={() => setOpenPicker(undefined)}
-        onSelectEffort={(level) => {
-          if (model !== undefined && !controlsDisabled && level !== model.reasoningEffort)
-            void onSelectModel?.({ ...model, reasoningEffort: level })
-        }}
-        onSelectModel={selectModelOption}
-        open={openPicker === 'model'}
-        selection={model === undefined ? undefined : { model: model.model, provider: model.provider }}
-      />
-      {lookupReferences !== undefined && workspacePickerOpen ? (
-        <NativeWorkspaceFilePicker
-          lookup={lookupReferences}
-          onClose={() => setWorkspacePickerOpen(false)}
-          onPick={insertPickedWorkspaceMention}
-          open={workspacePickerOpen}
-        />
-      ) : null}
       {footer === undefined ? null : <View style={s.footer}>{footer}</View>}
     </View>
   )
 }
-
-const makeStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    // `wqMmtW_root`: the card and the dock share one column with 6px between,
-    // 16px side clearance and 4px below.
-    wrap: { backgroundColor: theme.colors.canvas, paddingBottom: 4, paddingHorizontal: theme.spacing.lg },
-    // `--dsh-composer-card-max-width` caps the column at the chat width plus 32
-    // (clamp 680..880 + 32 = 912); a phone never reaches it, a tablet would.
-    constrained: { alignSelf: 'center', maxWidth: 912, width: '100%' },
-    stack: { flexDirection: 'column', gap: 6 },
-    footer: { flexDirection: 'column' },
-    // `ComposerAttachments .rail`: `2px 10px 0` with a -6 bottom pull, so the
-    // thumbnails sit closer to the draft than the card's own 12px gap.
-    previewRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 10,
-      marginBottom: -6,
-      paddingHorizontal: 10,
-      paddingTop: 2,
-    },
-    // The encoded size sits at the end of the rail, level with the thumbnails' baseline:
-    // it answers the only question a phone can raise about an attachment before sending.
-    previewSize: {
-      alignSelf: 'center',
-      color: theme.colors.inkMuted,
-      fontFamily: MONOSPACE_FONT,
-      fontSize: 11,
-      lineHeight: 16,
-    },
-    // `AttachmentRail .item` / `.thumbnail`: 64 square on r20.
-    preview: { height: 64, position: 'relative', width: 64 },
-    previewImage: {
-      backgroundColor: theme.colors.interactiveHover,
-      borderColor: theme.colors.borderL2,
-      borderRadius: theme.radius.xl,
-      borderWidth: StyleSheet.hairlineWidth,
-      height: 64,
-      width: 64,
-    },
-    // `AttachmentRail .remove`: an 18pt circle inset 4 from the corner, with no
-    // ring of its own; the contrast fill carries it over any photo.
-    removePreview: {
-      alignItems: 'center',
-      backgroundColor: theme.colors.controlOnMedia,
-      borderRadius: theme.radius.pill,
-      height: 18,
-      justifyContent: 'center',
-      position: 'absolute',
-      right: 4,
-      top: 4,
-      width: 18,
-    },
-    // `wqMmtW_card`: r28, `8px 0 0` top pad, 12px between the draft and the
-    // control row, a white fill above the canvas, and the elevation hairline
-    // instead of a drawn border (`--dsw-elevation-stroke-color: border-l2`).
-    card: {
-      backgroundColor: theme.colors.surfaceRaised,
-      borderRadius: theme.radius.panel,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.colors.borderL2,
-      flexDirection: 'column',
-      gap: 12,
-      paddingTop: 8,
-      ...theme.elevation.card,
-    },
-    // Native text focus strengthens the existing hairline without changing geometry.
-    cardFocused: { borderColor: theme.colors.ghostActiveBorder },
-    // `wqMmtW_input`: 16/24, `4px 8px 0 14px`, a 36pt docked floor.
-    // `InputBar .input`: `4px 8px 0 14px` — the right pad is 8, and the draft's
-    // scrollport owns the extra 4px of trailing room on the Web.
-    input: {
-      color: theme.colors.ink,
-      fontSize: 16,
-      lineHeight: 24,
-      minHeight: 36,
-      paddingBottom: 0,
-      paddingLeft: 14,
-      paddingRight: 8,
-      paddingTop: 4,
-    },
-    // Desktop compact row: gap 12, `2px 8px 6px`; touch insets extend beyond 28pt controls.
-    controlRow: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      gap: 12,
-      flexWrap: 'nowrap',
-      justifyContent: 'space-between',
-      minWidth: 0,
-      paddingBottom: 6,
-      paddingHorizontal: 8,
-      paddingTop: 2,
-    },
-    // Desktop 32pt circle; hitSlop={8} provides a 48pt native touch target.
-    add: {
-      alignItems: 'center',
-      backgroundColor: theme.colors.surfaceMuted,
-      borderRadius: theme.radius.pill,
-      height: 32,
-      flexShrink: 0,
-      justifyContent: 'center',
-      width: 32,
-    },
-    iconDisabled: { opacity: 0.5 },
-    // `wqMmtW_tools` / `wqMmtW_modes`: 8px apart inside the left cluster.
-    tools: { alignItems: 'center', flexDirection: 'row', flexShrink: 0, gap: 8, minWidth: 0 },
-    // `wqMmtW_trailing`: model + send, 8px apart, pinned to the right edge.
-    // The trailing cluster gives way before the icon triggers do: the model name
-    // ellipsizes (effort first, `ModelSelect .triggerEffort`), while the access
-    // and mode controls keep their native touch bounds.
-    trailing: { alignItems: 'center', justifyContent: 'flex-end', flexDirection: 'row', flex: 1, gap: 8, minWidth: 0 },
-    // Desktop 28pt selectors, with vertical hitSlop={8} for a 44pt touch target; `0 4px 0 8px`,
-    // r8, 4px between the glyph, labels and chevron.
-    tool: {
-      alignItems: 'center',
-      backgroundColor: 'transparent',
-      borderRadius: theme.radius.control,
-      flexDirection: 'row',
-      flexShrink: 1,
-      gap: 4,
-      minHeight: 28,
-      minWidth: 0,
-      paddingLeft: 8,
-      paddingRight: 4,
-    },
-    // With its label hidden the trigger holds only two 14pt glyphs, so it must
-    // not be the row's shrink sink: a long model name would squeeze it to the
-    // glyph alone and clip the chevron. The model trigger shrinks instead
-    // (`ModelSelect .triggerEffort` does the same on the Web).
-    disabledTool: {
-      alignItems: 'center',
-      backgroundColor: 'transparent',
-      borderRadius: theme.radius.control,
-      flexDirection: 'row',
-      flexShrink: 0,
-      gap: 4,
-      minHeight: 28,
-      opacity: 0.5,
-      paddingLeft: 8,
-      paddingRight: 4,
-    },
-    // Both triggers print 13/500 in label-secondary; only the model name steps
-    // down to 400 and its effort value takes the caption tone.
-    modelControl: {
-      flexShrink: 1,
-      maxWidth: 360,
-    },
-    modelText: { color: theme.colors.inkMuted, flexShrink: 1, fontSize: 13, fontWeight: '400', lineHeight: 20 },
-    // `.triggerEffort` shrinks 1000× so it ellipsizes away before the name does.
-    effortText: { color: theme.colors.inkMuted, flexShrink: 1000, fontSize: 13, lineHeight: 20, minWidth: 0 },
-    // `wqMmtW_primary`: a 34pt circle on the info fill, lifted 2px against the row.
-    send: {
-      alignItems: 'center',
-      backgroundColor: theme.colors.accent,
-      borderRadius: theme.radius.pill,
-      height: theme.chrome.sendButton,
-      flexShrink: 0,
-      justifyContent: 'center',
-      transform: [{ translateY: -2 }],
-      width: theme.chrome.sendButton,
-    },
-    // The desktop dims the same accent circle instead of recolouring it
-    // (ui-conversation InputBar: `.primary:disabled { opacity: .4 }`).
-    sendDisabled: { backgroundColor: theme.colors.accent, opacity: 0.4 },
-    pressed: { opacity: 0.62 },
-  })

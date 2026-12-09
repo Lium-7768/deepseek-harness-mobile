@@ -14,11 +14,7 @@ export function clampZoomScale(scale: number, min = 1, max = 4): number {
   return Math.min(max, Math.max(min, scale))
 }
 
-export function horizontalSwipeDecision(
-  dx: number,
-  dy: number,
-  threshold = 56,
-): "left" | "right" | null {
+export function horizontalSwipeDecision(dx: number, dy: number, threshold = 56): 'left' | 'right' | null {
   if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.4) return null
-  return dx < 0 ? "left" : "right"
+  return dx < 0 ? 'left' : 'right'
 }

@@ -92,17 +92,17 @@ export function NativeWorkspaceFilePicker({
           }
           renderItem={({ item }) => {
             const isDirectory = item.kind === 'directory'
-            const baseName = item.path.split("/").filter(Boolean).at(-1) ?? item.path
+            const baseName = item.path.split('/').filter(Boolean).at(-1) ?? item.path
             return (
               <View style={s.rowWrap}>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
                     if (isDirectory) {
-                      const nextPrefix = item.path.endsWith("/") ? item.path : `${item.path}/`
+                      const nextPrefix = item.path.endsWith('/') ? item.path : `${item.path}/`
                       setQuery(nextPrefix)
                     } else {
-                      const mention = formatFileMention(item.path, "file", false)
+                      const mention = formatFileMention(item.path, 'file', false)
                       if (mention !== undefined) {
                         onPick(mention, false)
                         onClose()
@@ -130,7 +130,7 @@ export function NativeWorkspaceFilePicker({
                     accessibilityRole="button"
                     hitSlop={8}
                     onPress={() => {
-                      const mention = formatFileMention(item.path, "directory", false)
+                      const mention = formatFileMention(item.path, 'directory', false)
                       if (mention !== undefined) {
                         onPick(mention, true)
                         onClose()
@@ -163,7 +163,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 12,
     },
     title: { color: theme.colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-    closeBtn: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
+    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
     searchBar: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,
@@ -183,12 +183,12 @@ const makeStyles = (theme: AppTheme) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       flexDirection: 'row',
     },
-    rowMain: { alignItems: "center", flex: 1, flexDirection: "row", gap: 10, minHeight: 48, paddingVertical: 8 },
+    rowMain: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 10, minHeight: 48, paddingVertical: 8 },
     rowText: { flex: 1, gap: 2, minWidth: 0 },
     rowLabel: { color: theme.colors.ink, fontSize: 14, lineHeight: 20 },
     rowPath: { color: theme.colors.inkTertiary, fontSize: 12, lineHeight: 16 },
-    insertDirBtn: { alignItems: "center", height: 36, justifyContent: "center", width: 36 },
-    empty: { alignItems: "center", paddingTop: 40 },
+    insertDirBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
+    empty: { alignItems: 'center', paddingTop: 40 },
     emptyText: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 20 },
     pressed: { opacity: 0.6 },
   })
