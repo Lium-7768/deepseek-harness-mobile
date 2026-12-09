@@ -8,6 +8,8 @@ vi.mock('react-native', () => ({
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   ActivityIndicator: 'ActivityIndicator',
+  Modal: 'Modal',
+  Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }))
 vi.mock('@/theme/hooks', async () => {

@@ -4,6 +4,7 @@ import { NativeActionButton } from '@/components/native-action-button'
 import { NativeIcon } from '@/components/native-icon'
 import { NativePinchZoomSurface } from '@/components/native-pinch-zoom-surface'
 import { NativeMarkdown } from '@/components/native-markdown'
+import { SurfaceErrorBoundary } from '@/components/surface-error-boundary'
 import { format, t as message } from '@/locale'
 import { showSnackbar } from '@/state/snackbar'
 import type { AppTheme } from '@/theme'
@@ -257,141 +258,143 @@ export function NativeDeliverablePreviewSheet({
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={file !== undefined}>
-      <View style={s.root}>
-        <View style={s.header}>
-          <View style={s.headerTitleWrap}>
-            <Text numberOfLines={1} style={s.title}>
-              {fileName}
-            </Text>
-            {file ? (
-              <Text numberOfLines={1} style={s.subtitle}>
-                {file.path}
+      <SurfaceErrorBoundary onDismiss={onClose} resetKey={file?.path}>
+        <View style={s.root}>
+          <View style={s.header}>
+            <View style={s.headerTitleWrap}>
+              <Text numberOfLines={1} style={s.title}>
+                {fileName}
               </Text>
+              {file ? (
+                <Text numberOfLines={1} style={s.subtitle}>
+                  {file.path}
+                </Text>
+              ) : null}
+            </View>
+            {isMarkdown && textContent !== undefined ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setRenderMarkdown((v) => !v)}
+                style={({ pressed }) => [s.pillBtn, pressed && s.pressed]}
+              >
+                <Text style={s.pillText}>
+                  {renderMarkdown
+                    ? message('conversation.deliverableRawToggle')
+                    : message('conversation.deliverableRenderedToggle')}
+                </Text>
+              </Pressable>
             ) : null}
-          </View>
-          {isMarkdown && textContent !== undefined ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setRenderMarkdown((v) => !v)}
-              style={({ pressed }) => [s.pillBtn, pressed && s.pressed]}
-            >
-              <Text style={s.pillText}>
-                {renderMarkdown
-                  ? message('conversation.deliverableRawToggle')
-                  : message('conversation.deliverableRenderedToggle')}
-              </Text>
-            </Pressable>
-          ) : null}
-          {textContent !== undefined ? (
-            <Pressable
-              accessibilityLabel={message('conversation.copyMessage')}
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={copyContent}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-            >
-              <NativeIcon name="copy-outline" size={18} color={theme.colors.ink} />
-            </Pressable>
-          ) : (
-            <Pressable
-              accessibilityLabel={message('conversation.copyPath')}
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={copyPath}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-            >
-              <NativeIcon name="link-outline" size={18} color={theme.colors.ink} />
-            </Pressable>
-          )}
-          <Pressable
-            accessibilityLabel={message('conversation.shareDeliverable')}
-            accessibilityRole="button"
-            disabled={sharing}
-            hitSlop={8}
-            onPress={() => void shareFile()}
-            style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-          >
-            {sharing ? (
-              <ActivityIndicator size="small" color={theme.colors.accent} />
+            {textContent !== undefined ? (
+              <Pressable
+                accessibilityLabel={message('conversation.copyMessage')}
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={copyContent}
+                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+              >
+                <NativeIcon name="copy-outline" size={18} color={theme.colors.ink} />
+              </Pressable>
             ) : (
-              <NativeIcon name="download-outline" size={18} color={theme.colors.ink} />
+              <Pressable
+                accessibilityLabel={message('conversation.copyPath')}
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={copyPath}
+                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+              >
+                <NativeIcon name="link-outline" size={18} color={theme.colors.ink} />
+              </Pressable>
             )}
-          </Pressable>
-          <Pressable
-            accessibilityLabel={message('common.close')}
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={onClose}
-            style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-          >
-            <NativeIcon name="close-outline" size={20} color={theme.colors.ink} />
-          </Pressable>
-        </View>
-        {loading ? (
-          <View style={s.center}>
-            <ActivityIndicator color={theme.colors.accent} />
-            <Text style={s.centerText}>{message('conversation.deliverableLoading')}</Text>
-          </View>
-        ) : errorText !== undefined ? (
-          <View style={s.center}>
-            <NativeIcon name="warning-outline" size={24} color={theme.colors.danger} />
-            <Text style={s.errorText}>{errorText}</Text>
-            <NativeActionButton
-              label={message('conversation.copyPath')}
-              icon="copy-outline"
-              variant="secondary"
-              onPress={copyPath}
-            />
-          </View>
-        ) : imageUri !== undefined ? (
-          <View style={s.imageWrap}>
-            <NativePinchZoomSurface onPullDownClose={onClose}>
-              <Image contentFit="contain" source={{ uri: imageUri }} style={s.image} />
-            </NativePinchZoomSurface>
-          </View>
-        ) : binaryMeta !== undefined ? (
-          <View style={s.center}>
-            <NativeIcon name="deliver-doc" size={28} color={theme.colors.inkMuted} />
-            <Text style={s.centerText}>
-              {format('conversation.deliverableBinary', {
-                mediaType: binaryMeta.mediaType,
-                size: formatByteSize(binaryMeta.size),
-              })}
-            </Text>
-            <NativeActionButton
-              label={message('conversation.shareDeliverable')}
-              icon="download-outline"
+            <Pressable
+              accessibilityLabel={message('conversation.shareDeliverable')}
+              accessibilityRole="button"
+              disabled={sharing}
+              hitSlop={8}
               onPress={() => void shareFile()}
-            />
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              {sharing ? (
+                <ActivityIndicator size="small" color={theme.colors.accent} />
+              ) : (
+                <NativeIcon name="download-outline" size={18} color={theme.colors.ink} />
+              )}
+            </Pressable>
+            <Pressable
+              accessibilityLabel={message('common.close')}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onClose}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon name="close-outline" size={20} color={theme.colors.ink} />
+            </Pressable>
           </View>
-        ) : (
-          <ScrollView contentContainerStyle={s.body}>
-            {isMarkdown && renderMarkdown ? (
-              <NativeMarkdown
-                markdown={textContent ?? ''}
-                onCopyCode={(code) => {
-                  void import('expo-clipboard').then((clipboardMod) => clipboardMod.setStringAsync(code))
-                }}
+          {loading ? (
+            <View style={s.center}>
+              <ActivityIndicator color={theme.colors.accent} />
+              <Text style={s.centerText}>{message('conversation.deliverableLoading')}</Text>
+            </View>
+          ) : errorText !== undefined ? (
+            <View style={s.center}>
+              <NativeIcon name="warning-outline" size={24} color={theme.colors.danger} />
+              <Text style={s.errorText}>{errorText}</Text>
+              <NativeActionButton
+                label={message('conversation.copyPath')}
+                icon="copy-outline"
+                variant="secondary"
+                onPress={copyPath}
               />
-            ) : (
-              <Text selectable style={s.code}>
-                {textContent ?? ''}
+            </View>
+          ) : imageUri !== undefined ? (
+            <View style={s.imageWrap}>
+              <NativePinchZoomSurface onPullDownClose={onClose}>
+                <Image contentFit="contain" source={{ uri: imageUri }} style={s.image} />
+              </NativePinchZoomSurface>
+            </View>
+          ) : binaryMeta !== undefined ? (
+            <View style={s.center}>
+              <NativeIcon name="deliver-doc" size={28} color={theme.colors.inkMuted} />
+              <Text style={s.centerText}>
+                {format('conversation.deliverableBinary', {
+                  mediaType: binaryMeta.mediaType,
+                  size: formatByteSize(binaryMeta.size),
+                })}
               </Text>
-            )}
-            {!eof ? (
-              <View style={s.loadMoreWrap}>
-                <NativeActionButton
-                  label={message('conversation.deliverableLoadMore')}
-                  icon="chevron-down-outline"
-                  variant="secondary"
-                  disabled={loadingMore}
-                  onPress={() => void loadMore()}
+              <NativeActionButton
+                label={message('conversation.shareDeliverable')}
+                icon="download-outline"
+                onPress={() => void shareFile()}
+              />
+            </View>
+          ) : (
+            <ScrollView contentContainerStyle={s.body}>
+              {isMarkdown && renderMarkdown ? (
+                <NativeMarkdown
+                  markdown={textContent ?? ''}
+                  onCopyCode={(code) => {
+                    void import('expo-clipboard').then((clipboardMod) => clipboardMod.setStringAsync(code))
+                  }}
                 />
-              </View>
-            ) : null}
-          </ScrollView>
-        )}
-      </View>
+              ) : (
+                <Text selectable style={s.code}>
+                  {textContent ?? ''}
+                </Text>
+              )}
+              {!eof ? (
+                <View style={s.loadMoreWrap}>
+                  <NativeActionButton
+                    label={message('conversation.deliverableLoadMore')}
+                    icon="chevron-down-outline"
+                    variant="secondary"
+                    disabled={loadingMore}
+                    onPress={() => void loadMore()}
+                  />
+                </View>
+              ) : null}
+            </ScrollView>
+          )}
+        </View>
+      </SurfaceErrorBoundary>
     </Modal>
   )
 }

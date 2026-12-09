@@ -26,6 +26,8 @@ export const errors = {
 
   /** Shown when a render failure is caught; the session data stays on the desktop. */
   crashTitle: '页面出现问题',
+  surfaceCrashTitle: '此区域渲染异常',
+  surfaceCrashBody: '当前视图遇到意外数据无法展示，侧边栏与其他页面仍可正常使用。',
   crashBody: '刚才的页面无法显示。你的会话和草稿都在桌面端，不会丢失，重新加载即可继续。',
 
   qrGatewayInvalid: '二维码中的桌面网关地址无效。',

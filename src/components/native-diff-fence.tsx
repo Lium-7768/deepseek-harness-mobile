@@ -4,27 +4,14 @@ import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { MONOSPACE_FONT } from '@/theme/platform'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
-/** Rows drawn before the fence is clipped; a huge patch scrolls instead of growing. */
+/** Rows drawn on initial mount so large diffs stay 60/120fps during conversation scroll. */
+const COLLAPSED_DIFF_ROWS = 80
+/** Hard ceiling even after expansion so huge generated patches never exhaust native text views. */
 const MAX_RENDERED_ROWS = 400
 
-/**
- * Draws a `diff`/`patch` fence as a change to read rather than code to highlight.
- *
- * The row's role picks its tint and gutter bar: additions in the success tint with a
- * leading `+`, deletions in the error tint with `-`, hunk headers and file chrome plain.
- * The marker column stays in the text so copying reproduces the source exactly.
- *
- * @param props.copied - Whether this fence was the last one copied.
- * @param props.copiedSize - Localized confirmation naming the moved line count.
- * @param props.failed - Whether the last copy attempt failed.
- * @param props.onCopy - Copies the whole fence body.
- * @param props.spacing - Top margin separating this fence from the block above it.
- * @param props.text - The fence body, markers included.
- * @returns The diff card.
- */
 export function NativeDiffFence({
   copied,
   copiedSize,
@@ -42,11 +29,17 @@ export function NativeDiffFence({
 }): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
+  const [expanded, setExpanded] = useState(false)
   const rows = useMemo(() => parseDiffFence(text), [text])
   const stat = useMemo(() => diffFenceStat(rows), [rows])
-  const shown = rows.slice(0, MAX_RENDERED_ROWS)
+  const cappedTotal = Math.min(rows.length, MAX_RENDERED_ROWS)
+  const canCollapse = cappedTotal > COLLAPSED_DIFF_ROWS
+  const visibleLimit = !canCollapse || expanded ? cappedTotal : COLLAPSED_DIFF_ROWS
+  const shown = useMemo(() => rows.slice(0, visibleLimit), [rows, visibleLimit])
+  const spacingStyle = useMemo(() => StyleSheet.create({ top: { marginTop: spacing } }), [spacing])
+
   return (
-    <View style={[styles.card, { marginTop: spacing }]}>
+    <View style={[styles.card, spacingStyle.top]}>
       <View style={styles.header}>
         <Text style={styles.language}>{message('markdown.diff')}</Text>
         <Text style={styles.stat}>{format('tool.diffStat', { added: stat.added, removed: stat.removed })}</Text>
@@ -83,14 +76,27 @@ export function NativeDiffFence({
           ))}
         </View>
       </ScrollView>
-      {rows.length > shown.length ? (
+      {canCollapse ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            expanded ? message('markdown.collapse') : format('markdown.expandAll', { count: cappedTotal })
+          }
+          onPress={() => setExpanded((prev) => !prev)}
+          style={({ pressed }) => [styles.toggleBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.toggleText}>
+            {expanded ? message('markdown.collapse') : format('markdown.expandAll', { count: cappedTotal })}
+          </Text>
+        </Pressable>
+      ) : null}
+      {(!canCollapse || expanded) && rows.length > shown.length ? (
         <Text style={styles.more}>{format('markdown.diffTruncated', { shown: shown.length })}</Text>
       ) : null}
     </View>
   )
 }
 
-/** One row, tinted by its role and carrying its marker column verbatim. */
 function DiffRowView({ row, styles }: { row: DiffFenceRow; styles: DiffFenceStyles }): React.JSX.Element {
   const rowStyle = row.kind === 'add' ? styles.addedRow : row.kind === 'del' ? styles.removedRow : undefined
   const textStyle =
@@ -136,7 +142,6 @@ const makeStyles = (theme: AppTheme) =>
     copyButton: { alignItems: 'center', height: 24, justifyContent: 'center', marginLeft: 'auto', width: 24 },
     copySize: { color: theme.colors.inkMuted, flexShrink: 1, fontSize: 11, lineHeight: 24 },
     body: { paddingBottom: 16, paddingHorizontal: 16, paddingTop: 8 },
-    // The desktop's `.line`: a 3px inset gutter bar keeps the tint off the card edge.
     row: { borderLeftColor: 'transparent', borderLeftWidth: 3, paddingHorizontal: 6, paddingVertical: 1 },
     addedRow: { backgroundColor: theme.colors.codeDiffAdded, borderLeftColor: theme.colors.success },
     removedRow: { backgroundColor: theme.colors.codeDiffDeleted, borderLeftColor: theme.colors.danger },
@@ -151,6 +156,16 @@ const makeStyles = (theme: AppTheme) =>
     addedText: { color: theme.colors.success },
     removedText: { color: theme.colors.danger },
     hunkText: { color: theme.colors.inkTertiary },
+    toggleBtn: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.codeBanner,
+      borderTopColor: theme.colors.borderHairline,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: 18,
+      paddingVertical: 9,
+    },
+    toggleText: { color: theme.colors.accent, fontSize: 12, fontWeight: '600', lineHeight: 18 },
+    pressed: { opacity: 0.65 },
     more: {
       color: theme.colors.inkTertiary,
       fontFamily: MONOSPACE_FONT,

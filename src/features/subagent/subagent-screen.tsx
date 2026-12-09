@@ -1,4 +1,5 @@
 import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
+import { SurfaceErrorBoundary } from '@/components/surface-error-boundary'
 import { FlashList } from '@shopify/flash-list'
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
@@ -316,19 +317,21 @@ export default function SubagentSessionScreen(): React.JSX.Element {
             />
           ) : null}
           <ConversationDisclosureContext.Provider value={disclosures}>
-            <FlashList
-              contentContainerStyle={styles.list}
-              data={entries}
-              drawDistance={500}
-              getItemType={(entry) => entry.row.kind}
-              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-              keyboardShouldPersistTaps="handled"
-              keyExtractor={keyExtractor}
-              ListEmptyComponent={listEmpty}
-              ListFooterComponent={listFooter}
-              maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 96 }}
-              renderItem={renderEntry}
-            />
+            <SurfaceErrorBoundary resetKey={`${parentId}:${childId}`}>
+              <FlashList
+                contentContainerStyle={styles.list}
+                data={entries}
+                drawDistance={500}
+                getItemType={(entry) => entry.row.kind}
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                keyboardShouldPersistTaps="handled"
+                keyExtractor={keyExtractor}
+                ListEmptyComponent={listEmpty}
+                ListFooterComponent={listFooter}
+                maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 96 }}
+                renderItem={renderEntry}
+              />
+            </SurfaceErrorBoundary>
           </ConversationDisclosureContext.Provider>
           {childMode === 'continuable' ? (
             <WorkspaceComposer

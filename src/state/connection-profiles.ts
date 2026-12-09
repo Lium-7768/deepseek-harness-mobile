@@ -1,3 +1,4 @@
+import { deviceBoundSecureStoreOptions } from '@/api/secure-store-options'
 import type { MobileConnection } from '@/types/mobile'
 async function loadSecureStore() {
   try {
@@ -74,7 +75,7 @@ export async function loadConnectionProfiles(): Promise<SavedDesktopProfile[]> {
   try {
     const store = await loadSecureStore()
     if (!store) return []
-    const raw = await store.getItemAsync(PROFILES_KEY)
+    const raw = await store.getItemAsync(PROFILES_KEY, deviceBoundSecureStoreOptions(store))
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []
@@ -98,9 +99,9 @@ export async function saveConnectionProfiles(profiles: readonly SavedDesktopProf
     const store = await loadSecureStore()
     if (!store) return
     if (profiles.length === 0) {
-      await store.deleteItemAsync(PROFILES_KEY)
+      await store.deleteItemAsync(PROFILES_KEY, deviceBoundSecureStoreOptions(store))
     } else {
-      await store.setItemAsync(PROFILES_KEY, JSON.stringify(profiles))
+      await store.setItemAsync(PROFILES_KEY, JSON.stringify(profiles), deviceBoundSecureStoreOptions(store))
     }
   } catch {
     // Best-effort profile persistence.

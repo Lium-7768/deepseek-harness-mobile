@@ -1,4 +1,4 @@
-import { isGoalRef, isGoalView } from '@/api/goal-payload'
+import { isGoalView } from '@/api/goal-payload'
 import { t as message } from '@/locale'
 import type {
   MobileAccountBalance,
@@ -48,24 +48,30 @@ import type {
   SessionListPayload,
 } from '@/types/mobile'
 import {
-  createError,
   MobileApiError,
   mobileErrorMessage,
   type MobileApiDiagnostic,
   type MobileApiErrorKind,
 } from './mobile-api-errors'
 import {
-  accountClientMetadata,
-  isAccountProfile,
-  isAccountWallet,
-  isCommandDescriptor,
-  isRecord,
-  isReferenceFile,
-  isReferenceSession,
-  isScheduleEntry,
-  isScheduleHistoryPage,
-  isSkillDescriptor,
-} from './mobile-api-guards'
+  fetchAccountBalance,
+  fetchAccountProfile,
+  fetchScheduleHistory,
+  fetchSchedulesCatalog,
+  fetchScheduleView,
+  fetchSessionCommands,
+  fetchSessionGoal,
+  fetchSessionReferences,
+  fetchSessionSkills,
+  requestCreateGoal,
+  requestCreateSchedule,
+  requestDeleteInactiveSchedules,
+  requestEditSchedule,
+  requestMutateGoal,
+  requestRunSchedule,
+  requestUpdateSchedule,
+  type GatewayJsonPoster,
+} from './mobile-api-schedules'
 import {
   buildRawAttachmentSource,
   isLocalNetworkHost,
@@ -261,53 +267,28 @@ export class MobileApi {
   }
 
   /** Reads the desktop's signed-in account profile, or null while signed out. */
-  async accountProfile(): Promise<MobileAccountProfile | null> {
-    const result = await this.#post<unknown>('/v1/account/profile', { client: accountClientMetadata() })
-    if (result === null) return null
-    if (!isAccountProfile(result)) throw createError('protocol', message('errors.responseInvalid'))
-    return { avatarUrl: result.avatarUrl ?? null, contact: result.contact, name: result.name }
+  accountProfile(): Promise<MobileAccountProfile | null> {
+    return fetchAccountProfile(this.#poster)
   }
 
   /** Reads the desktop's account wallets, or null while signed out. */
-  async accountBalance(): Promise<MobileAccountBalance | null> {
-    const result = await this.#post<unknown>('/v1/account/balance', { client: accountClientMetadata() })
-    if (result === null) return null
-    if (!isRecord(result) || !Array.isArray(result.wallets) || !result.wallets.every(isAccountWallet))
-      throw createError('protocol', message('errors.responseInvalid'))
-    return {
-      bonusWallets: Array.isArray(result.bonusWallets) ? result.bonusWallets.filter(isAccountWallet) : [],
-      wallets: result.wallets,
-    }
+  accountBalance(): Promise<MobileAccountBalance | null> {
+    return fetchAccountBalance(this.#poster)
   }
 
   /** Reads the slash commands the desktop publishes for one session. */
-  async commands(sessionId: string): Promise<MobileCommandDescriptor[]> {
-    const result = await this.#post<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}/commands`, {})
-    if (!isRecord(result) || !Array.isArray(result.items) || !result.items.every(isCommandDescriptor))
-      throw createError('protocol', message('errors.responseInvalid'))
-    return result.items
+  commands(sessionId: string): Promise<MobileCommandDescriptor[]> {
+    return fetchSessionCommands(this.#poster, sessionId)
   }
 
   /** Reads the user-invocable skills the desktop publishes for one session. */
-  async sessionSkills(sessionId: string): Promise<MobileSkillDescriptor[]> {
-    const result = await this.#post<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}/skills`, {})
-    if (!isRecord(result) || !Array.isArray(result.skills) || !result.skills.every(isSkillDescriptor))
-      throw createError('protocol', message('errors.responseInvalid'))
-    return result.skills
+  sessionSkills(sessionId: string): Promise<MobileSkillDescriptor[]> {
+    return fetchSessionSkills(this.#poster, sessionId)
   }
 
   /** Reads the workspace paths and other Sessions the `@` menu can complete for one query. */
-  async sessionReferences(sessionId: string, query: string): Promise<MobileReferencePayload> {
-    const result = await this.#post<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}/references`, { query })
-    if (
-      !isRecord(result) ||
-      !Array.isArray(result.files) ||
-      !result.files.every(isReferenceFile) ||
-      !Array.isArray(result.sessions) ||
-      !result.sessions.every(isReferenceSession)
-    )
-      throw createError('protocol', message('errors.responseInvalid'))
-    return { files: result.files, sessions: result.sessions }
+  sessionReferences(sessionId: string, query: string): Promise<MobileReferencePayload> {
+    return fetchSessionReferences(this.#poster, sessionId, query)
   }
 
   /** Reads a direct child transcript through the desktop subagent authority. */
@@ -330,10 +311,7 @@ export class MobileApi {
   ): Promise<{ messageId: string }> {
     return this.#post(
       `/v1/sessions/${encodeURIComponent(parentSessionId)}/subagents/${encodeURIComponent(childSessionId)}/messages`,
-      {
-        mode: 'continuable',
-        content,
-      },
+      { mode: 'continuable', content },
     )
   }
 
@@ -341,9 +319,7 @@ export class MobileApi {
   interruptSubagent(parentSessionId: string, childSessionId: string): Promise<{ accepted: true }> {
     return this.#post(
       `/v1/sessions/${encodeURIComponent(parentSessionId)}/subagents/${encodeURIComponent(childSessionId)}/interrupt`,
-      {
-        mode: 'continuable',
-      },
+      { mode: 'continuable' },
     )
   }
 
@@ -351,174 +327,53 @@ export class MobileApi {
     return this.#post(`/v1/sessions/${encodeURIComponent(sessionId)}/unarchive`, {})
   }
 
-  async schedules(): Promise<{ items: import('@/types/mobile').MobileScheduleEntry[] }> {
-    let result: unknown
-    try {
-      result = await this.#post('/v1/schedules/catalog', {})
-    } catch (error) {
-      if (
-        error instanceof MobileApiError &&
-        ((error.diagnostic.status === 404 && error.diagnostic.code === 'not-found') ||
-          error.diagnostic.code === 'schedule-unsupported')
-      )
-        throw createError(
-          'unsupported',
-          message('schedule.unsupported'),
-          {
-            code: error.diagnostic.code,
-            status: error.diagnostic.status,
-            rawMessage: error.diagnostic.rawMessage,
-          },
-          false,
-        )
-      throw error
-    }
-    if (!isRecord(result) || !Array.isArray(result.items) || !result.items.every(isScheduleEntry))
-      throw createError('protocol', message('errors.responseInvalid'))
-    return { items: result.items }
+  schedules(): Promise<{ items: MobileScheduleEntry[] }> {
+    return fetchSchedulesCatalog(this.#poster)
   }
 
-  /**
-   * Creates one automation through the gateway, which forwards the Host's own
-   * create request: the phone validates only what a form can know (a title, an
-   * instruction, a timing rule) and lets the Host judge the rest.
-   */
-  async createSchedule(request: MobileScheduleCreateRequest): Promise<void> {
-    const result = await this.#post<unknown>('/v1/schedules/create', { request })
-    if (!isRecord(result)) throw createError('protocol', message('errors.responseInvalid'))
+  createSchedule(request: MobileScheduleCreateRequest): Promise<void> {
+    return requestCreateSchedule(this.#poster, request)
   }
 
-  /** Removes all ended automation tasks through the desktop's atomic batch operation. */
-  async deleteInactiveSchedules(): Promise<MobileScheduleDeleteInactiveResult> {
-    const result = await this.#post<unknown>('/v1/schedules/delete-inactive', {})
-    if (
-      !isRecord(result) ||
-      typeof result.deleted !== 'number' ||
-      !Number.isSafeInteger(result.deleted) ||
-      result.deleted < 0
-    )
-      throw createError('protocol', message('errors.responseInvalid'))
-    return { deleted: result.deleted }
+  deleteInactiveSchedules(): Promise<MobileScheduleDeleteInactiveResult> {
+    return requestDeleteInactiveSchedules(this.#poster)
   }
 
-  async updateSchedule(task: MobileScheduleEntry, action: 'pause' | 'resume' | 'delete'): Promise<void> {
-    const result = await this.#post<unknown>(`/v1/schedules/${encodeURIComponent(task.id)}/${action}`, {
-      expectedUpdatedAt: task.updatedAt ?? null,
-    })
-    if (!isRecord(result)) throw createError('protocol', message('errors.responseInvalid'))
-    if (result.code === 'schedule_conflict')
-      throw createError('schedule-conflict', message('schedule.conflict'), { code: result.code }, false)
-    if (result.code === 'schedule_not_found')
-      throw createError('schedule-not-found', message('schedule.notFound'), { code: result.code }, false)
-    if (result.code !== undefined) throw createError('protocol', message('errors.responseInvalid'))
+  updateSchedule(task: MobileScheduleEntry, action: 'pause' | 'resume' | 'delete'): Promise<void> {
+    return requestUpdateSchedule(this.#poster, task, action)
   }
 
-  /** Reads the latest authoritative state of one desktop-owned automation task. */
-  async viewSchedule(id: string): Promise<MobileScheduleEntry> {
-    const result = await this.#post<unknown>(`/v1/schedules/${encodeURIComponent(id)}/view`, {})
-    if (!isRecord(result)) throw createError('protocol', message('errors.responseInvalid'))
-    if (result.code === 'schedule_not_found')
-      throw createError('schedule-not-found', message('schedule.notFound'), { code: result.code }, false)
-    if (!isScheduleEntry(result)) throw createError('protocol', message('errors.responseInvalid'))
-    return result
+  viewSchedule(id: string): Promise<MobileScheduleEntry> {
+    return fetchScheduleView(this.#poster, id)
   }
 
-  /** Reads one newest-first page of saved delivery records for an automation task. */
-  async scheduleHistory(id: string, request: { limit: number; before?: string }): Promise<MobileScheduleHistoryPage> {
-    const result = await this.#post<unknown>(`/v1/schedules/${encodeURIComponent(id)}/history`, {
-      request: {
-        limit: request.limit,
-        ...(request.before === undefined ? {} : { before: request.before }),
-      },
-    })
-    if (!isRecord(result)) throw createError('protocol', message('errors.responseInvalid'))
-    if (result.code === 'schedule_not_found')
-      throw createError('schedule-not-found', message('schedule.notFound'), { code: result.code }, false)
-    if (result.code === 'delivery_cursor_not_found')
-      throw createError('schedule-conflict', message('schedule.deliveryUnavailable'), { code: result.code }, false)
-    if (!isScheduleHistoryPage(result)) throw createError('protocol', message('errors.responseInvalid'))
-    return result
+  scheduleHistory(id: string, request: { limit: number; before?: string }): Promise<MobileScheduleHistoryPage> {
+    return fetchScheduleHistory(this.#poster, id, request)
   }
 
-  /** Queues an immediate manual run for an automation task. */
-  async runSchedule(id: string): Promise<MobileScheduleEntry> {
-    const result = await this.#post<unknown>(`/v1/schedules/${encodeURIComponent(id)}/run`, {})
-    if (!isRecord(result)) throw createError('protocol', message('errors.responseInvalid'))
-    if (result.code === 'schedule_not_found')
-      throw createError('schedule-not-found', message('schedule.notFound'), { code: result.code }, false)
-    if (result.code === 'schedule_execution_pending')
-      throw createError('schedule-conflict', message('schedule.runExecutionPending'), { code: result.code }, false)
-    if (!isScheduleEntry(result)) throw createError('protocol', message('errors.responseInvalid'))
-    return result
+  runSchedule(id: string): Promise<MobileScheduleEntry> {
+    return requestRunSchedule(this.#poster, id)
   }
 
-  /** Applies an atomic edit patch to one automation task with optimistic CAS checking. */
-  async editSchedule(
-    id: string,
-    patch: MobileSchedulePatch,
-    expectedUpdatedAt: string | null,
-  ): Promise<MobileScheduleEntry> {
-    let result: unknown
-    try {
-      result = await this.#post<unknown>(`/v1/schedules/${encodeURIComponent(id)}/edit`, {
-        expectedUpdatedAt,
-        patch,
-      })
-    } catch (error) {
-      if (
-        error instanceof MobileApiError &&
-        ((error.diagnostic.status === 404 && error.diagnostic.code === 'not-found') ||
-          error.diagnostic.code === 'schedule-unsupported')
-      )
-        throw createError(
-          'unsupported',
-          message('schedule.detailEditUnsupported'),
-          {
-            code: error.diagnostic.code,
-            status: error.diagnostic.status,
-            rawMessage: error.diagnostic.rawMessage,
-          },
-          false,
-        )
-      throw error
-    }
-    if (!isRecord(result)) throw createError('protocol', message('errors.responseInvalid'))
-    if (result.code === 'schedule_conflict')
-      throw createError('schedule-conflict', message('schedule.conflict'), { code: result.code }, false)
-    if (result.code === 'schedule_not_found')
-      throw createError('schedule-not-found', message('schedule.notFound'), { code: result.code }, false)
-    if (!isScheduleEntry(result)) throw createError('protocol', message('errors.responseInvalid'))
-    return result
+  editSchedule(id: string, patch: MobileSchedulePatch, expectedUpdatedAt: string | null): Promise<MobileScheduleEntry> {
+    return requestEditSchedule(this.#poster, id, patch, expectedUpdatedAt)
   }
 
-  /** Reads live Goal activation, which is deliberately absent from durable projections. */
-  async sessionGoal(sessionId: string): Promise<{ goal: MobileGoalView | null }> {
-    const result = await this.#post<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}/goal/read`, {})
-    if (!isRecord(result) || (result.goal !== null && !isGoalView(result.goal)))
-      throw createError('protocol', message('errors.responseInvalid'))
-    return { goal: result.goal }
+  sessionGoal(sessionId: string): Promise<{ goal: MobileGoalView | null }> {
+    return fetchSessionGoal(this.#poster, sessionId)
   }
 
-  async createGoal(sessionId: string, objective: string): Promise<{ ref: MobileGoalRef }> {
-    const result = await this.#post<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}/goal/create`, { objective })
-    if (!isRecord(result) || !isGoalRef(result.ref)) throw createError('protocol', message('errors.responseInvalid'))
-    return { ref: result.ref }
+  createGoal(sessionId: string, objective: string): Promise<{ ref: MobileGoalRef }> {
+    return requestCreateGoal(this.#poster, sessionId, objective)
   }
 
-  /** Applies one desktop Goal mutation using the projection's current CAS reference. */
-  async mutateGoal(
+  mutateGoal(
     sessionId: string,
     action: 'edit' | 'pause' | 'resume' | 'clear',
     ref: MobileGoalRef,
     input: { objective?: string } = {},
   ): Promise<MobileGoalView | MobileGoalRef> {
-    const result = await this.#post<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}/goal/${action}`, {
-      ref,
-      ...input,
-    })
-    if (isGoalView(result)) return result
-    if (isRecord(result) && !('phase' in result) && isGoalRef(result)) return result
-    throw createError('protocol', message('errors.responseInvalid'))
+    return requestMutateGoal(this.#poster, sessionId, action, ref, input)
   }
 
   /** Updates one queued prompt using an existing DSH queue action. */
@@ -740,6 +595,8 @@ export class MobileApi {
       ifVersion,
     })
   }
+
+  readonly #poster: GatewayJsonPoster = <T>(path: string, body: object): Promise<T> => this.#post<T>(path, body)
 
   #post<T>(path: string, body: object): Promise<T> {
     return postGatewayJson<T>(this.#connection, path, body, this.#options)

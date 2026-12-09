@@ -1,4 +1,5 @@
 import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
+import { SurfaceErrorBoundary } from '@/components/surface-error-boundary'
 import { type MobileApi, MobileApiError, mobileErrorMessage } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { ConfirmSheet } from '@/components/confirm-sheet'
@@ -252,405 +253,412 @@ export function ScheduleDetailModal({
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} visible>
-      <SafeAreaView edges={['top', 'bottom']} style={s.safe}>
-        <View style={s.header}>
-          <Pressable
-            accessibilityLabel={message('schedule.detailClose')}
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={onClose}
-            style={({ pressed }) => [s.headerIcon, pressed && s.pressed]}
-          >
-            <NativeIcon name="close-outline" size={20} color={theme.colors.ink} />
-          </Pressable>
-          <Text numberOfLines={1} style={s.headerTitle}>
-            {task.title || message('schedule.detailTitle')}
-          </Text>
-          <View style={s.headerActions}>
-            {task.status !== 'ended' ? (
-              <Pressable
-                accessibilityLabel={message(task.status === 'active' ? 'schedule.pause' : 'schedule.resume')}
-                accessibilityRole="button"
-                disabled={busy || dirty}
-                hitSlop={8}
-                onPress={() => toggleMutation.mutate(task.status === 'active' ? 'pause' : 'resume')}
-                style={({ pressed }) => [s.headerIcon, (busy || dirty) && s.disabled, pressed && s.pressed]}
-              >
-                <NativeIcon
-                  name={task.status === 'active' ? 'pause-outline' : 'play-outline'}
-                  size={18}
-                  color={theme.colors.ink}
-                />
-              </Pressable>
-            ) : null}
+      <SurfaceErrorBoundary onDismiss={onClose} resetKey={task.id}>
+        <SafeAreaView edges={['top', 'bottom']} style={s.safe}>
+          <View style={s.header}>
             <Pressable
-              accessibilityLabel={message('schedule.runNow')}
+              accessibilityLabel={message('schedule.detailClose')}
               accessibilityRole="button"
-              disabled={runDisabled}
               hitSlop={8}
-              onPress={() => setConfirmRun(true)}
-              style={({ pressed }) => [s.headerIcon, runDisabled && s.disabled, pressed && s.pressed]}
+              onPress={onClose}
+              style={({ pressed }) => [s.headerIcon, pressed && s.pressed]}
             >
-              <NativeIcon name="paper-plane-outline" size={18} color={theme.colors.ink} />
+              <NativeIcon name="close-outline" size={20} color={theme.colors.ink} />
             </Pressable>
-            <Pressable
-              accessibilityLabel={message('schedule.remove')}
-              accessibilityRole="button"
-              disabled={busy}
-              hitSlop={8}
-              onPress={() => setConfirmDelete(true)}
-              style={({ pressed }) => [s.headerIcon, busy && s.disabled, pressed && s.pressed]}
-            >
-              <NativeIcon name="trash-outline" size={18} color={theme.colors.danger} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={s.tabs} accessibilityRole="tablist">
-          {(['rule', 'records'] as const).map((item) => {
-            const selected = tab === item
-            return (
-              <Pressable
-                key={item}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                onPress={() => setTab(item)}
-                style={[s.tab, selected && s.tabSelected]}
-              >
-                <Text style={[s.tabText, selected && s.tabTextSelected]}>
-                  {message(item === 'rule' ? 'schedule.detailTabRule' : 'schedule.detailTabRecords')}
-                </Text>
-              </Pressable>
-            )
-          })}
-        </View>
-
-        <NativeKeyboardAvoidingView
-          keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
-          style={s.flex}
-        >
-          {tab === 'rule' ? (
-            <ScrollView
-              contentContainerStyle={s.body}
-              keyboardDismissMode="on-drag"
-              keyboardShouldPersistTaps="handled"
-            >
-              {notice ? (
-                <View style={[s.banner, notice.tone === 'error' ? s.bannerError : s.bannerInfo]}>
-                  <Text style={notice.tone === 'error' ? s.bannerErrorText : s.bannerInfoText}>{notice.text}</Text>
-                  {notice.conflict ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setNotice(undefined)
-                        void detail.refetch().then((res) => {
-                          if (res.data) applyTaskToForm(res.data)
-                        })
-                      }}
-                    >
-                      <Text style={s.reloadLink}>{message('schedule.detailReload')}</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
+            <Text numberOfLines={1} style={s.headerTitle}>
+              {task.title || message('schedule.detailTitle')}
+            </Text>
+            <View style={s.headerActions}>
+              {task.status !== 'ended' ? (
+                <Pressable
+                  accessibilityLabel={message(task.status === 'active' ? 'schedule.pause' : 'schedule.resume')}
+                  accessibilityRole="button"
+                  disabled={busy || dirty}
+                  hitSlop={8}
+                  onPress={() => toggleMutation.mutate(task.status === 'active' ? 'pause' : 'resume')}
+                  style={({ pressed }) => [s.headerIcon, (busy || dirty) && s.disabled, pressed && s.pressed]}
+                >
+                  <NativeIcon
+                    name={task.status === 'active' ? 'pause-outline' : 'play-outline'}
+                    size={18}
+                    color={theme.colors.ink}
+                  />
+                </Pressable>
               ) : null}
-
-              <View style={s.summaryCard}>
-                <View style={s.summaryRow}>
-                  <Text style={s.statusPill}>{message(`schedule.${task.status}`)}</Text>
-                  {frequency ? <Text style={s.summaryMeta}>{frequency}</Text> : null}
-                </View>
-                {nextRun ? <Text style={s.summaryDetail}>{nextRun}</Text> : null}
-                {floorBlocked ? <Text style={s.summaryDetail}>{message('schedule.runUnavailableFloor')}</Text> : null}
-                <View style={s.targetRow}>
-                  <Text style={s.targetLabel}>{scheduleTargetLabel(task.target)}</Text>
-                  {targetSessionId ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      hitSlop={8}
-                      onPress={() => {
-                        onClose()
-                        router.push({ pathname: '/session/[sessionId]', params: { sessionId: targetSessionId } })
-                      }}
-                      style={({ pressed }) => [s.openSessionBtn, pressed && s.pressed]}
-                    >
-                      <NativeIcon name="new-chat-outline" size={14} color={theme.colors.accent} />
-                      <Text style={s.openSessionText}>{message('schedule.openSession')}</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-
-              <Text style={s.fieldLabel}>{message('schedule.fieldTitle')}</Text>
-              <TextInput
-                accessibilityLabel={message('schedule.fieldTitle')}
-                editable={!busy}
-                maxLength={120}
-                onChangeText={setTitle}
-                placeholder={message('schedule.fieldTitlePlaceholder')}
-                placeholderTextColor={theme.colors.inkTertiary}
-                selectionColor={theme.colors.accent}
-                style={s.input}
-                value={title}
-              />
-
-              <Text style={s.fieldLabel}>{message('schedule.fieldPrompt')}</Text>
-              <TextInput
-                accessibilityLabel={message('schedule.fieldPrompt')}
-                editable={!busy}
-                multiline
-                onChangeText={setPrompt}
-                placeholder={message('schedule.fieldPromptPlaceholder')}
-                placeholderTextColor={theme.colors.inkTertiary}
-                selectionColor={theme.colors.accent}
-                style={[s.input, s.multiline]}
-                value={prompt}
-              />
-
-              <Text style={s.fieldLabel}>{message('schedule.fieldTiming')}</Text>
               <Pressable
-                accessibilityLabel={message('schedule.fieldTiming')}
+                accessibilityLabel={message('schedule.runNow')}
+                accessibilityRole="button"
+                disabled={runDisabled}
+                hitSlop={8}
+                onPress={() => setConfirmRun(true)}
+                style={({ pressed }) => [s.headerIcon, runDisabled && s.disabled, pressed && s.pressed]}
+              >
+                <NativeIcon name="paper-plane-outline" size={18} color={theme.colors.ink} />
+              </Pressable>
+              <Pressable
+                accessibilityLabel={message('schedule.remove')}
                 accessibilityRole="button"
                 disabled={busy}
-                onPress={() => setPickerOpen(true)}
-                style={({ pressed }) => [s.select, pressed && s.pressed]}
+                hitSlop={8}
+                onPress={() => setConfirmDelete(true)}
+                style={({ pressed }) => [s.headerIcon, busy && s.disabled, pressed && s.pressed]}
               >
-                <Text style={s.selectText}>{message(KIND_LABELS[kind])}</Text>
-                <NativeIcon name="chevron-down-outline" size={16} color={theme.colors.inkMuted} />
+                <NativeIcon name="trash-outline" size={18} color={theme.colors.danger} />
               </Pressable>
+            </View>
+          </View>
 
-              {kind === 'daily' ? (
-                <TextInput
-                  accessibilityLabel={message('schedule.fieldTime')}
-                  autoCapitalize="none"
-                  editable={!busy}
-                  onChangeText={setTime}
-                  placeholder="09:00"
-                  placeholderTextColor={theme.colors.inkTertiary}
-                  selectionColor={theme.colors.accent}
-                  style={s.input}
-                  value={time}
-                />
-              ) : null}
-              {kind === 'every' ? (
-                <TextInput
-                  accessibilityLabel={message('schedule.fieldHours')}
-                  editable={!busy}
-                  keyboardType="number-pad"
-                  onChangeText={setHours}
-                  selectionColor={theme.colors.accent}
-                  style={s.input}
-                  value={hours}
-                />
-              ) : null}
-              {kind === 'at' ? (
-                <TextInput
-                  accessibilityLabel={message('schedule.fieldDate')}
-                  autoCapitalize="none"
-                  editable={!busy}
-                  onChangeText={setDate}
-                  placeholder="2026-11-11"
-                  placeholderTextColor={theme.colors.inkTertiary}
-                  selectionColor={theme.colors.accent}
-                  style={s.input}
-                  value={date}
-                />
-              ) : null}
-              {kind === 'at' || kind === 'weekly' ? (
-                <TextInput
-                  accessibilityLabel={message('schedule.fieldTime')}
-                  autoCapitalize="none"
-                  editable={!busy}
-                  onChangeText={setTime}
-                  placeholder="09:00"
-                  placeholderTextColor={theme.colors.inkTertiary}
-                  selectionColor={theme.colors.accent}
-                  style={s.input}
-                  value={time}
-                />
-              ) : null}
-              {kind === 'weekly' ? (
-                <View style={s.weekdays}>
-                  {WEEKDAY_LABELS.map((day) => {
-                    const on = weekdays.includes(day.iso)
-                    return (
+          <View style={s.tabs} accessibilityRole="tablist">
+            {(['rule', 'records'] as const).map((item) => {
+              const selected = tab === item
+              return (
+                <Pressable
+                  key={item}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => setTab(item)}
+                  style={[s.tab, selected && s.tabSelected]}
+                >
+                  <Text style={[s.tabText, selected && s.tabTextSelected]}>
+                    {message(item === 'rule' ? 'schedule.detailTabRule' : 'schedule.detailTabRecords')}
+                  </Text>
+                </Pressable>
+              )
+            })}
+          </View>
+
+          <NativeKeyboardAvoidingView
+            keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
+            style={s.flex}
+          >
+            {tab === 'rule' ? (
+              <ScrollView
+                contentContainerStyle={s.body}
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+              >
+                {notice ? (
+                  <View style={[s.banner, notice.tone === 'error' ? s.bannerError : s.bannerInfo]}>
+                    <Text style={notice.tone === 'error' ? s.bannerErrorText : s.bannerInfoText}>{notice.text}</Text>
+                    {notice.conflict ? (
                       <Pressable
-                        accessibilityLabel={format('schedule.weekdayLabel', { day: day.label })}
                         accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
-                        disabled={busy}
-                        key={day.iso}
-                        onPress={() =>
-                          setWeekdays((current) =>
-                            on ? current.filter((iso) => iso !== day.iso) : [...current, day.iso].sort((a, b) => a - b),
-                          )
-                        }
-                        style={({ pressed }) => [s.weekday, on && s.weekdayOn, pressed && s.pressed]}
+                        onPress={() => {
+                          setNotice(undefined)
+                          void detail.refetch().then((res) => {
+                            if (res.data) applyTaskToForm(res.data)
+                          })
+                        }}
                       >
-                        <Text style={[s.weekdayText, on && s.weekdayTextOn]}>{day.label}</Text>
+                        <Text style={s.reloadLink}>{message('schedule.detailReload')}</Text>
                       </Pressable>
-                    )
-                  })}
+                    ) : null}
+                  </View>
+                ) : null}
+
+                <View style={s.summaryCard}>
+                  <View style={s.summaryRow}>
+                    <Text style={s.statusPill}>{message(`schedule.${task.status}`)}</Text>
+                    {frequency ? <Text style={s.summaryMeta}>{frequency}</Text> : null}
+                  </View>
+                  {nextRun ? <Text style={s.summaryDetail}>{nextRun}</Text> : null}
+                  {floorBlocked ? <Text style={s.summaryDetail}>{message('schedule.runUnavailableFloor')}</Text> : null}
+                  <View style={s.targetRow}>
+                    <Text style={s.targetLabel}>{scheduleTargetLabel(task.target)}</Text>
+                    {targetSessionId ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        hitSlop={8}
+                        onPress={() => {
+                          onClose()
+                          router.push({ pathname: '/session/[sessionId]', params: { sessionId: targetSessionId } })
+                        }}
+                        style={({ pressed }) => [s.openSessionBtn, pressed && s.pressed]}
+                      >
+                        <NativeIcon name="new-chat-outline" size={14} color={theme.colors.accent} />
+                        <Text style={s.openSessionText}>{message('schedule.openSession')}</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
-              ) : null}
-              {kind === 'cron' ? (
+
+                <Text style={s.fieldLabel}>{message('schedule.fieldTitle')}</Text>
                 <TextInput
-                  accessibilityLabel={message('schedule.fieldCron')}
-                  autoCapitalize="none"
-                  autoCorrect={false}
+                  accessibilityLabel={message('schedule.fieldTitle')}
                   editable={!busy}
-                  onChangeText={setCron}
-                  placeholder="0 9 * * *"
+                  maxLength={120}
+                  onChangeText={setTitle}
+                  placeholder={message('schedule.fieldTitlePlaceholder')}
                   placeholderTextColor={theme.colors.inkTertiary}
                   selectionColor={theme.colors.accent}
-                  style={[s.input, s.mono]}
-                  value={cron}
+                  style={s.input}
+                  value={title}
                 />
-              ) : null}
-              {kind === 'rrule' ? (
+
+                <Text style={s.fieldLabel}>{message('schedule.fieldPrompt')}</Text>
                 <TextInput
-                  accessibilityLabel={message('schedule.fieldRrule')}
-                  autoCapitalize="none"
-                  autoCorrect={false}
+                  accessibilityLabel={message('schedule.fieldPrompt')}
                   editable={!busy}
                   multiline
-                  onChangeText={setRrule}
-                  placeholder="FREQ=WEEKLY;BYDAY=MO"
+                  onChangeText={setPrompt}
+                  placeholder={message('schedule.fieldPromptPlaceholder')}
                   placeholderTextColor={theme.colors.inkTertiary}
                   selectionColor={theme.colors.accent}
-                  style={[s.input, s.mono, s.multiline]}
-                  value={rrule}
+                  style={[s.input, s.multiline]}
+                  value={prompt}
                 />
-              ) : null}
-              {kind === 'after' ? (
-                <TextInput
-                  accessibilityLabel={message('schedule.fieldMinutes')}
-                  editable={!busy}
-                  keyboardType="number-pad"
-                  onChangeText={setMinutes}
-                  selectionColor={theme.colors.accent}
-                  style={s.input}
-                  value={minutes}
-                />
-              ) : null}
 
-              {dirty ? (
-                <View style={s.editActions}>
-                  <NativeActionButton
-                    disabled={busy}
-                    icon="close-outline"
-                    label={message('schedule.detailDiscard')}
-                    onPress={() => {
-                      setNotice(undefined)
-                      applyTaskToForm(task)
-                    }}
-                    variant="secondary"
+                <Text style={s.fieldLabel}>{message('schedule.fieldTiming')}</Text>
+                <Pressable
+                  accessibilityLabel={message('schedule.fieldTiming')}
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => setPickerOpen(true)}
+                  style={({ pressed }) => [s.select, pressed && s.pressed]}
+                >
+                  <Text style={s.selectText}>{message(KIND_LABELS[kind])}</Text>
+                  <NativeIcon name="chevron-down-outline" size={16} color={theme.colors.inkMuted} />
+                </Pressable>
+
+                {kind === 'daily' ? (
+                  <TextInput
+                    accessibilityLabel={message('schedule.fieldTime')}
+                    autoCapitalize="none"
+                    editable={!busy}
+                    onChangeText={setTime}
+                    placeholder="09:00"
+                    placeholderTextColor={theme.colors.inkTertiary}
+                    selectionColor={theme.colors.accent}
+                    style={s.input}
+                    value={time}
                   />
-                  <NativeActionButton
-                    disabled={busy}
-                    icon="check-outline"
-                    label={editMutation.isPending ? message('schedule.detailSaving') : message('schedule.detailSave')}
-                    loading={editMutation.isPending}
-                    onPress={saveEdit}
+                ) : null}
+                {kind === 'every' ? (
+                  <TextInput
+                    accessibilityLabel={message('schedule.fieldHours')}
+                    editable={!busy}
+                    keyboardType="number-pad"
+                    onChangeText={setHours}
+                    selectionColor={theme.colors.accent}
+                    style={s.input}
+                    value={hours}
                   />
-                </View>
-              ) : null}
-            </ScrollView>
-          ) : (
-            <ScrollView contentContainerStyle={s.body}>
-              {history.isPending ? (
-                <View style={s.center}>
-                  <NativeRunningRing size={20} />
-                  <Text style={s.muted}>{message('schedule.deliveryLoading')}</Text>
-                </View>
-              ) : history.isError ? (
-                <ErrorNotice
-                  text={mobileErrorMessage(history.error, message('schedule.deliveryError'))}
-                  onRetry={() => void history.refetch()}
-                />
-              ) : records.length === 0 ? (
-                <View style={s.center}>
-                  <NativeIcon name="clock-outline" size={24} color={theme.colors.inkTertiary} />
-                  <Text style={s.muted}>{message('schedule.deliveryEmpty')}</Text>
-                </View>
-              ) : (
-                <>
-                  {latestPage?.earlierRecordsPruned ? (
-                    <Text style={s.retentionNote}>
-                      {format('schedule.deliveryPruned', {
-                        days: latestPage.retention.days,
-                        records: latestPage.retention.records,
-                      })}
-                    </Text>
-                  ) : latestPage?.earlierRecordsUnavailable ? (
-                    <Text style={s.retentionNote}>{message('schedule.deliveryUnavailable')}</Text>
-                  ) : null}
-                  {records.map((record) => (
-                    <DeliveryRecordCard
-                      key={record.messageId}
-                      onOpenSession={() => {
-                        onClose()
-                        router.push({ pathname: '/session/[sessionId]', params: { sessionId: record.targetSessionId } })
-                      }}
-                      record={record}
-                    />
-                  ))}
-                  {history.hasNextPage ? (
+                ) : null}
+                {kind === 'at' ? (
+                  <TextInput
+                    accessibilityLabel={message('schedule.fieldDate')}
+                    autoCapitalize="none"
+                    editable={!busy}
+                    onChangeText={setDate}
+                    placeholder="2026-11-11"
+                    placeholderTextColor={theme.colors.inkTertiary}
+                    selectionColor={theme.colors.accent}
+                    style={s.input}
+                    value={date}
+                  />
+                ) : null}
+                {kind === 'at' || kind === 'weekly' ? (
+                  <TextInput
+                    accessibilityLabel={message('schedule.fieldTime')}
+                    autoCapitalize="none"
+                    editable={!busy}
+                    onChangeText={setTime}
+                    placeholder="09:00"
+                    placeholderTextColor={theme.colors.inkTertiary}
+                    selectionColor={theme.colors.accent}
+                    style={s.input}
+                    value={time}
+                  />
+                ) : null}
+                {kind === 'weekly' ? (
+                  <View style={s.weekdays}>
+                    {WEEKDAY_LABELS.map((day) => {
+                      const on = weekdays.includes(day.iso)
+                      return (
+                        <Pressable
+                          accessibilityLabel={format('schedule.weekdayLabel', { day: day.label })}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on }}
+                          disabled={busy}
+                          key={day.iso}
+                          onPress={() =>
+                            setWeekdays((current) =>
+                              on
+                                ? current.filter((iso) => iso !== day.iso)
+                                : [...current, day.iso].sort((a, b) => a - b),
+                            )
+                          }
+                          style={({ pressed }) => [s.weekday, on && s.weekdayOn, pressed && s.pressed]}
+                        >
+                          <Text style={[s.weekdayText, on && s.weekdayTextOn]}>{day.label}</Text>
+                        </Pressable>
+                      )
+                    })}
+                  </View>
+                ) : null}
+                {kind === 'cron' ? (
+                  <TextInput
+                    accessibilityLabel={message('schedule.fieldCron')}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!busy}
+                    onChangeText={setCron}
+                    placeholder="0 9 * * *"
+                    placeholderTextColor={theme.colors.inkTertiary}
+                    selectionColor={theme.colors.accent}
+                    style={[s.input, s.mono]}
+                    value={cron}
+                  />
+                ) : null}
+                {kind === 'rrule' ? (
+                  <TextInput
+                    accessibilityLabel={message('schedule.fieldRrule')}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!busy}
+                    multiline
+                    onChangeText={setRrule}
+                    placeholder="FREQ=WEEKLY;BYDAY=MO"
+                    placeholderTextColor={theme.colors.inkTertiary}
+                    selectionColor={theme.colors.accent}
+                    style={[s.input, s.mono, s.multiline]}
+                    value={rrule}
+                  />
+                ) : null}
+                {kind === 'after' ? (
+                  <TextInput
+                    accessibilityLabel={message('schedule.fieldMinutes')}
+                    editable={!busy}
+                    keyboardType="number-pad"
+                    onChangeText={setMinutes}
+                    selectionColor={theme.colors.accent}
+                    style={s.input}
+                    value={minutes}
+                  />
+                ) : null}
+
+                {dirty ? (
+                  <View style={s.editActions}>
                     <NativeActionButton
-                      disabled={history.isFetchingNextPage}
-                      icon="chevron-down-outline"
-                      label={message('schedule.deliveryLoadMore')}
-                      loading={history.isFetchingNextPage}
-                      onPress={() => void history.fetchNextPage()}
+                      disabled={busy}
+                      icon="close-outline"
+                      label={message('schedule.detailDiscard')}
+                      onPress={() => {
+                        setNotice(undefined)
+                        applyTaskToForm(task)
+                      }}
                       variant="secondary"
                     />
-                  ) : null}
-                </>
-              )}
-            </ScrollView>
-          )}
-        </NativeKeyboardAvoidingView>
+                    <NativeActionButton
+                      disabled={busy}
+                      icon="check-outline"
+                      label={editMutation.isPending ? message('schedule.detailSaving') : message('schedule.detailSave')}
+                      loading={editMutation.isPending}
+                      onPress={saveEdit}
+                    />
+                  </View>
+                ) : null}
+              </ScrollView>
+            ) : (
+              <ScrollView contentContainerStyle={s.body}>
+                {history.isPending ? (
+                  <View style={s.center}>
+                    <NativeRunningRing size={20} />
+                    <Text style={s.muted}>{message('schedule.deliveryLoading')}</Text>
+                  </View>
+                ) : history.isError ? (
+                  <ErrorNotice
+                    text={mobileErrorMessage(history.error, message('schedule.deliveryError'))}
+                    onRetry={() => void history.refetch()}
+                  />
+                ) : records.length === 0 ? (
+                  <View style={s.center}>
+                    <NativeIcon name="clock-outline" size={24} color={theme.colors.inkTertiary} />
+                    <Text style={s.muted}>{message('schedule.deliveryEmpty')}</Text>
+                  </View>
+                ) : (
+                  <>
+                    {latestPage?.earlierRecordsPruned ? (
+                      <Text style={s.retentionNote}>
+                        {format('schedule.deliveryPruned', {
+                          days: latestPage.retention.days,
+                          records: latestPage.retention.records,
+                        })}
+                      </Text>
+                    ) : latestPage?.earlierRecordsUnavailable ? (
+                      <Text style={s.retentionNote}>{message('schedule.deliveryUnavailable')}</Text>
+                    ) : null}
+                    {records.map((record) => (
+                      <DeliveryRecordCard
+                        key={record.messageId}
+                        onOpenSession={() => {
+                          onClose()
+                          router.push({
+                            pathname: '/session/[sessionId]',
+                            params: { sessionId: record.targetSessionId },
+                          })
+                        }}
+                        record={record}
+                      />
+                    ))}
+                    {history.hasNextPage ? (
+                      <NativeActionButton
+                        disabled={history.isFetchingNextPage}
+                        icon="chevron-down-outline"
+                        label={message('schedule.deliveryLoadMore')}
+                        loading={history.isFetchingNextPage}
+                        onPress={() => void history.fetchNextPage()}
+                        variant="secondary"
+                      />
+                    ) : null}
+                  </>
+                )}
+              </ScrollView>
+            )}
+          </NativeKeyboardAvoidingView>
 
-        <NativeMenuPanel
-          groups={[
-            {
-              options: (['after', 'at', 'every', 'daily', 'weekly', 'cron', 'rrule'] as const).map((value) => ({
-                label: message(KIND_LABELS[value]),
-                value,
-              })),
-            },
-          ]}
-          onClose={() => setPickerOpen(false)}
-          onSelect={(value) => {
-            setKind(value as TimingKind)
-            setPickerOpen(false)
-          }}
-          open={pickerOpen}
-          rowRole="select"
-          title={message('schedule.fieldTiming')}
-        />
-        <ConfirmSheet
-          open={confirmRun}
-          title={message('schedule.runConfirmTitle')}
-          body={format('schedule.runConfirmBody', { title: task.title })}
-          confirmLabel={message('schedule.runNow')}
-          onCancel={() => setConfirmRun(false)}
-          onConfirm={() => {
-            setConfirmRun(false)
-            runMutation.mutate()
-          }}
-        />
-        <ConfirmSheet
-          open={confirmDelete}
-          title={message('schedule.remove')}
-          body={format('schedule.removeBody', { title: task.title })}
-          confirmLabel={message('schedule.remove')}
-          onCancel={() => setConfirmDelete(false)}
-          onConfirm={() => {
-            setConfirmDelete(false)
-            toggleMutation.mutate('delete')
-          }}
-        />
-      </SafeAreaView>
+          <NativeMenuPanel
+            groups={[
+              {
+                options: (['after', 'at', 'every', 'daily', 'weekly', 'cron', 'rrule'] as const).map((value) => ({
+                  label: message(KIND_LABELS[value]),
+                  value,
+                })),
+              },
+            ]}
+            onClose={() => setPickerOpen(false)}
+            onSelect={(value) => {
+              setKind(value as TimingKind)
+              setPickerOpen(false)
+            }}
+            open={pickerOpen}
+            rowRole="select"
+            title={message('schedule.fieldTiming')}
+          />
+          <ConfirmSheet
+            open={confirmRun}
+            title={message('schedule.runConfirmTitle')}
+            body={format('schedule.runConfirmBody', { title: task.title })}
+            confirmLabel={message('schedule.runNow')}
+            onCancel={() => setConfirmRun(false)}
+            onConfirm={() => {
+              setConfirmRun(false)
+              runMutation.mutate()
+            }}
+          />
+          <ConfirmSheet
+            open={confirmDelete}
+            title={message('schedule.remove')}
+            body={format('schedule.removeBody', { title: task.title })}
+            confirmLabel={message('schedule.remove')}
+            onCancel={() => setConfirmDelete(false)}
+            onConfirm={() => {
+              setConfirmDelete(false)
+              toggleMutation.mutate('delete')
+            }}
+          />
+        </SafeAreaView>
+      </SurfaceErrorBoundary>
     </Modal>
   )
 }

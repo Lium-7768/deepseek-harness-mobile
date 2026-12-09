@@ -1,6 +1,7 @@
 import { type StoredSessionSelection } from '@/state/session-selection-logic'
 import type { MobileConnection } from '@/types/mobile'
 import * as SecureStore from 'expo-secure-store'
+import { deviceBoundSecureStoreOptions } from './secure-store-options'
 
 const SESSION_SELECTION_KEY = 'dsh-mobile-session-selection-v1'
 
@@ -9,7 +10,7 @@ const SESSION_SELECTION_KEY = 'dsh-mobile-session-selection-v1'
  * @returns A device-bound session selection when the stored record is valid.
  */
 export async function loadStoredSessionSelection(): Promise<StoredSessionSelection | undefined> {
-  const encoded = await SecureStore.getItemAsync(SESSION_SELECTION_KEY)
+  const encoded = await SecureStore.getItemAsync(SESSION_SELECTION_KEY, deviceBoundSecureStoreOptions(SecureStore))
   if (encoded === null) return undefined
   try {
     const value: unknown = JSON.parse(encoded)
@@ -29,12 +30,13 @@ export async function saveStoredSessionSelection(connection: MobileConnection, s
   await SecureStore.setItemAsync(
     SESSION_SELECTION_KEY,
     JSON.stringify({ deviceId: connection.deviceId, gatewayUrl: connection.gatewayUrl, sessionId }),
+    deviceBoundSecureStoreOptions(SecureStore),
   )
 }
 
 /** Clears the locally remembered session selection without affecting desktop session state. */
 export async function clearStoredSessionSelection(): Promise<void> {
-  await SecureStore.deleteItemAsync(SESSION_SELECTION_KEY)
+  await SecureStore.deleteItemAsync(SESSION_SELECTION_KEY, deviceBoundSecureStoreOptions(SecureStore))
 }
 
 function isStoredSessionSelection(value: unknown): value is StoredSessionSelection {

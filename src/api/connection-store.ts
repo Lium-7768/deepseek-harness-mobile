@@ -1,11 +1,12 @@
 import type { MobileConnection } from '@/types/mobile'
 import * as SecureStore from 'expo-secure-store'
+import { deviceBoundSecureStoreOptions } from './secure-store-options'
 
 const CONNECTION_KEY = 'dsh-mobile-connection-v1'
 
 /** Reads the paired-device connection stored in the mobile operating system's secure storage. */
 export async function loadConnection(): Promise<MobileConnection | undefined> {
-  const encoded = await SecureStore.getItemAsync(CONNECTION_KEY)
+  const encoded = await SecureStore.getItemAsync(CONNECTION_KEY, deviceBoundSecureStoreOptions(SecureStore))
   if (encoded === null) return undefined
   try {
     const value: unknown = JSON.parse(encoded)
@@ -18,12 +19,12 @@ export async function loadConnection(): Promise<MobileConnection | undefined> {
 
 /** Persists a desktop-issued device credential after the phone has been paired. */
 export async function saveConnection(connection: MobileConnection): Promise<void> {
-  await SecureStore.setItemAsync(CONNECTION_KEY, JSON.stringify(connection))
+  await SecureStore.setItemAsync(CONNECTION_KEY, JSON.stringify(connection), deviceBoundSecureStoreOptions(SecureStore))
 }
 
 /** Deletes the local device credential without attempting to revoke it remotely. */
 export async function clearConnection(): Promise<void> {
-  await SecureStore.deleteItemAsync(CONNECTION_KEY)
+  await SecureStore.deleteItemAsync(CONNECTION_KEY, deviceBoundSecureStoreOptions(SecureStore))
 }
 
 function isConnection(value: unknown): value is MobileConnection {

@@ -45,7 +45,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: cd ios && pod install
+      - run: cd ios && RCT_USE_RN_DEP=1 RCT_USE_PREBUILT_RNCORE=0 pod install
       - run: >-
           xcodebuild
           -workspace ios/DeepSeekHarness.xcworkspace

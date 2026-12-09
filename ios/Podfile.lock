@@ -10,7 +10,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -35,6 +34,8 @@ PODS:
     - ExpoModulesCore
   - ExpoCameraBarcodeScanning (57.0.6):
     - ExpoCamera
+    - ZXingObjC/OneD
+    - ZXingObjC/PDF417
   - ExpoClipboard (57.0.2):
     - ExpoModulesCore
   - ExpoDomWebView (57.0.1):
@@ -49,8 +50,14 @@ PODS:
     - ExpoModulesCore
   - ExpoImage (57.0.5):
     - ExpoModulesCore
+    - libavif/libdav1d
+    - SDWebImage (~> 5.21.0)
+    - SDWebImageAVIFCoder (~> 0.11.0)
+    - SDWebImageSVGCoder (~> 1.7.0)
+    - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoImageManipulator (57.0.23):
     - ExpoModulesCore
+    - SDWebImageWebPCoder
   - ExpoImagePicker (57.0.22):
     - ExpoModulesCore
   - ExpoKeepAwake (57.0.2):
@@ -65,7 +72,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -115,6 +121,23 @@ PODS:
   - hermes-engine (250829098.0.17):
     - hermes-engine/Pre-built (= 250829098.0.17)
   - hermes-engine/Pre-built (250829098.0.17)
+  - libavif/core (1.0.0)
+  - libavif/libdav1d (1.0.0):
+    - libavif/core
+    - libdav1d (>= 0.6.0)
+  - libdav1d (1.2.0)
+  - libwebp (1.6.0):
+    - libwebp/demux (= 1.6.0)
+    - libwebp/mux (= 1.6.0)
+    - libwebp/sharpyuv (= 1.6.0)
+    - libwebp/webp (= 1.6.0)
+  - libwebp/demux (1.6.0):
+    - libwebp/webp
+  - libwebp/mux (1.6.0):
+    - libwebp/demux
+  - libwebp/sharpyuv (1.6.0)
+  - libwebp/webp (1.6.0):
+    - libwebp/sharpyuv
   - RCTDeprecation (0.86.3)
   - RCTRequired (0.86.3)
   - RCTSwiftUI (0.86.3)
@@ -141,7 +164,6 @@ PODS:
   - React-Core (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default (= 0.86.3)
     - React-cxxreact
     - React-featureflags
@@ -157,12 +179,9 @@ PODS:
     - React-utils
     - ReactNativeDependencies
     - Yoga
-  - React-Core-prebuilt (0.86.3):
-    - ReactNativeDependencies
   - React-Core/CoreModulesHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -181,7 +200,6 @@ PODS:
   - React-Core/Default (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-cxxreact
     - React-featureflags
     - React-hermes
@@ -199,7 +217,6 @@ PODS:
   - React-Core/DevSupport (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default (= 0.86.3)
     - React-Core/RCTWebSocket (= 0.86.3)
     - React-cxxreact
@@ -219,7 +236,6 @@ PODS:
   - React-Core/RCTActionSheetHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -238,7 +254,6 @@ PODS:
   - React-Core/RCTAnimationHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -257,7 +272,6 @@ PODS:
   - React-Core/RCTBlobHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -276,7 +290,6 @@ PODS:
   - React-Core/RCTImageHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -295,7 +308,6 @@ PODS:
   - React-Core/RCTLinkingHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -314,7 +326,6 @@ PODS:
   - React-Core/RCTNetworkHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -333,7 +344,6 @@ PODS:
   - React-Core/RCTSettingsHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -352,7 +362,6 @@ PODS:
   - React-Core/RCTTextHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -371,7 +380,6 @@ PODS:
   - React-Core/RCTVibrationHeaders (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default
     - React-cxxreact
     - React-featureflags
@@ -390,7 +398,6 @@ PODS:
   - React-Core/RCTWebSocket (0.86.3):
     - hermes-engine
     - RCTDeprecation
-    - React-Core-prebuilt
     - React-Core/Default (= 0.86.3)
     - React-cxxreact
     - React-featureflags
@@ -408,7 +415,6 @@ PODS:
     - Yoga
   - React-CoreModules (0.86.3):
     - RCTTypeSafety (= 0.86.3)
-    - React-Core-prebuilt
     - React-Core/CoreModulesHeaders (= 0.86.3)
     - React-debug
     - React-featureflags
@@ -427,7 +433,6 @@ PODS:
   - React-cxxreact (0.86.3):
     - hermes-engine
     - React-callinvoker (= 0.86.3)
-    - React-Core-prebuilt
     - React-debug (= 0.86.3)
     - React-jsi (= 0.86.3)
     - React-jsinspector
@@ -444,7 +449,6 @@ PODS:
   - React-debug/redbox (0.86.3)
   - React-defaultsnativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-domnativemodule
     - React-Fabric/animated
     - React-featureflags
@@ -462,7 +466,6 @@ PODS:
     - Yoga
   - React-domnativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-Fabric
     - React-Fabric/bridging
     - React-FabricComponents
@@ -479,7 +482,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric/animated (= 0.86.3)
@@ -517,7 +519,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric/animationbackend
@@ -537,7 +538,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -556,7 +556,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -575,7 +574,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -594,7 +592,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -613,7 +610,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -632,7 +628,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -651,7 +646,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric/components/legacyviewmanagerinterop (= 0.86.3)
@@ -674,7 +668,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -693,7 +686,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -712,7 +704,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -731,7 +722,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -752,7 +742,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -771,7 +760,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -790,7 +778,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -809,7 +796,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -828,7 +814,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -847,7 +832,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -867,7 +851,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric/observers/events (= 0.86.3)
@@ -889,7 +872,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -908,7 +890,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -927,7 +908,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -946,7 +926,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric/animationbackend
@@ -970,7 +949,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -989,7 +967,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric/uimanager/consistency (= 0.86.3)
@@ -1010,7 +987,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -1030,7 +1006,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -1049,7 +1024,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1072,7 +1046,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1104,7 +1077,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1125,7 +1097,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1146,7 +1117,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1167,7 +1137,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1188,7 +1157,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1209,7 +1177,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1230,7 +1197,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1251,7 +1217,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1272,7 +1237,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1293,7 +1257,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1314,7 +1277,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1335,7 +1297,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-Fabric
@@ -1355,7 +1316,6 @@ PODS:
     - hermes-engine
     - RCTRequired (= 0.86.3)
     - RCTTypeSafety (= 0.86.3)
-    - React-Core-prebuilt
     - React-Fabric
     - React-featureflags
     - React-graphics
@@ -1369,11 +1329,9 @@ PODS:
     - ReactNativeDependencies
     - Yoga
   - React-featureflags (0.86.3):
-    - React-Core-prebuilt
     - ReactNativeDependencies
   - React-featureflagsnativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-featureflags
     - React-jsi
     - React-jsiexecutor
@@ -1382,7 +1340,6 @@ PODS:
     - ReactNativeDependencies
   - React-graphics (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-featureflags
     - React-jsi
     - React-jsiexecutor
@@ -1391,7 +1348,6 @@ PODS:
     - ReactNativeDependencies
   - React-hermes (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact (= 0.86.3)
     - React-jsi
     - React-jsiexecutor (= 0.86.3)
@@ -1405,7 +1361,6 @@ PODS:
     - ReactNativeDependencies
   - React-idlecallbacksnativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-jsi
     - React-jsiexecutor
     - React-RCTFBReactNativeSpec
@@ -1414,7 +1369,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
   - React-ImageManager (0.86.3):
-    - React-Core-prebuilt
     - React-Core/Default
     - React-debug
     - React-Fabric
@@ -1424,7 +1378,6 @@ PODS:
     - ReactNativeDependencies
   - React-intersectionobservernativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact
     - React-Fabric
     - React-Fabric/bridging
@@ -1439,7 +1392,6 @@ PODS:
     - Yoga
   - React-jserrorhandler (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -1448,11 +1400,9 @@ PODS:
     - ReactNativeDependencies
   - React-jsi (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - ReactNativeDependencies
   - React-jsiexecutor (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-jserrorhandler
@@ -1467,7 +1417,6 @@ PODS:
     - ReactNativeDependencies
   - React-jsinspector (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-featureflags
     - React-jsi
     - React-jsinspectorcdp
@@ -1479,15 +1428,12 @@ PODS:
     - React-utils
     - ReactNativeDependencies
   - React-jsinspectorcdp (0.86.3):
-    - React-Core-prebuilt
     - ReactNativeDependencies
   - React-jsinspectornetwork (0.86.3):
-    - React-Core-prebuilt
     - React-jsinspectorcdp
     - ReactNativeDependencies
   - React-jsinspectortracing (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-jsi
     - React-jsinspectornetwork
     - React-oscompat
@@ -1496,7 +1442,6 @@ PODS:
     - ReactNativeDependencies
   - React-jsitooling (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact (= 0.86.3)
     - React-debug
     - React-jsi (= 0.86.3)
@@ -1509,15 +1454,12 @@ PODS:
   - React-jsitracing (0.86.3):
     - React-jsi
   - React-logger (0.86.3):
-    - React-Core-prebuilt
     - ReactNativeDependencies
   - React-Mapbuffer (0.86.3):
-    - React-Core-prebuilt
     - React-debug
     - ReactNativeDependencies
   - React-microtasksnativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-jsi
     - React-jsiexecutor
     - React-RCTFBReactNativeSpec
@@ -1525,7 +1467,6 @@ PODS:
     - ReactNativeDependencies
   - React-mutationobservernativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact
     - React-Fabric
     - React-Fabric/bridging
@@ -1543,7 +1484,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -1566,7 +1506,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -1588,7 +1527,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -1612,7 +1550,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -1634,7 +1571,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -1656,7 +1592,6 @@ PODS:
     - hermes-engine
     - React-callinvoker
     - React-Core
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -1668,7 +1603,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
   - React-networking (0.86.3):
-    - React-Core-prebuilt
     - React-jsinspectornetwork
     - React-jsinspectortracing
     - React-performancetimeline
@@ -1676,18 +1610,15 @@ PODS:
     - ReactNativeDependencies
   - React-oscompat (0.86.3)
   - React-perflogger (0.86.3):
-    - React-Core-prebuilt
     - ReactNativeDependencies
   - React-performancecdpmetrics (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-jsi
     - React-performancetimeline
     - React-runtimeexecutor
     - React-timing
     - ReactNativeDependencies
   - React-performancetimeline (0.86.3):
-    - React-Core-prebuilt
     - React-featureflags
     - React-jsinspector
     - React-jsinspectortracing
@@ -1698,7 +1629,6 @@ PODS:
     - React-Core/RCTActionSheetHeaders (= 0.86.3)
   - React-RCTAnimation (0.86.3):
     - RCTTypeSafety
-    - React-Core-prebuilt
     - React-Core/RCTAnimationHeaders
     - React-debug
     - React-featureflags
@@ -1712,7 +1642,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-CoreModules
     - React-debug
     - React-defaultsnativemodule
@@ -1737,7 +1666,6 @@ PODS:
     - ReactNativeDependencies
   - React-RCTBlob (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-Core/RCTBlobHeaders
     - React-Core/RCTWebSocket
     - React-jsi
@@ -1752,7 +1680,6 @@ PODS:
     - hermes-engine
     - RCTSwiftUIWrapper
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-FabricComponents
@@ -1784,7 +1711,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-jsi
     - React-NativeModulesApple
     - React-RCTFBReactNativeSpec/components (= 0.86.3)
@@ -1795,7 +1721,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -1809,7 +1734,6 @@ PODS:
     - Yoga
   - React-RCTImage (0.86.3):
     - RCTTypeSafety
-    - React-Core-prebuilt
     - React-Core/RCTImageHeaders
     - React-jsi
     - React-NativeModulesApple
@@ -1826,7 +1750,6 @@ PODS:
     - ReactCommon/turbomodule/core (= 0.86.3)
   - React-RCTNetwork (0.86.3):
     - RCTTypeSafety
-    - React-Core-prebuilt
     - React-Core/RCTNetworkHeaders
     - React-debug
     - React-featureflags
@@ -1841,7 +1764,6 @@ PODS:
   - React-RCTRuntime (0.86.3):
     - hermes-engine
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-jsi
     - React-jsinspector
@@ -1856,7 +1778,6 @@ PODS:
     - ReactNativeDependencies
   - React-RCTSettings (0.86.3):
     - RCTTypeSafety
-    - React-Core-prebuilt
     - React-Core/RCTSettingsHeaders
     - React-jsi
     - React-NativeModulesApple
@@ -1867,7 +1788,6 @@ PODS:
     - React-Core/RCTTextHeaders (= 0.86.3)
     - Yoga
   - React-RCTVibration (0.86.3):
-    - React-Core-prebuilt
     - React-Core/RCTVibrationHeaders
     - React-jsi
     - React-NativeModulesApple
@@ -1879,13 +1799,11 @@ PODS:
     - React-debug
     - React-utils
   - React-rendererdebug (0.86.3):
-    - React-Core-prebuilt
     - React-debug
     - ReactNativeDependencies
   - React-RuntimeApple (0.86.3):
     - hermes-engine
     - React-callinvoker
-    - React-Core-prebuilt
     - React-Core/Default
     - React-CoreModules
     - React-cxxreact
@@ -1907,7 +1825,6 @@ PODS:
     - ReactNativeDependencies
   - React-RuntimeCore (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact
     - React-Fabric
     - React-featureflags
@@ -1922,7 +1839,6 @@ PODS:
     - React-utils
     - ReactNativeDependencies
   - React-runtimeexecutor (0.86.3):
-    - React-Core-prebuilt
     - React-debug
     - React-featureflags
     - React-jsi (= 0.86.3)
@@ -1930,7 +1846,6 @@ PODS:
     - ReactNativeDependencies
   - React-RuntimeHermes (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-featureflags
     - React-hermes
     - React-jsi
@@ -1946,7 +1861,6 @@ PODS:
   - React-runtimescheduler (0.86.3):
     - hermes-engine
     - React-callinvoker
-    - React-Core-prebuilt
     - React-cxxreact
     - React-debug
     - React-featureflags
@@ -1963,13 +1877,11 @@ PODS:
     - React-debug
   - React-utils (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-debug
     - React-jsi (= 0.86.3)
     - ReactNativeDependencies
   - React-viewtransitionnativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-Fabric
     - React-Fabric/bridging
     - React-jsi
@@ -1981,7 +1893,6 @@ PODS:
     - Yoga
   - React-webperformancenativemodule (0.86.3):
     - hermes-engine
-    - React-Core-prebuilt
     - React-cxxreact
     - React-jsi
     - React-jsiexecutor
@@ -1997,7 +1908,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-FabricImage
@@ -2013,13 +1923,11 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
   - ReactCommon (0.86.3):
-    - React-Core-prebuilt
     - ReactCommon/turbomodule (= 0.86.3)
     - ReactNativeDependencies
   - ReactCommon/turbomodule (0.86.3):
     - hermes-engine
     - React-callinvoker (= 0.86.3)
-    - React-Core-prebuilt
     - React-cxxreact (= 0.86.3)
     - React-jsi (= 0.86.3)
     - React-logger (= 0.86.3)
@@ -2030,7 +1938,6 @@ PODS:
   - ReactCommon/turbomodule/bridging (0.86.3):
     - hermes-engine
     - React-callinvoker (= 0.86.3)
-    - React-Core-prebuilt
     - React-cxxreact (= 0.86.3)
     - React-jsi (= 0.86.3)
     - React-logger (= 0.86.3)
@@ -2039,7 +1946,6 @@ PODS:
   - ReactCommon/turbomodule/core (0.86.3):
     - hermes-engine
     - React-callinvoker (= 0.86.3)
-    - React-Core-prebuilt
     - React-cxxreact (= 0.86.3)
     - React-debug (= 0.86.3)
     - React-featureflags (= 0.86.3)
@@ -2054,7 +1960,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2076,7 +1981,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2098,7 +2002,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2120,7 +2023,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2147,7 +2049,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2171,7 +2072,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2195,7 +2095,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2219,7 +2118,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2243,7 +2141,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2266,7 +2163,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2289,7 +2185,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2311,7 +2206,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2336,7 +2230,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2359,7 +2252,6 @@ PODS:
     - RCTRequired
     - RCTTypeSafety
     - React-Core
-    - React-Core-prebuilt
     - React-debug
     - React-Fabric
     - React-featureflags
@@ -2377,31 +2269,47 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - SDWebImage (5.21.7):
+    - SDWebImage/Core (= 5.21.7)
+  - SDWebImage/Core (5.21.7)
+  - SDWebImageAVIFCoder (0.11.1):
+    - libavif/core (>= 0.11.0)
+    - SDWebImage (~> 5.10)
+  - SDWebImageSVGCoder (1.7.0):
+    - SDWebImage/Core (~> 5.6)
+  - SDWebImageWebPCoder (0.14.6):
+    - libwebp (~> 1.0)
+    - SDWebImage/Core (~> 5.17)
   - Yoga (0.0.0)
+  - ZXingObjC/Core (3.6.9)
+  - ZXingObjC/OneD (3.6.9):
+    - ZXingObjC/Core
+  - ZXingObjC/PDF417 (3.6.9):
+    - ZXingObjC/Core
 
 DEPENDENCIES:
   - "EXApplication (from `../node_modules/.pnpm/expo-application@57.0.3_expo@57.0.34/node_modules/expo-application/ios`)"
   - "EXConstants (from `../node_modules/.pnpm/expo-constants@57.0.25_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nativ_d0b79fb4011189cd84d110b8f359f898/node_modules/expo-constants/ios`)"
   - "Expo (from `../node_modules/.pnpm/expo@57.0.34_@babel+core@7.29.7_@expo+dom-webview@57.0.1_@expo+metro-runtime@57.0.19_ex_4f5ed4cd716a4c322293050ef37cdfcf/node_modules/expo`)"
   - "ExpoAsset (from `../node_modules/.pnpm/expo-asset@57.0.22_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+me_2f55eef90023822c9c651d270c8e3131/node_modules/expo-asset/ios`)"
-  - "ExpoCamera (from `../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios/ExpoCamera.podspec`)"
-  - "ExpoCameraBarcodeScanning (from `../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios/ExpoCameraBarcodeScanning.podspec`)"
+  - "ExpoCamera (from `../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios`)"
+  - "ExpoCameraBarcodeScanning (from `../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios`)"
   - "ExpoClipboard (from `../node_modules/.pnpm/expo-clipboard@57.0.2_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native_599b1a79b41abcdbfa41a68bce091e92/node_modules/expo-clipboard/ios`)"
   - "ExpoDomWebView (from `../node_modules/.pnpm/@expo+dom-webview@57.0.1_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nat_560f82589f501d9f91173bf9c3d5d503/node_modules/@expo/dom-webview/ios`)"
-  - "ExpoFileSystem (from `../node_modules/.pnpm/expo-file-system@57.0.7_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nati_c8091b27deffaa7caab3c1e183bd3140/node_modules/expo-file-system/ios/ExpoFileSystem.podspec`)"
-  - "ExpoFont (from `../node_modules/.pnpm/expo-font@57.0.4_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+metr_153a6c5ac904fd74f569f866f2063be5/node_modules/expo-font/ios/ExpoFont.podspec`)"
+  - "ExpoFileSystem (from `../node_modules/.pnpm/expo-file-system@57.0.7_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nati_c8091b27deffaa7caab3c1e183bd3140/node_modules/expo-file-system/ios`)"
+  - "ExpoFont (from `../node_modules/.pnpm/expo-font@57.0.4_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+metr_153a6c5ac904fd74f569f866f2063be5/node_modules/expo-font/ios`)"
   - "ExpoGlassEffect (from `../node_modules/.pnpm/expo-glass-effect@57.0.5_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nat_92628540cd530a67722b0d7125b0ad25/node_modules/expo-glass-effect/ios`)"
   - "ExpoHaptics (from `../node_modules/.pnpm/expo-haptics@57.0.3_expo@57.0.34/node_modules/expo-haptics/ios`)"
-  - "ExpoImage (from `../node_modules/.pnpm/expo-image@57.0.5_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+met_7e7774bea599d4028f5d45c4612c178e/node_modules/expo-image/ios/ExpoImage.podspec`)"
-  - "ExpoImageManipulator (from `../node_modules/.pnpm/expo-image-manipulator@57.0.23_expo@57.0.34/node_modules/expo-image-manipulator/ios/ExpoImageManipulator.podspec`)"
+  - "ExpoImage (from `../node_modules/.pnpm/expo-image@57.0.5_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+met_7e7774bea599d4028f5d45c4612c178e/node_modules/expo-image/ios`)"
+  - "ExpoImageManipulator (from `../node_modules/.pnpm/expo-image-manipulator@57.0.23_expo@57.0.34/node_modules/expo-image-manipulator/ios`)"
   - "ExpoImagePicker (from `../node_modules/.pnpm/expo-image-picker@57.0.22_expo@57.0.34/node_modules/expo-image-picker/ios`)"
   - "ExpoKeepAwake (from `../node_modules/.pnpm/expo-keep-awake@57.0.2_expo@57.0.34_react@19.2.3/node_modules/expo-keep-awake/ios`)"
   - "ExpoLinking (from `../node_modules/.pnpm/expo-linking@57.0.14_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+_098f5ba332e63c37396979f1a6f3ce10/node_modules/expo-linking/ios`)"
   - "ExpoLogBox (from `../node_modules/.pnpm/@expo+log-box@57.0.5_@expo+dom-webview@57.0.1_expo@57.0.34_react-native@0.86.3_@babel+c_7b1375b005023d704016659b7d615ad6/node_modules/@expo/log-box`)"
-  - "ExpoModulesCore (from `../node_modules/.pnpm/expo-modules-core@57.0.26_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-native_1691e0fb952c4ab8c5e9e014271e48fa/node_modules/expo-modules-core/ExpoModulesCore.podspec`)"
+  - "ExpoModulesCore (from `../node_modules/.pnpm/expo-modules-core@57.0.26_patch_hash=a5ebaeecbbd96dcc9510a8adb283f70352af5aa4092fc9f5bc_0f8c533678363c27d329962f9fbefc64/node_modules/expo-modules-core`)"
   - "ExpoModulesJSI (from `../node_modules/.pnpm/expo-modules-jsi@57.1.3_patch_hash=0ce5fa066f0b7e21ca4c54a038d2d7d5ec8ba1cf44175e1f9b46_32ae0d954b3d84303a95fd719c7a7476/node_modules/expo-modules-jsi/apple`)"
-  - "ExpoModulesWorklets (from `../node_modules/.pnpm/expo-modules-core@57.0.26_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-native_1691e0fb952c4ab8c5e9e014271e48fa/node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)"
-  - "ExpoModulesWorkletsAdapter (from `../node_modules/.pnpm/expo-modules-core@57.0.26_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-native_1691e0fb952c4ab8c5e9e014271e48fa/node_modules/expo-modules-core`)"
+  - "ExpoModulesWorklets (from `../node_modules/.pnpm/expo-modules-core@57.0.26_patch_hash=a5ebaeecbbd96dcc9510a8adb283f70352af5aa4092fc9f5bc_0f8c533678363c27d329962f9fbefc64/node_modules/expo-modules-core`)"
+  - "ExpoModulesWorkletsAdapter (from `../node_modules/.pnpm/expo-modules-core@57.0.26_patch_hash=a5ebaeecbbd96dcc9510a8adb283f70352af5aa4092fc9f5bc_0f8c533678363c27d329962f9fbefc64/node_modules/expo-modules-core`)"
   - "ExpoNotifications (from `../node_modules/.pnpm/expo-notifications@57.0.26_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-n_75973e37f2aa56e452419d2d4a2a65a7/node_modules/expo-notifications/ios`)"
   - "ExpoRouter (from `../node_modules/.pnpm/expo-router@57.0.32_5e37317f76e80e26ebf8eeb05e05e2d2/node_modules/expo-router/ios`)"
   - "ExpoSecureStore (from `../node_modules/.pnpm/expo-secure-store@57.0.4_expo@57.0.34/node_modules/expo-secure-store/ios`)"
@@ -2419,7 +2327,6 @@ DEPENDENCIES:
   - "React (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/`)"
   - "React-callinvoker (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/ReactCommon/callinvoker`)"
   - "React-Core (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/`)"
-  - "React-Core-prebuilt (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/React-Core-prebuilt.podspec`)"
   - "React-Core/RCTWebSocket (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/`)"
   - "React-CoreModules (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/React/CoreModules`)"
   - "React-cxxreact (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/ReactCommon/cxxreact`)"
@@ -2495,6 +2402,17 @@ DEPENDENCIES:
   - "RNWorklets (from `../node_modules/.pnpm/react-native-worklets@0.10.1_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babe_5760b641820d279cc4a4136da6c2b9db/node_modules/react-native-worklets`)"
   - "Yoga (from `../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/ReactCommon/yoga`)"
 
+SPEC REPOS:
+  trunk:
+    - libavif
+    - libdav1d
+    - libwebp
+    - SDWebImage
+    - SDWebImageAVIFCoder
+    - SDWebImageSVGCoder
+    - SDWebImageWebPCoder
+    - ZXingObjC
+
 EXTERNAL SOURCES:
   EXApplication:
     :path: "../node_modules/.pnpm/expo-application@57.0.3_expo@57.0.34/node_modules/expo-application/ios"
@@ -2505,25 +2423,25 @@ EXTERNAL SOURCES:
   ExpoAsset:
     :path: "../node_modules/.pnpm/expo-asset@57.0.22_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+me_2f55eef90023822c9c651d270c8e3131/node_modules/expo-asset/ios"
   ExpoCamera:
-    :podspec: "../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios/ExpoCamera.podspec"
+    :path: "../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios"
   ExpoCameraBarcodeScanning:
-    :podspec: "../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios/ExpoCameraBarcodeScanning.podspec"
+    :path: "../node_modules/.pnpm/expo-camera@57.0.6_@types+emscripten@1.41.5_expo@57.0.34_react-native@0.86.3_@babel+cor_15cfa5b75cbdb1d5f21323b3cfff3338/node_modules/expo-camera/ios"
   ExpoClipboard:
     :path: "../node_modules/.pnpm/expo-clipboard@57.0.2_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native_599b1a79b41abcdbfa41a68bce091e92/node_modules/expo-clipboard/ios"
   ExpoDomWebView:
     :path: "../node_modules/.pnpm/@expo+dom-webview@57.0.1_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nat_560f82589f501d9f91173bf9c3d5d503/node_modules/@expo/dom-webview/ios"
   ExpoFileSystem:
-    :podspec: "../node_modules/.pnpm/expo-file-system@57.0.7_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nati_c8091b27deffaa7caab3c1e183bd3140/node_modules/expo-file-system/ios/ExpoFileSystem.podspec"
+    :path: "../node_modules/.pnpm/expo-file-system@57.0.7_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nati_c8091b27deffaa7caab3c1e183bd3140/node_modules/expo-file-system/ios"
   ExpoFont:
-    :podspec: "../node_modules/.pnpm/expo-font@57.0.4_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+metr_153a6c5ac904fd74f569f866f2063be5/node_modules/expo-font/ios/ExpoFont.podspec"
+    :path: "../node_modules/.pnpm/expo-font@57.0.4_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+metr_153a6c5ac904fd74f569f866f2063be5/node_modules/expo-font/ios"
   ExpoGlassEffect:
     :path: "../node_modules/.pnpm/expo-glass-effect@57.0.5_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-nat_92628540cd530a67722b0d7125b0ad25/node_modules/expo-glass-effect/ios"
   ExpoHaptics:
     :path: "../node_modules/.pnpm/expo-haptics@57.0.3_expo@57.0.34/node_modules/expo-haptics/ios"
   ExpoImage:
-    :podspec: "../node_modules/.pnpm/expo-image@57.0.5_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+met_7e7774bea599d4028f5d45c4612c178e/node_modules/expo-image/ios/ExpoImage.podspec"
+    :path: "../node_modules/.pnpm/expo-image@57.0.5_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-native+met_7e7774bea599d4028f5d45c4612c178e/node_modules/expo-image/ios"
   ExpoImageManipulator:
-    :podspec: "../node_modules/.pnpm/expo-image-manipulator@57.0.23_expo@57.0.34/node_modules/expo-image-manipulator/ios/ExpoImageManipulator.podspec"
+    :path: "../node_modules/.pnpm/expo-image-manipulator@57.0.23_expo@57.0.34/node_modules/expo-image-manipulator/ios"
   ExpoImagePicker:
     :path: "../node_modules/.pnpm/expo-image-picker@57.0.22_expo@57.0.34/node_modules/expo-image-picker/ios"
   ExpoKeepAwake:
@@ -2533,13 +2451,13 @@ EXTERNAL SOURCES:
   ExpoLogBox:
     :path: "../node_modules/.pnpm/@expo+log-box@57.0.5_@expo+dom-webview@57.0.1_expo@57.0.34_react-native@0.86.3_@babel+c_7b1375b005023d704016659b7d615ad6/node_modules/@expo/log-box"
   ExpoModulesCore:
-    :podspec: "../node_modules/.pnpm/expo-modules-core@57.0.26_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-native_1691e0fb952c4ab8c5e9e014271e48fa/node_modules/expo-modules-core/ExpoModulesCore.podspec"
+    :path: "../node_modules/.pnpm/expo-modules-core@57.0.26_patch_hash=a5ebaeecbbd96dcc9510a8adb283f70352af5aa4092fc9f5bc_0f8c533678363c27d329962f9fbefc64/node_modules/expo-modules-core"
   ExpoModulesJSI:
     :path: "../node_modules/.pnpm/expo-modules-jsi@57.1.3_patch_hash=0ce5fa066f0b7e21ca4c54a038d2d7d5ec8ba1cf44175e1f9b46_32ae0d954b3d84303a95fd719c7a7476/node_modules/expo-modules-jsi/apple"
   ExpoModulesWorklets:
-    :podspec: "../node_modules/.pnpm/expo-modules-core@57.0.26_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-native_1691e0fb952c4ab8c5e9e014271e48fa/node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
+    :path: "../node_modules/.pnpm/expo-modules-core@57.0.26_patch_hash=a5ebaeecbbd96dcc9510a8adb283f70352af5aa4092fc9f5bc_0f8c533678363c27d329962f9fbefc64/node_modules/expo-modules-core"
   ExpoModulesWorkletsAdapter:
-    :path: "../node_modules/.pnpm/expo-modules-core@57.0.26_react-native-worklets@0.10.1_@babel+core@7.29.7_@react-native_1691e0fb952c4ab8c5e9e014271e48fa/node_modules/expo-modules-core"
+    :path: "../node_modules/.pnpm/expo-modules-core@57.0.26_patch_hash=a5ebaeecbbd96dcc9510a8adb283f70352af5aa4092fc9f5bc_0f8c533678363c27d329962f9fbefc64/node_modules/expo-modules-core"
   ExpoNotifications:
     :path: "../node_modules/.pnpm/expo-notifications@57.0.26_expo@57.0.34_react-native@0.86.3_@babel+core@7.29.7_@react-n_75973e37f2aa56e452419d2d4a2a65a7/node_modules/expo-notifications/ios"
   ExpoRouter:
@@ -2575,8 +2493,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/ReactCommon/callinvoker"
   React-Core:
     :path: "../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/"
-  React-Core-prebuilt:
-    :podspec: "../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/React-Core-prebuilt.podspec"
   React-CoreModules:
     :path: "../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.7_@react-native+metro-config@0.86.3_@babel+core@7._dcc1ba86c4f0f476b4029bc2604f6bbc/node_modules/react-native/React/CoreModules"
   React-cxxreact:
@@ -2727,7 +2643,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   EXApplication: b442efdb7459bb32cb6bd716b0b6aed3a5959cc8
   EXConstants: 1546ae85f4c95cd018d036bace33ac9f8b50abd7
-  Expo: d6f5670eb48e384d5e169dfcc4790550ed0ee2a5
+  Expo: bcbcbd68714b9585c58d8ded28f706fba15115b9
   ExpoAsset: a87672dc02cfdc2c620fecb6f04b7a88896ea8db
   ExpoCamera: 3368281881a6acf6e16aa0483fab583bfe84e4a7
   ExpoCameraBarcodeScanning: 6f613028744825d29b715a6dc2aaa28bff90e4ea
@@ -2743,7 +2659,7 @@ SPEC CHECKSUMS:
   ExpoKeepAwake: b9ebf2ba14c42a2b5782adab42a2168a689bfd07
   ExpoLinking: 6b208f6fc997404c64dd92ae209ffa324a54402a
   ExpoLogBox: 7fd0d83b8885b39beb9d712bf21ffe34b5132416
-  ExpoModulesCore: 3546433d329b1d07afb43e2e032f52db6e8b2f69
+  ExpoModulesCore: a10a08bc6aee7dd355f868f08a07320ca4195c7f
   ExpoModulesJSI: 4fa4b1d360fd0a53e19cbdb5b244f6ecdd73c79c
   ExpoModulesWorklets: f5998d43ba8efcbacc41ed9861546f22506e7879
   ExpoModulesWorkletsAdapter: 985e243f41b9b0bee0d2e413b30a30dbc9b67a42
@@ -2754,91 +2670,98 @@ SPEC CHECKSUMS:
   ExpoSplashScreen: 334265b9599e06b56f231e1b94ced6e14fb1e5fb
   ExpoSymbols: 803dd72145830a3a437339e5a7a2e4b9d0c4332a
   ExpoUI: a2b7c42374630ba4345deb56c207a2c72db11c94
-  FBLazyVector: 2138c6c2ab66c31bf5754dc18097fbc498a49c7f
+  FBLazyVector: 94a9e5b949d0f65bbc1a741f8a7c72499da32567
   hermes-engine: 5668a8e8a8741b4cddc6245af48a421592e4d0f0
-  RCTDeprecation: 96f68ebf33f8762466b01d57d6e873c4f30efb07
-  RCTRequired: 166eed8ad6d8440e73e56d09a9090366609823d2
-  RCTSwiftUI: e818198d11928a78c2b2afe281d072171dab617f
-  RCTSwiftUIWrapper: b2eec8b80cabf076f0129c1e3fc598cba1cf70a5
-  RCTTypeSafety: efc19e6b92931abf0b68b064212323a258a5f019
+  libavif: 5f8e715bea24debec477006f21ef9e95432e254d
+  libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
+  libwebp: af5937a13536ef73f3784d69cc342b98961acf33
+  RCTDeprecation: 5268fe9d45036e52deb765d242297f1011e17333
+  RCTRequired: 4ecfd325edd95cbbdc202163fb9cb2ba54ac3c9f
+  RCTSwiftUI: e8b9cdb0d9fbea9284db6420bb726206819a9287
+  RCTSwiftUIWrapper: 24e8569ae24e07eb9340449b02ffb2c62243e1f5
+  RCTTypeSafety: 40a9400b253020417515028803a696b35ab8042c
   React: 52dce66f71097ed7a4968673d95eeb8095ded74e
-  React-callinvoker: afa0525ab27f4ffbb4c377f855fe9368edb099bc
-  React-Core: cf199e1dcc940a9b96d87e05e72e4b9b863a1eb8
-  React-Core-prebuilt: 125b040461c34b44babc54cb7f0730b2d97de6d2
-  React-CoreModules: ad6bb884411a7687d70350fa49535929e66985f9
-  React-cxxreact: 018b72ea4d3cd0dd19687df485395484a48e3377
-  React-debug: d06757ac6c78b84af0c31e513a83662d6b8d0ac7
-  React-defaultsnativemodule: c04520cc01630e2e32b1d5530e7ced64011e87be
-  React-domnativemodule: d13eae16abed2d7a05b75817820aa0d728378ac6
-  React-Fabric: 646c57468ac8c951466f3ea754b3333e68305029
-  React-FabricComponents: 1bdb52cbaf67dd71f70f087972dc55ba5bdbd42d
-  React-FabricImage: f16e374eea87147dc5da54724bab5f2936e5583a
-  React-featureflags: 8deb378b736b566fec77d7f6c1b7d13f3b261d53
-  React-featureflagsnativemodule: b739e94317d87b03938d7cd91835e54190b5023f
-  React-graphics: 2836b2718af1f0a5e510b45a4bba719ec8c6a91b
-  React-hermes: cbfc4eaf8a1d74e6bff66326a49206cdecedb754
-  React-idlecallbacksnativemodule: 88667353fce77d9bbc47ee25856c46b7089c2ca8
-  React-ImageManager: 0fb71d231c10ef1534751839b2e19d46f52804a8
-  React-intersectionobservernativemodule: 1e831523953de2b6d4016d0058734ce9bdd5783b
-  React-jserrorhandler: 2a64eed76ec8037a2b0ba42be7c9bb419efca3ae
-  React-jsi: 4bc592bbc3043d7b0c50352922890fdbcdd14954
-  React-jsiexecutor: 7185fc76c82e0526d9f8b5df18e24d4e71f7cf3e
-  React-jsinspector: d3909c366e0fd6fd570fa5cde8319b31d392bb6a
-  React-jsinspectorcdp: 4342448fdb9ecc9d71e8aa85d51d651355c9dc61
-  React-jsinspectornetwork: 61336fa8d04b3ccc988b29d855226cf33b9409fc
-  React-jsinspectortracing: 4791a6c0a628d79a2c014f2577ec7ffef7ce10b7
-  React-jsitooling: d16ed600bc8cb1cb5764e1bb822bbfb83d40e7c2
-  React-jsitracing: 1eaeb2b7509a501c3a86188cf9c0dac44df4795d
-  React-logger: b5be5b5b650759d709339ac8a73dd81db85171da
-  React-Mapbuffer: 753b6243c262b450bfb600d5ff9cd217e202aba4
-  React-microtasksnativemodule: a17ad91dc2ffce239f04c3cde399e572bb9ae2ce
-  React-mutationobservernativemodule: 8c55b94d65d5a91e864625f33e3cc46844e92868
-  react-native-keyboard-controller: 3bfb037339ec1dfc3705d783cc5bf8aeebfb4754
-  react-native-safe-area-context: a2325922b8594ddd27f98fb13437aec126be2502
-  React-NativeModulesApple: cfc692440e333764c7533669ef93a649e20b9754
-  React-networking: 0114b601d84e7c353fd75afcb01f1f052d082939
-  React-oscompat: cea7c66df8076bd97e95885d7f584b86afffde41
-  React-perflogger: d0b82833df9e39878989f8c6a82bd536a99cc938
-  React-performancecdpmetrics: 8ffacb16a5c1438157b08dfdf2fca8a4b5041204
-  React-performancetimeline: a5a138d200de9717d3926a1398da6dd6835006d8
-  React-RCTActionSheet: aeb20277150454e9020517c6a2cb70410d4856d9
-  React-RCTAnimation: 3e7a1a4b6c53657689c1bbf794ce4cf23b589b66
-  React-RCTAppDelegate: f43fcfc96269e4d25ca833310dfae972cbcd999e
-  React-RCTBlob: 14902daf93dcdfbf3e795fdff886b387b3681960
-  React-RCTFabric: 9de3e4f006bd082a86f252b213ad9e3db44ab058
-  React-RCTFBReactNativeSpec: cee4bed41d74049347f46d3e12fac4e07d14c685
-  React-RCTImage: 9b4e1eb095fa3947bf5dd5c7e55658737a844dba
-  React-RCTLinking: 5992932db0216255b558c2df6e4f29cf7f62b4ca
-  React-RCTNetwork: 63349b5c2aaf6a03e67a3173a8f8689c1973f8dc
-  React-RCTRuntime: 73347dabb50091a4c6497ba4cf73b2072e988a46
-  React-RCTSettings: 04e17506c79e735426aa317c2efc36ad78befb86
-  React-RCTText: e8301acde3aaeb05eb25d01e9641819fd79380fd
-  React-RCTVibration: 624f8525cc617e8a15bcf6f97e6bc517a164b36d
-  React-rendererconsistency: e8b244c284931cac80a30ce754d77f6c64e528f9
-  React-renderercss: a60d25606e3e1663c062798550a20dd3459633b2
-  React-rendererdebug: b0a1be15013d194d21ec50216b9d1204ff3137c7
-  React-RuntimeApple: 705f001efcf7d2cac8c4deff3466c29529b70b7f
-  React-RuntimeCore: d066059c54fc05c2b4f7fa09ddba42b9e20806cb
-  React-runtimeexecutor: 1fd3715d016488ad5332985fc376311bf13c7172
-  React-RuntimeHermes: c4030793b6a04bd0efb66cfa1c6ce392a1ad57e5
-  React-runtimescheduler: 493a717c81a729789f0597d36f5d937e75d1bf29
-  React-timing: 5aa2c0f0276341b09d76ee437672e17ceccfce4b
-  React-utils: 130a4959d36098632f09c0b6f4b24c1b572a8151
-  React-viewtransitionnativemodule: a98d165d5d6d019702f95a7ea788195b55ace885
-  React-webperformancenativemodule: ce87e06028bc85d763c8154f50bd088d79bfcd0e
+  React-callinvoker: fba8c8c6078156889ed4e6070ed46265345462b5
+  React-Core: c9425f184c14afd7437e9f4d82f31113badba49a
+  React-CoreModules: f33e54ba30535146b13a0c333a7abd63a879f106
+  React-cxxreact: 612a9b47ffdf2199f2f64ec2b49b56eb32e60d3a
+  React-debug: 20247046d76b9f94b11bc59bd420f421838fcbaa
+  React-defaultsnativemodule: 69a510fcd25d80c43c4c08ea584bcc7b9ab7ace2
+  React-domnativemodule: dd3e59a8c89437616465e2d4cd03d9718e7235b8
+  React-Fabric: 87458a2d43633d1fa729b7b12f3267ca37e8c5df
+  React-FabricComponents: 4baa71a15ad3c44e0ff4a1d4ccb4ec668d79da75
+  React-FabricImage: 1931d1a02034c65c3da59762b3f1e7f3ce4c7f70
+  React-featureflags: 611bd86cb445171b5d7ec5c0fff45d4973552861
+  React-featureflagsnativemodule: c99f4a64cd8496b86b820c6f5b09c6b70dcf8bea
+  React-graphics: 4e9513053e1949b89d39555d54c97bb60056af07
+  React-hermes: 672409ab84d698b5a70ee975f737324c09058818
+  React-idlecallbacksnativemodule: 92460c779c6a299c2a19246e744b0c2fb1b8be69
+  React-ImageManager: 99c29bdff1228375ec234b8b9a15cf3a458813a4
+  React-intersectionobservernativemodule: 854ef23adeaaee5a423a2951c9ef59257c774f83
+  React-jserrorhandler: 53c0aef15f28e5ededac4ff319887509d5b5501f
+  React-jsi: ab67b3be8d7000ece046739aacdbad627b48fb34
+  React-jsiexecutor: 761a5fe5d547ffb3e861d02e10628150ec2124f8
+  React-jsinspector: 40fb521e9d8550b976b8607252a8a9d5f7d0a1ed
+  React-jsinspectorcdp: 4b4f52ed1a905b41043455dea27d187098551b90
+  React-jsinspectornetwork: 02e6c335704a80644be05c86bdb4d8430aa78c17
+  React-jsinspectortracing: 176136f4a5e4d7dc848ed37ebe5d6446033cc3ae
+  React-jsitooling: c0e92766dff7772c90bddb5660e7f3e7452c9955
+  React-jsitracing: 8e4d0a0f89def0c583b94cb1aa289c73a0c73e49
+  React-logger: faa223448f5ab1a94bf5f777ff0f6211bc93548f
+  React-Mapbuffer: 96c17c45cc94f48c9572ab4946478b7c5a233408
+  React-microtasksnativemodule: d5e7b8c1358359b6219ac7f6370c8b87bdd74647
+  React-mutationobservernativemodule: d156b784f15161785e017a888b7adebc18c9393b
+  react-native-keyboard-controller: 35bf479719cc5252f053c96f0dae3bf68e00ef4f
+  react-native-safe-area-context: 9e5bc71daf3e49d12563467aa3f38d3229eed544
+  React-NativeModulesApple: 9e75e30f0ffe0474e3838e348f1983149cf0a906
+  React-networking: 97bfb7844b0dc99feadc9acadc71a04df8e195c0
+  React-oscompat: 3d37f8d54a39a05a54be863c235b939cb4108385
+  React-perflogger: d2c95042e87c3f84b6875c6859f4fcf326b89506
+  React-performancecdpmetrics: f93840ab5d6792176d1a94a851d7c5ef064e24ce
+  React-performancetimeline: b16e06d7e6e7fe13a74bea77200893b9ca5f614f
+  React-RCTActionSheet: 57e248e5a72bb65bb26e7afb5370ba3d411c003a
+  React-RCTAnimation: 4e4190071b053839db74e773d27bbc6bc32669c9
+  React-RCTAppDelegate: 4939e31130bb1a02d5f5292c6c2ac7940798e57a
+  React-RCTBlob: 09c3f3ede3797e0c770d77fb4c55b6722096cedc
+  React-RCTFabric: 5136ccac562f794d6f1495e2735629cf988c0415
+  React-RCTFBReactNativeSpec: 57cdfdd1a0f87823d5a345bde6ea7996d5cca91d
+  React-RCTImage: d5a0fd76991129e6b0ea6f489da65308658b8d5c
+  React-RCTLinking: f73de00ce2f83389f531b3863d0af7a4b639cf69
+  React-RCTNetwork: 3e1d211e7a02af305fe14a4c0adec1f669e093cb
+  React-RCTRuntime: 597ff6e7cebc2719ce65a28927612b6489394cd2
+  React-RCTSettings: 6ed499484232a5c6961a9d9922e5cde243a80cb2
+  React-RCTText: d988580e3c6a062abafe317bb382e812c2d8d155
+  React-RCTVibration: b925b9cae101c71d487ad2adae9857bf69f52fec
+  React-rendererconsistency: 69a028f4b72d13d744ef02196bb0c4bf983ffa2b
+  React-renderercss: 8bafba30bd9c985c961f3fc4cc42554bf00f5e20
+  React-rendererdebug: 550f24f7040c8ddacc490d100b0975e45ba0deb7
+  React-RuntimeApple: 7ab8c27ecad8d13398ce36312032ec7e72001a7e
+  React-RuntimeCore: 261080e93178a7d875d21320f3724bf931f7a648
+  React-runtimeexecutor: 4b58a38a364624dc251d4c90f9536900d40682f0
+  React-RuntimeHermes: 0dece88d6e92e92ac3d6695b515efeb57448c6d5
+  React-runtimescheduler: 3512a63f92a7e395cfb0e9c4584535b75f6edb7e
+  React-timing: 26b5401aa3c0442e1f8b8914102e0858055f19c1
+  React-utils: eb4ddcfb9238b5ef14d7949aa1c6adc7b966812d
+  React-viewtransitionnativemodule: 61601717e291c4e81fa73fa8e92f5290414d78cc
+  React-webperformancenativemodule: 733fce91dcf3e2855eb8932dea45f6c6a44a68ae
   ReactAppDependencyProvider: 9c25940b910712db10465708a5b3f062282540a1
-  ReactCodegen: 46092be08355797c9fd9c0f2a6276c9d26e9dfc1
-  ReactCommon: 6bd9ca59389608bf7828a6351c692fa444681b87
+  ReactCodegen: 7dbc4cc6f551ad3702687513a7bc41f14f9c126e
+  ReactCommon: f44ec73a43779d0c7d16fbec4e8a7a8d1fcfac29
   ReactNativeDependencies: 6738e602b46fd24aa453cd58267ec3bb8bf29d27
-  RNCAsyncStorage: 0f84413588571e74ef9cff6e3b669346e3abf9cb
-  RNCMaskedView: 48989935d9665d97d87fa7e44f486b4d22cd5b9f
-  RNGestureHandler: a21ad1bb32b203570440c29b7e406a342a690842
-  RNReanimated: 827485ffe2842cf256cc6c7bf2f8ff50301cdde0
-  RNScreens: 05b877358c403ad6b9d816e725f8a3d56cc5325d
-  RNSVG: 5a15a0cf553a18ab64bb38eeb4041e7e6d97bcec
-  RNWorklets: c16122fc915fdeb4cd3e303bd27fb76b68aa2f90
-  Yoga: 18b74b3ade30bebc1904004dfaceae1dd02a330a
+  RNCAsyncStorage: 189d312758a651e91e1d77785f68a3a0ad417e8f
+  RNCMaskedView: 64208b0049ee44eca630043fd3a9b21eb9b4b691
+  RNGestureHandler: 1d1e9da967da004aa987e8f06936b9dfd4fffd39
+  RNReanimated: 25fac669412c66b7f46b1215cd7c8a57c29062fe
+  RNScreens: d46e43b9c854cc822dde295613b8822705ac17b9
+  RNSVG: 3125908d7d0f7fe7254ea5f6f777f5d63d05f461
+  RNWorklets: 70e65f95186a451128bcecfdacae54b5597f1d6d
+  SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
+  SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
+  SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
+  SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
+  Yoga: d7173acd024fffc6a23d0f5f41df2d91bf9d5f58
+  ZXingObjC: 8898711ab495761b2dbbdec76d90164a6d7e14c5
 
-PODFILE CHECKSUM: 7af51a03083fdcfb83690771078bcace085602c4
+PODFILE CHECKSUM: abd74f94f0e55fbbe200e87edac678e8320f0142
 
 COCOAPODS: 1.16.2

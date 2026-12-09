@@ -3,7 +3,6 @@ import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { tapFeedback } from '@/components/haptics'
 import { DrawerViewMenu } from '@/components/drawer-view-menu'
-import { DrawerSearchInput } from '@/components/drawer-search'
 import {
   drawerSearchResults,
   drawerViewRows,
@@ -14,11 +13,10 @@ import {
 } from '@/components/drawer-view-logic'
 import { defaultDrawerView, useDrawerViewStore } from '@/state/drawer-view'
 import { showSnackbar } from '@/state/snackbar'
-import { NativeBrandMark } from '@/components/native-brand-mark'
-import { NativeIcon } from '@/components/native-icon'
 import { runningSubagentCounts, sessionDisplayTitle, sessionIdFromRoute } from '@/components/session-drawer-logic'
 import { SessionDrawerList } from '@/components/session-drawer-list'
-import { DrawerNavChip, SessionDrawerOverlays, type DrawerConfirmState } from '@/components/session-drawer-overlays'
+import { SessionDrawerHeader } from '@/components/session-drawer-header'
+import { SessionDrawerOverlays, type DrawerConfirmState } from '@/components/session-drawer-overlays'
 import { makeSessionDrawerStyles } from '@/components/session-drawer-styles'
 import { shareSessionLog } from '@/export/session-log-share'
 import { format, t as message } from '@/locale'
@@ -34,7 +32,7 @@ import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 import { useDrawerStatus, type DrawerContentComponentProps } from 'expo-router/drawer'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Keyboard, Pressable, Text, View } from 'react-native'
+import { Alert, Keyboard, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /**
@@ -57,7 +55,7 @@ const EMPTY_WORKSPACES: NonNullable<SessionListPayload['workspaces']> = []
 const EMPTY_SEARCH_HITS: MobileSessionSearchItem[] = []
 
 export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Element {
-  const theme = useAppTheme()
+  useAppTheme()
   const insets = useSafeAreaInsets()
   const styles = useThemedStyles(makeSessionDrawerStyles)
   const { navigation, state } = props
@@ -463,166 +461,32 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
           accessibilityElementsHidden={optionsOpen}
           importantForAccessibility={optionsOpen ? 'no-hide-descendants' : 'auto'}
         >
-          <View style={styles.drawerHeader}>
-            <View style={styles.brandRow}>
-              <View style={styles.brand}>
-                <NativeBrandMark size={24} />
-                <Text numberOfLines={1} style={styles.brandWord}>
-                  deepseek
-                </Text>
-                <Text style={styles.brandTag}>HARNESS</Text>
-              </View>
-              <Pressable
-                android_ripple={{ borderless: false }}
-                accessibilityRole="button"
-                accessibilityLabel={message('drawer.close')}
-                hitSlop={8}
-                onPress={closeDrawer}
-                style={({ pressed }) => [styles.topIcon, pressed && styles.pressed]}
-              >
-                <NativeIcon name="close-outline" size={16} color={theme.colors.inkMuted} />
-              </Pressable>
-            </View>
-            {profiles.length > 1 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={message('drawer.switchDesktopHost')}
-                accessibilityState={{ expanded: hostPickerOpen }}
-                hitSlop={6}
-                onPress={() => setHostPickerOpen(true)}
-                style={({ pressed }) => [styles.hostPickerChip, pressed && styles.pressed]}
-              >
-                <NativeIcon name="globe-outline" size={13} color={theme.colors.accent} />
-                <Text numberOfLines={1} style={styles.hostPickerText}>
-                  {activeProfile?.label ?? message('drawer.switchDesktopHost')}
-                </Text>
-                <NativeIcon name="chevron-down-outline" size={12} color={theme.colors.inkTertiary} />
-              </Pressable>
-            ) : null}
-
-            <Pressable
-              android_ripple={{ borderless: false }}
-              accessibilityRole="button"
-              accessibilityLabel={message('drawer.newSession')}
-              testID="drawer-new-session-button"
-              accessibilityState={{ disabled: !connection }}
-              disabled={!connection}
-              hitSlop={4}
-              onPress={() => void createSession()}
-              style={({ pressed }) => [
-                styles.newSession,
-                !connection && styles.disabledAction,
-                pressed && styles.pressed,
-              ]}
-            >
-              <NativeIcon
-                name="new-chat-outline"
-                size={16}
-                color={connection ? theme.colors.ink : theme.colors.inkFaint}
-              />
-              <Text numberOfLines={1} style={connection ? styles.newSessionText : styles.newSessionTextDisabled}>
-                {connection ? message('drawer.newSession') : message('drawer.connectFirst')}
-              </Text>
-            </Pressable>
-
-            <View style={styles.navEntries}>
-              <DrawerNavChip
-                icon="plugin-pinwheel-outline"
-                label={message('drawer.plugins')}
-                onPress={() => {
-                  closeDrawer()
-                  router.push({ pathname: '/settings', params: { section: 'plugins' } })
-                }}
-              />
-              <DrawerNavChip
-                icon="clock-outline"
-                label={message('drawer.automations')}
-                onPress={() => {
-                  closeDrawer()
-                  router.push('/schedules')
-                }}
-              />
-              <DrawerNavChip icon="settings-outline" label={message('settings.title')} onPress={openSettings} />
-            </View>
-            <View style={styles.workspaceHeader}>
-              {searchOpen ? (
-                <DrawerSearchInput value={search} onChange={setSearch} onClose={clearSearch} />
-              ) : (
-                <>
-                  <Text style={styles.workspaceTitle}>
-                    {groupBy === 'flat' ? message('drawer.sessions') : message('drawer.workspaces')}
-                  </Text>
-                  <View style={styles.workspaceActions}>
-                    {query.data?.allowFullAccess === true ? (
-                      <Pressable
-                        android_ripple={{ borderless: false }}
-                        accessibilityRole="button"
-                        accessibilityLabel={message('drawer.addWorkspace')}
-                        hitSlop={4}
-                        onPress={() => {
-                          Keyboard.dismiss()
-                          setAddWorkspaceOpen(true)
-                        }}
-                        style={({ pressed }) => [styles.actionIcon, pressed && styles.pressed]}
-                      >
-                        <NativeIcon name="project-add-outline" size={16} color={theme.colors.inkMuted} />
-                      </Pressable>
-                    ) : null}
-                    <Pressable
-                      android_ripple={{ borderless: false }}
-                      accessibilityRole="button"
-                      accessibilityLabel={message('drawer.searchSessions')}
-                      testID="drawer-search-button"
-                      accessibilityState={{ expanded: searchOpen }}
-                      hitSlop={4}
-                      onPress={() => {
-                        setOptionsOpen(false)
-                        setSearchOpen(true)
-                      }}
-                      style={({ pressed }) => [styles.actionIcon, pressed && styles.pressed]}
-                    >
-                      <NativeIcon name="search-outline" size={16} color={theme.colors.inkMuted} />
-                    </Pressable>
-                    <Pressable
-                      android_ripple={{ borderless: false }}
-                      accessibilityRole="button"
-                      accessibilityLabel={message('drawer.viewSettings')}
-                      testID="drawer-settings-button"
-                      accessibilityState={{ expanded: optionsOpen }}
-                      hitSlop={4}
-                      onPress={() => {
-                        Keyboard.dismiss()
-                        setOptionsOpen((current) => !current)
-                      }}
-                      style={({ pressed }) => [
-                        styles.actionIcon,
-                        optionsOpen && styles.selected,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <NativeIcon name="sliders-two-outline" size={16} color={theme.colors.inkMuted} />
-                    </Pressable>
-                    <Pressable
-                      android_ripple={{ borderless: false }}
-                      accessibilityLabel={message('drawer.syncSessions')}
-                      accessibilityRole="button"
-                      accessibilityState={{ busy: syncing, disabled: syncing }}
-                      disabled={syncing}
-                      hitSlop={4}
-                      onPress={() => void syncSessions()}
-                      style={({ pressed }) => [styles.actionIcon, pressed && styles.pressed]}
-                    >
-                      {syncing ? (
-                        <ActivityIndicator color={theme.colors.inkMuted} size="small" />
-                      ) : (
-                        <NativeIcon name="refresh-outline" size={16} color={theme.colors.inkMuted} />
-                      )}
-                    </Pressable>
-                  </View>
-                </>
-              )}
-            </View>
-          </View>
+          <SessionDrawerHeader
+            activeProfile={activeProfile}
+            allowFullAccess={query.data?.allowFullAccess === true}
+            connection={connection}
+            groupBy={groupBy}
+            hostPickerOpen={hostPickerOpen}
+            isFetching={query.isFetching}
+            manualSyncing={syncing}
+            onClearSearch={clearSearch}
+            onCloseDrawer={closeDrawer}
+            onCreateSession={() => void createSession()}
+            onManualSync={() => void syncSessions()}
+            onOpenAddWorkspace={() => setAddWorkspaceOpen(true)}
+            onOpenHostPicker={() => setHostPickerOpen(true)}
+            onOpenSearch={() => {
+              setOptionsOpen(false)
+              setSearchOpen(true)
+            }}
+            onOpenSettings={openSettings}
+            onSearchChange={setSearch}
+            onToggleOptions={() => setOptionsOpen((current) => !current)}
+            optionsOpen={optionsOpen}
+            profileCount={profiles.length}
+            search={search}
+            searchOpen={searchOpen}
+          />
           <SessionDrawerList
             archivedSessionIds={archivedSessionIds}
             collapsedWorkspaceKeys={collapsedWorkspaceKeys}

@@ -1,4 +1,5 @@
 import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
+import { SurfaceErrorBoundary } from '@/components/surface-error-boundary'
 import { MobileApi } from '@/api/mobile-api'
 import type { ComposerDock } from '@/components/composer-dock-chips'
 import { ConversationDisclosureContext, useConversationDisclosuresState } from '@/components/conversation-disclosure'
@@ -462,64 +463,66 @@ export default function SessionScreen(): React.JSX.Element {
                 />
               ) : null}
               <View style={s.listStage}>
-                <FlatList
-                  style={s.listView}
-                  ref={listRef}
-                  inverted
-                  data={invertedEntries}
-                  keyExtractor={keyExtractor}
-                  initialNumToRender={12}
-                  maxToRenderPerBatch={8}
-                  updateCellsBatchingPeriod={32}
-                  windowSize={invertedEntries.length > 80 ? 7 : 11}
-                  removeClippedSubviews={Platform.OS === 'ios' && invertedEntries.length > 60}
-                  onScrollToIndexFailed={(info) => {
-                    const approxOffset = Math.max(0, info.averageItemLength * info.index)
-                    listRef.current?.scrollToOffset({ animated: false, offset: approxOffset })
-                    setTimeout(() => {
-                      listRef.current?.scrollToIndex({ animated: true, index: info.index, viewPosition: 0.5 })
-                    }, 120)
-                  }}
-                  renderItem={renderItem}
-                  contentContainerStyle={s.list}
-                  keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-                  keyboardShouldPersistTaps="handled"
-                  refreshControl={
-                    <RefreshControl
-                      colors={[theme.colors.accent]}
-                      onRefresh={() => void refreshFromPull()}
-                      refreshing={refreshing}
-                      tintColor={theme.colors.accent}
-                    />
-                  }
-                  showsVerticalScrollIndicator={false}
-                  ListFooterComponent={listFooter}
-                  ListHeaderComponent={listHeader}
-                  ListEmptyComponent={
-                    history.isPending ? (
-                      <SkeletonConversation />
-                    ) : (
-                      <Text style={s.empty}>{message('conversation.noMessages')}</Text>
-                    )
-                  }
-                  onContentSizeChange={(_width: number, height: number) => handleContentSizeChange(height)}
-                  onMomentumScrollBegin={beginMomentumScroll}
-                  onMomentumScrollEnd={settleMomentumScroll}
-                  onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-                    handleScroll(event)
-                    if (
-                      isAtHistoryRunway({
-                        hasMore: hasMoreHistory && !history.isPending && displayRows.length > 0,
-                        loading: loadOlder.isPending,
-                        exhausted: exhaustedOlderHistory.current,
-                      })
-                    )
-                      void loadOlderMutateAsync({ manual: false, sessionId }).catch(() => undefined)
-                  }}
-                  onScrollBeginDrag={beginReaderScroll}
-                  onScrollEndDrag={settleReaderScroll}
-                  scrollEventThrottle={16}
-                />
+                <SurfaceErrorBoundary resetKey={sessionId}>
+                  <FlatList
+                    style={s.listView}
+                    ref={listRef}
+                    inverted
+                    data={invertedEntries}
+                    keyExtractor={keyExtractor}
+                    initialNumToRender={12}
+                    maxToRenderPerBatch={8}
+                    updateCellsBatchingPeriod={32}
+                    windowSize={invertedEntries.length > 80 ? 7 : 11}
+                    removeClippedSubviews={Platform.OS === 'ios' && invertedEntries.length > 60}
+                    onScrollToIndexFailed={(info) => {
+                      const approxOffset = Math.max(0, info.averageItemLength * info.index)
+                      listRef.current?.scrollToOffset({ animated: false, offset: approxOffset })
+                      setTimeout(() => {
+                        listRef.current?.scrollToIndex({ animated: true, index: info.index, viewPosition: 0.5 })
+                      }, 120)
+                    }}
+                    renderItem={renderItem}
+                    contentContainerStyle={s.list}
+                    keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                    keyboardShouldPersistTaps="handled"
+                    refreshControl={
+                      <RefreshControl
+                        colors={[theme.colors.accent]}
+                        onRefresh={() => void refreshFromPull()}
+                        refreshing={refreshing}
+                        tintColor={theme.colors.accent}
+                      />
+                    }
+                    showsVerticalScrollIndicator={false}
+                    ListFooterComponent={listFooter}
+                    ListHeaderComponent={listHeader}
+                    ListEmptyComponent={
+                      history.isPending ? (
+                        <SkeletonConversation />
+                      ) : (
+                        <Text style={s.empty}>{message('conversation.noMessages')}</Text>
+                      )
+                    }
+                    onContentSizeChange={(_width: number, height: number) => handleContentSizeChange(height)}
+                    onMomentumScrollBegin={beginMomentumScroll}
+                    onMomentumScrollEnd={settleMomentumScroll}
+                    onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+                      handleScroll(event)
+                      if (
+                        isAtHistoryRunway({
+                          hasMore: hasMoreHistory && !history.isPending && displayRows.length > 0,
+                          loading: loadOlder.isPending,
+                          exhausted: exhaustedOlderHistory.current,
+                        })
+                      )
+                        void loadOlderMutateAsync({ manual: false, sessionId }).catch(() => undefined)
+                    }}
+                    onScrollBeginDrag={beginReaderScroll}
+                    onScrollEndDrag={settleReaderScroll}
+                    scrollEventThrottle={16}
+                  />
+                </SurfaceErrorBoundary>
                 {showReturnToLatest ? (
                   <Pressable
                     android_ripple={{ borderless: false }}
