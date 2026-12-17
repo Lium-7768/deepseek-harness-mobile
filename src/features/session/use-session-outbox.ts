@@ -90,5 +90,15 @@ export function useSessionOutboxAndInlineRespond({
     onError: (err) => showSnackbar(withErrorContext(message('interactions.respondFailedTitle'), err)),
   })
 
-  return { flushSessionOutbox, removeOutboxItem, respondInlineInteraction, sessionOutbox }
+  const holdInlineInteraction = async (rpcId: string): Promise<boolean> => {
+    if (!client) return false
+    try {
+      const res = await client.holdInteraction(rpcId)
+      return res.held === true
+    } catch {
+      return false
+    }
+  }
+
+  return { flushSessionOutbox, holdInlineInteraction, removeOutboxItem, respondInlineInteraction, sessionOutbox }
 }

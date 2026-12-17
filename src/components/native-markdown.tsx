@@ -1,5 +1,8 @@
 import { highlightCode, type CodeToken } from './code-highlighting'
 import { isDiffFence } from './markdown-diff-fence'
+import { parseWorkspaceInlineCodePath } from './markdown-inline-path'
+import { NativeCodePreviewSheet, type CodePreviewTarget } from './native-code-preview-sheet'
+import { NativeTablePreviewSheet } from './native-table-preview-sheet'
 import { NativeDiffFence } from './native-diff-fence'
 import { parseBlocksIncremental, type IncrementalMarkdownSnapshot } from '@/components/markdown-stream-cache'
 import { tableLayout, markdownBlockGap, markdownLinkTarget, type Block } from '@/components/markdown-blocks'
@@ -64,13 +67,41 @@ function inline(
           {link.label}
         </Text>,
       )
-    } else if (token.startsWith('`'))
+    } else if (token.startsWith('`')) {
+      const codeText = token.slice(1, -1)
+      const parsedFile = onOpenWorkspacePath !== undefined ? parseWorkspaceInlineCodePath(codeText) : undefined
       out.push(
-        <Text key={`${key}-c-${match.index}`} style={compact ? styles.compactInlineCode : styles.inlineCode}>
-          {wrapInlineCode(token.slice(1, -1))}
+        <Text
+          key={`${key}-c-${match.index}`}
+          style={[
+            compact ? styles.compactInlineCode : styles.inlineCode,
+            parsedFile !== undefined && !compact ? styles.inlineCodeInteractive : null,
+          ]}
+          accessibilityRole={parsedFile !== undefined ? 'link' : undefined}
+          accessibilityLabel={
+            parsedFile !== undefined ? format('markdown.openFilePreview', { path: parsedFile.path }) : undefined
+          }
+          onPress={
+            parsedFile !== undefined
+              ? () => {
+                  tapFeedback()
+                  onOpenWorkspacePath?.(codeText.trim())
+                }
+              : undefined
+          }
+          onLongPress={
+            parsedFile !== undefined
+              ? () => {
+                  tapFeedback()
+                  void Clipboard.setStringAsync(parsedFile.path)
+                }
+              : undefined
+          }
+        >
+          {wrapInlineCode(codeText)}
         </Text>,
       )
-    else if (token.startsWith('**') || token.startsWith('__'))
+    } else if (token.startsWith('**') || token.startsWith('__'))
       out.push(
         <Text key={`${key}-b-${match.index}`} style={styles.bold}>
           {token.slice(2, -2)}
@@ -91,17 +122,20 @@ export const NativeMarkdown = memo(function NativeMarkdown({
   markdown,
   onCopyCode,
   onOpenWorkspacePath,
+  sessionId,
   variant = 'default',
 }: {
   markdown: string
   onCopyCode?: (code: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => void
+  sessionId?: string | undefined
   /** Compact mode mirrors desktop `MarkdownText.module.css .compact` for reasoning bodies. */
   variant?: 'default' | 'compact'
 }): React.JSX.Element {
   const compact = variant === 'compact'
   const styles = useThemedStyles(makeNativeMarkdownStyles)
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
+  const [previewCode, setPreviewCode] = useState<CodePreviewTarget | undefined>(undefined)
   // The phone cannot show which lines a copy took, so the block names the count.
   const [copiedSize, setCopiedSize] = useState<string | undefined>(undefined)
   const [copyFailedIndex, setCopyFailedIndex] = useState<number | null>(null)
@@ -157,6 +191,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
               <NativeDiffFence
                 key={key}
                 copied={copied}
+                draftScope={sessionId}
                 copiedSize={copied === true ? copiedSize : undefined}
                 failed={failed}
                 onCopy={() => void copy(index, block.text)}
@@ -174,6 +209,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
               failed={failed}
               language={block.language}
               onCopy={() => void copy(index, block.text)}
+              onExpand={() => setPreviewCode({ code: block.text, language: block.language })}
               text={block.text}
               unclosed={block.unclosed === true}
             />
@@ -227,7 +263,13 @@ export const NativeMarkdown = memo(function NativeMarkdown({
         if (block.kind === 'table')
           return (
             <View key={key} style={spacing}>
-              <NativeTable block={block} compact={compact} styles={styles} />
+              <NativeTable
+                block={block}
+                compact={compact}
+                onOpenWorkspacePath={onOpenWorkspacePath}
+                sessionId={sessionId}
+                styles={styles}
+              />
             </View>
           )
         return (
@@ -236,6 +278,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
           </Text>
         )
       })}
+      <NativeCodePreviewSheet onClose={() => setPreviewCode(undefined)} sessionId={sessionId} target={previewCode} />
     </View>
   )
 })
@@ -254,16 +297,21 @@ export const NativeMarkdown = memo(function NativeMarkdown({
 function NativeTable({
   block,
   compact = false,
+  onOpenWorkspacePath,
+  sessionId,
   styles,
 }: {
   block: Block
   compact?: boolean
+  onOpenWorkspacePath?: (path: string) => void
+  sessionId?: string
   styles: ReturnType<typeof makeNativeMarkdownStyles>
 }): React.JSX.Element {
   const theme = useAppTheme()
   const header = block.header ?? []
   const rows = block.rows ?? []
   const [copied, setCopied] = useState(false)
+  const [expandedOpen, setExpandedOpen] = useState(false)
   const [failed, setFailed] = useState(false)
   const [copiedSize, setCopiedSize] = useState<string | undefined>(undefined)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -334,7 +382,7 @@ function NativeTable({
                 : styles.tableText
           }
         >
-          {inline(row[column] ?? '', `${rowKey}-${column}`, styles, compact)}
+          {inline(row[column] ?? '', `${rowKey}-${column}`, styles, compact, onOpenWorkspacePath)}
         </Text>
       </View>
     ))
@@ -354,20 +402,36 @@ function NativeTable({
   const body = fills ? (
     table
   ) : (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tableScroll}>
-      {table}
-    </ScrollView>
+    <View style={styles.tableScrollWrap}>
+      <ScrollView horizontal showsHorizontalScrollIndicator style={styles.tableScroll}>
+        {table}
+      </ScrollView>
+    </View>
   )
+  const canExpand = !fills || rows.length > 6
   return (
     <View style={styles.tableCard}>
-      {/* The control owns a row above the grid: a long table would otherwise push it past
-          the fold, and floating it over the header hid the last column's title. */}
       <View style={styles.tableActions}>
         {copiedSize === undefined ? null : (
           <Text ellipsizeMode="tail" numberOfLines={1} style={styles.tableCopySize}>
             {copiedSize}
           </Text>
         )}
+        {canExpand ? (
+          <Pressable
+            android_ripple={{ borderless: false }}
+            accessibilityRole="button"
+            accessibilityLabel={message('markdown.expandTable')}
+            hitSlop={8}
+            onPress={() => {
+              tapFeedback()
+              setExpandedOpen(true)
+            }}
+            style={styles.tableCopy}
+          >
+            <NativeIcon color={theme.colors.inkMuted} name="chevrons-up-down-outline" size={14} />
+          </Pressable>
+        ) : null}
         <Pressable
           android_ripple={{ borderless: false }}
           accessibilityRole="button"
@@ -385,6 +449,14 @@ function NativeTable({
         </Pressable>
       </View>
       {body}
+      {canExpand ? (
+        <NativeTablePreviewSheet
+          block={block}
+          onClose={() => setExpandedOpen(false)}
+          open={expandedOpen}
+          sessionId={sessionId}
+        />
+      ) : null}
     </View>
   )
 }
@@ -400,6 +472,7 @@ function NativeCodeBlock({
   spacing,
   language,
   onCopy,
+  onExpand,
   text,
   unclosed = false,
 }: {
@@ -411,6 +484,7 @@ function NativeCodeBlock({
   failed: boolean
   language?: string
   onCopy: () => void
+  onExpand?: (() => void) | undefined
   text: string
   unclosed?: boolean
 }): React.JSX.Element {
@@ -439,6 +513,18 @@ function NativeCodeBlock({
               {copiedSize}
             </Text>
           )}
+          {onExpand !== undefined && !compact && (lineCount >= 8 || text.length >= 240) ? (
+            <Pressable
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+              accessibilityLabel={message('markdown.expandCodeFullscreen')}
+              hitSlop={8}
+              onPress={onExpand}
+              style={styles.copyButton}
+            >
+              <NativeIcon name="chevrons-up-down-outline" size={14} color={theme.colors.inkMuted} />
+            </Pressable>
+          ) : null}
           <Pressable
             android_ripple={{ borderless: false }}
             accessibilityRole="button"

@@ -78,7 +78,7 @@ export function SkeletonBlock({
       importantForAccessibility="no-hide-descendants"
       style={[
         {
-          backgroundColor: theme.colors.skeleton,
+          backgroundColor: theme.colors.surfaceMuted,
           borderRadius: radius ?? theme.radius.control,
           height,
           width,

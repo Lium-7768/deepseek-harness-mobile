@@ -4,8 +4,10 @@ import { usesStackedFields } from '@/components/native-layout'
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import {
+  approvalIntentOf,
   interactionListState,
   questionOptionAccessibility,
+  type ApprovalIntentView,
   type InteractionListState,
 } from '@/components/interaction-state'
 import { NativeActionButton } from '@/components/native-action-button'
@@ -29,17 +31,19 @@ import type {
 } from '@/types/mobile'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 type AnswerDraft = Record<string, { selected: string[]; custom: string }>
 type RespondHandler = (rpcId: string, result: unknown) => void
+type HoldHandler = (rpcId: string) => Promise<boolean>
 
 type InteractionCardProps = {
   interaction: PendingInteraction
   submitting: boolean
   onRespond: RespondHandler
+  onHold?: HoldHandler
 }
 
 type ApprovalCardProps = {
@@ -52,6 +56,7 @@ type QuestionCardProps = {
   interaction: PendingQuestionInteraction
   submitting: boolean
   onRespond: RespondHandler
+  onHold?: HoldHandler
 }
 
 /** Presents current DSH approvals and questions as native, session-scoped controls. */
@@ -91,12 +96,29 @@ export default function InteractionsScreen(): React.JSX.Element {
     (rpcId, result) => respondMutate({ rpcId, result }),
     [respondMutate],
   )
+  const handleHold = useCallback<HoldHandler>(
+    async (rpcId) => {
+      if (!client) return false
+      try {
+        const res = await client.holdInteraction(rpcId)
+        return res.held === true
+      } catch {
+        return false
+      }
+    },
+    [client],
+  )
   const keyExtractor = useCallback((interaction: PendingInteraction) => interaction.rpcId, [])
   const renderInteraction = useCallback(
     ({ item }: { item: PendingInteraction }) => (
-      <InteractionCard interaction={item} submitting={respond.isPending} onRespond={handleRespond} />
+      <InteractionCard
+        interaction={item}
+        submitting={respond.isPending}
+        onRespond={handleRespond}
+        onHold={handleHold}
+      />
     ),
-    [handleRespond, respond.isPending],
+    [handleHold, handleRespond, respond.isPending],
   )
   const listState = interactionListState({
     hasConnection: connection !== undefined,
@@ -278,10 +300,142 @@ const ApprovalCard = memo(function ApprovalCard({
   )
 })
 
+const ApprovalIntentCard = memo(function ApprovalIntentCard({
+  interaction,
+  approval,
+  submitting,
+  onRespond,
+  onHold,
+}: {
+  interaction: PendingQuestionInteraction
+  approval: ApprovalIntentView
+  submitting: boolean
+  onRespond: RespondHandler
+  onHold?: HoldHandler
+}): React.JSX.Element {
+  const theme = useAppTheme()
+  const styles = useThemedStyles(makeStyles)
+  const { width, fontScale } = useWindowDimensions()
+  const stackButtons = usesStackedFields(width, fontScale)
+  const [remember, setRemember] = useState(false)
+  const [riskOpen, setRiskOpen] = useState(false)
+  const [held, setHeld] = useState(false)
+
+  useEffect(() => {
+    if (interaction.payload.timeoutId === undefined || onHold === undefined || held) return
+    let active = true
+    void onHold(interaction.rpcId).then((ok) => {
+      if (active && ok) setHeld(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [held, interaction.payload.timeoutId, interaction.rpcId, onHold])
+
+  const sendVerdict = (allow: boolean) => {
+    const selected = allow
+      ? remember && approval.remember !== undefined
+        ? approval.remember.approve
+        : approval.approveValue
+      : remember && approval.remember !== undefined
+        ? approval.remember.reject
+        : approval.rejectValue
+    onRespond(interaction.rpcId, {
+      ok: true,
+      value: { sessionId: interaction.sessionId, answer: { answers: [{ id: approval.id, selected: [selected] }] } },
+    })
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.kicker}>
+        {approval.subject?.name
+          ? `${message('interactions.approvalTitle')} · ${approval.subject.name}`
+          : message('interactions.approvalTitle')}
+      </Text>
+      <Text style={styles.cardTitle}>{approval.title}</Text>
+      {approval.detail !== undefined ? <Text style={styles.body}>{approval.detail}</Text> : null}
+      {interaction.payload.timeoutId !== undefined ? (
+        <View style={styles.metaBadgeRow}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={held || onHold === undefined}
+            onPress={() => {
+              if (onHold !== undefined) {
+                void onHold(interaction.rpcId).then((ok) => {
+                  if (ok) setHeld(true)
+                })
+              }
+            }}
+            style={({ pressed }) => [styles.holdBadge, pressed && styles.pressed]}
+          >
+            <NativeIcon name="clock-outline" size={14} color={held ? theme.colors.accent : theme.colors.inkTertiary} />
+            <Text style={[styles.holdText, held && styles.holdTextActive]}>
+              {held ? message('interactions.approvalHeld') : message('interactions.approvalHold')}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {approval.isCuaAppAccess ? (
+        <View style={styles.riskBox}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setRiskOpen((open) => !open)}
+            style={({ pressed }) => [styles.customToggle, pressed && styles.pressed]}
+          >
+            <NativeIcon name="warning-outline" size={16} color={theme.colors.warningText} />
+            <Text style={styles.riskToggleText}>{message('interactions.approvalRisks')}</Text>
+          </Pressable>
+          {riskOpen ? (
+            <View style={styles.riskNotice}>
+              <Text style={styles.riskNoticeTitle}>{message('interactions.approvalRiskTitle')}</Text>
+              <Text style={styles.body}>{message('interactions.approvalRiskNotice')}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {approval.remember !== undefined ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: remember, disabled: submitting }}
+          disabled={submitting}
+          onPress={() => setRemember((prev) => !prev)}
+          style={({ pressed }) => [styles.rememberRow, pressed && styles.pressed]}
+        >
+          <NativeIcon
+            name={remember ? 'check-outline' : 'plus-outline'}
+            size={16}
+            color={remember ? theme.colors.accent : theme.colors.inkTertiary}
+          />
+          <Text style={styles.rememberText}>{message('interactions.approvalRemember')}</Text>
+        </Pressable>
+      ) : null}
+      <View style={[styles.buttonRow, stackButtons && styles.buttonRowStacked]}>
+        <NativeActionButton
+          label={approval.rejectLabel}
+          icon="close-outline"
+          variant="danger"
+          disabled={submitting}
+          onPress={() => sendVerdict(false)}
+          style={[styles.approvalButton, stackButtons && styles.approvalButtonStacked]}
+        />
+        <NativeActionButton
+          label={approval.approveLabel}
+          icon="check-outline"
+          disabled={submitting}
+          onPress={() => sendVerdict(true)}
+          style={[styles.approvalButton, stackButtons && styles.approvalButtonStacked]}
+        />
+      </View>
+    </View>
+  )
+})
+
 const QuestionCard = memo(function QuestionCard({
   interaction,
   submitting,
   onRespond,
+  onHold,
 }: QuestionCardProps): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
@@ -292,6 +446,17 @@ const QuestionCard = memo(function QuestionCard({
   // when an interaction switches between the plan-review and question forms.
   const [customOpen, setCustomOpen] = useState<Record<string, boolean>>({})
   const questions = interaction.payload.questions
+  const approval = approvalIntentOf(questions)
+  if (approval !== undefined)
+    return (
+      <ApprovalIntentCard
+        interaction={interaction}
+        approval={approval}
+        submitting={submitting}
+        onRespond={onRespond}
+        onHold={onHold}
+      />
+    )
   const review = planReviewOf(questions)
   if (review !== undefined)
     return <PlanReviewCard interaction={interaction} review={review} submitting={submitting} onRespond={onRespond} />
@@ -591,5 +756,20 @@ const makeStyles = (theme: AppTheme) =>
     },
     emptyTitle: { color: theme.colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 24 },
     emptyText: { color: theme.colors.inkTertiary, lineHeight: 22 },
+    metaBadgeRow: { flexDirection: 'row', alignItems: 'center' },
+    holdBadge: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingVertical: 2 },
+    holdText: { color: theme.colors.inkTertiary, fontSize: 12, fontWeight: '500' },
+    holdTextActive: { color: theme.colors.accent },
+    riskBox: { gap: 6 },
+    riskToggleText: { color: theme.colors.warningText, fontSize: 13, fontWeight: '500' },
+    riskNotice: {
+      backgroundColor: theme.colors.warningSoft,
+      borderRadius: theme.radius.md,
+      gap: 4,
+      padding: 10,
+    },
+    riskNoticeTitle: { color: theme.colors.warningText, fontSize: 13, fontWeight: '600' },
+    rememberRow: { alignItems: 'center', flexDirection: 'row', gap: 8, minHeight: 32 },
+    rememberText: { color: theme.colors.ink, fontSize: 14 },
     pressed: { opacity: 0.62 },
   })

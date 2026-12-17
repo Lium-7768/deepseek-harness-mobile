@@ -1,6 +1,7 @@
 import { NativeIcon } from '@/components/native-icon'
 import { catalogModelLabel, splitModelId } from '@/components/session-selection-logic'
 import { format, t as message } from '@/locale'
+import { resolveRecentModels, useRecentModelsStore } from '@/state/recent-models'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileModelProviderGroup } from '@/types/mobile'
@@ -10,6 +11,7 @@ import {
   ActivityIndicator,
   Keyboard,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -58,7 +60,13 @@ export function NativeModelDirectory({
   const theme = useAppTheme()
   const { fontScale } = useWindowDimensions()
   const [query, setQuery] = useState('')
+  const recentRoutes = useRecentModelsStore((state) => state.recent)
+  const recordRecentModel = useRecentModelsStore((state) => state.recordRecentModel)
   const count = groups.reduce((sum, group) => sum + group.models.length, 0)
+  const recentChips = useMemo(
+    () => (query.trim() === '' ? resolveRecentModels(groups, recentRoutes, selection) : []),
+    [groups, query, recentRoutes, selection],
+  )
   const rows = useMemo<Row[]>(() => {
     const needle = query.trim().toLowerCase()
     return groups.flatMap((group) => {
@@ -88,6 +96,17 @@ export function NativeModelDirectory({
       ]
     })
   }, [groups, query, selection?.provider, selection?.model])
+
+  const pickChoice = (choice: Choice): void => {
+    if (disabled) return
+    Keyboard.dismiss()
+    if (selection !== undefined && !(selection.provider === choice.provider && selection.model === choice.model)) {
+      recordRecentModel(selection)
+    }
+    recordRecentModel(choice)
+    onSelect(choice)
+  }
+
   return (
     // Native virtualized rows must remeasure when the system text scale changes.
     <View key={fontScale} style={s.directory}>
@@ -142,6 +161,27 @@ export function NativeModelDirectory({
           ) : null}
         </View>
       ) : null}
+      {recentChips.length > 0 ? (
+        <View style={s.recentWrap}>
+          <Text style={s.recentTitle}>{message('model.recentSection')}</Text>
+          <ScrollView contentContainerStyle={s.recentRow} horizontal showsHorizontalScrollIndicator={false}>
+            {recentChips.map((chip) => (
+              <Pressable
+                accessibilityLabel={`${message('model.recentSection')}：${chip.label} · ${chip.providerName}`}
+                accessibilityRole="button"
+                disabled={disabled}
+                key={chip.key}
+                onPress={() => pickChoice(chip.choice)}
+                style={({ pressed }) => [s.recentChip, disabled && s.disabled, pressed && s.pressed]}
+              >
+                <Text numberOfLines={1} style={s.recentChipText}>
+                  {`${chip.label} · ${chip.providerName}`}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       <FlashList
         getItemType={(item) => item.kind}
         data={rows}
@@ -167,11 +207,7 @@ export function NativeModelDirectory({
               accessibilityLabel={format('model.routeLabel', { name: item.label, provider: item.providerName })}
               accessibilityState={{ checked: item.selected, disabled }}
               disabled={disabled}
-              onPress={() => {
-                if (disabled) return
-                Keyboard.dismiss()
-                onSelect(item.choice)
-              }}
+              onPress={() => pickChoice(item.choice)}
               style={({ pressed }) => [
                 s.row,
                 item.selected && s.selected,
@@ -231,6 +267,16 @@ const makeStyles = (theme: AppTheme) =>
       lineHeight: 22,
     },
     clear: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    recentWrap: { gap: 6, paddingBottom: 4, paddingHorizontal: 8, paddingTop: 4 },
+    recentTitle: { color: theme.colors.inkTertiary, fontSize: 11, lineHeight: 16 },
+    recentRow: { flexDirection: 'row', gap: 6 },
+    recentChip: {
+      backgroundColor: theme.colors.surfaceMuted,
+      borderRadius: theme.radius.pill,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    recentChipText: { color: theme.colors.ink, fontSize: 12, fontWeight: '500', lineHeight: 16 },
     list: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
     content: { paddingBottom: 4 },
     group: {

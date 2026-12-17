@@ -1,5 +1,9 @@
 import { useConversationDisclosure } from './conversation-disclosure'
 import { conversationRowKey } from './conversation-flow'
+import { formatTurnFailureCitation } from '@/components/failure-citation-logic'
+import { tapFeedback } from '@/components/haptics'
+import { useComposerDraftStore } from '@/state/composer-drafts'
+import { showSnackbar } from '@/state/snackbar'
 import { NativeFlowRow } from '@/components/native-flow-row'
 import { NativeMarkdown } from '@/components/native-markdown'
 import { isHiddenReasoning, reasoningSummary, reasoningText } from '@/components/reasoning-text'
@@ -111,7 +115,13 @@ export function NativeRetryRow({ row }: { row: RetryRow }): React.JSX.Element {
  * @param props.row - Desktop turn error projection.
  * @returns Native turn error notice.
  */
-export function NativeTurnErrorRow({ row }: { row: TurnErrorRow }): React.JSX.Element {
+export function NativeTurnErrorRow({
+  row,
+  sessionId,
+}: {
+  row: TurnErrorRow
+  sessionId?: string | undefined
+}): React.JSX.Element {
   const s = useThemedStyles(makeStyles)
   return (
     <View accessibilityRole="alert" style={s.error}>
@@ -127,6 +137,25 @@ export function NativeTurnErrorRow({ row }: { row: TurnErrorRow }): React.JSX.El
           <Text selectable style={s.errorCode}>
             {row.code}
           </Text>
+        ) : null}
+        {sessionId !== undefined ? (
+          <Pressable
+            accessibilityLabel={message('status.citeTurnFailure')}
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => {
+              const citation = formatTurnFailureCitation(row.message, row.code)
+              if (citation === '') return
+              const current = useComposerDraftStore.getState().drafts[sessionId] ?? ''
+              const next = current.trim() === '' ? `${citation}\n` : `${current.trimEnd()}\n\n${citation}\n`
+              useComposerDraftStore.getState().setDraft(sessionId, next)
+              tapFeedback()
+              showSnackbar(message('status.turnFailureCitedToast'))
+            }}
+            style={({ pressed }) => [s.citeErrorPill, pressed && s.pressed]}
+          >
+            <Text style={s.citeErrorText}>{message('status.citeTurnFailure')}</Text>
+          </Pressable>
         ) : null}
       </View>
     </View>
@@ -328,6 +357,15 @@ const makeStyles = (theme: AppTheme) =>
     errorTitle: { color: theme.colors.danger, fontSize: 13, fontWeight: '600', lineHeight: 20 },
     maxTokensTitle: { color: theme.colors.warningText, fontSize: 13, fontWeight: '600', lineHeight: 20 },
     errorMessage: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 20 },
+    citeErrorPill: {
+      alignSelf: 'flex-start',
+      backgroundColor: theme.colors.dangerSoft,
+      borderRadius: theme.radius.pill,
+      marginTop: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    citeErrorText: { color: theme.colors.danger, fontSize: 12, fontWeight: '600', lineHeight: 16 },
     errorCode: { color: theme.colors.inkTertiary, fontFamily: MONOSPACE_FONT, fontSize: 11, lineHeight: 16 },
     // `GenericCommandCard .body`: bordered code-block scrollport capped at 260pt.
     commandBodyScroll: {

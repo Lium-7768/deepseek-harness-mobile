@@ -1,5 +1,11 @@
 import { NativeIcon } from '@/components/native-icon'
-import { diffFenceStat, parseDiffFence, type DiffFenceRow } from '@/components/markdown-diff-fence'
+import {
+  diffFenceStat,
+  diffFenceToToolFileChange,
+  parseDiffFence,
+  type DiffFenceRow,
+} from '@/components/markdown-diff-fence'
+import { NativeDiffPreviewSheet } from '@/components/native-diff-preview-sheet'
 import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
@@ -16,12 +22,14 @@ export function NativeDiffFence({
   copied,
   copiedSize,
   failed,
+  draftScope,
   onCopy,
   spacing,
   text,
 }: {
   copied: boolean
   copiedSize?: string
+  draftScope?: string
   failed: boolean
   onCopy: () => void
   spacing: number
@@ -30,6 +38,7 @@ export function NativeDiffFence({
   const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
   const [expanded, setExpanded] = useState(false)
+  const [fullscreenOpen, setFullscreenOpen] = useState(false)
   const rows = useMemo(() => parseDiffFence(text), [text])
   const stat = useMemo(() => diffFenceStat(rows), [rows])
   const cappedTotal = Math.min(rows.length, MAX_RENDERED_ROWS)
@@ -37,6 +46,10 @@ export function NativeDiffFence({
   const visibleLimit = !canCollapse || expanded ? cappedTotal : COLLAPSED_DIFF_ROWS
   const shown = useMemo(() => rows.slice(0, visibleLimit), [rows, visibleLimit])
   const spacingStyle = useMemo(() => StyleSheet.create({ top: { marginTop: spacing } }), [spacing])
+  const fullscreenChange = useMemo(
+    () => (fullscreenOpen ? diffFenceToToolFileChange(text) : undefined),
+    [fullscreenOpen, text],
+  )
 
   return (
     <View style={[styles.card, spacingStyle.top]}>
@@ -48,6 +61,19 @@ export function NativeDiffFence({
             {copiedSize}
           </Text>
         )}
+        <View style={styles.headerSpacer} />
+        {rows.length >= 6 ? (
+          <Pressable
+            android_ripple={{ borderless: false }}
+            accessibilityRole="button"
+            accessibilityLabel={message('markdown.expandDiffFullscreen')}
+            hitSlop={8}
+            onPress={() => setFullscreenOpen(true)}
+            style={styles.actionButton}
+          >
+            <NativeIcon name="chevrons-up-down-outline" size={14} color={theme.colors.inkMuted} />
+          </Pressable>
+        ) : null}
         <Pressable
           android_ripple={{ borderless: false }}
           accessibilityRole="button"
@@ -60,7 +86,7 @@ export function NativeDiffFence({
           }
           hitSlop={8}
           onPress={onCopy}
-          style={styles.copyButton}
+          style={styles.actionButton}
         >
           <NativeIcon
             name={copied ? 'check-outline' : 'copy-outline'}
@@ -92,6 +118,14 @@ export function NativeDiffFence({
       ) : null}
       {(!canCollapse || expanded) && rows.length > shown.length ? (
         <Text style={styles.more}>{format('markdown.diffTruncated', { shown: shown.length })}</Text>
+      ) : null}
+      {fullscreenChange ? (
+        <NativeDiffPreviewSheet
+          change={fullscreenChange}
+          draftScope={draftScope}
+          onClose={() => setFullscreenOpen(false)}
+          open={fullscreenOpen}
+        />
       ) : null}
     </View>
   )
@@ -139,7 +173,8 @@ const makeStyles = (theme: AppTheme) =>
       lineHeight: 18,
     },
     stat: { color: theme.colors.inkTertiary, fontFamily: MONOSPACE_FONT, fontSize: 11, lineHeight: 18 },
-    copyButton: { alignItems: 'center', height: 24, justifyContent: 'center', marginLeft: 'auto', width: 24 },
+    headerSpacer: { flex: 1 },
+    actionButton: { alignItems: 'center', height: 24, justifyContent: 'center', width: 24 },
     copySize: { color: theme.colors.inkMuted, flexShrink: 1, fontSize: 11, lineHeight: 24 },
     body: { paddingBottom: 16, paddingHorizontal: 16, paddingTop: 8 },
     row: { borderLeftColor: 'transparent', borderLeftWidth: 3, paddingHorizontal: 6, paddingVertical: 1 },

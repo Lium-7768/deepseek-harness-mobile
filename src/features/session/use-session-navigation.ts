@@ -2,7 +2,7 @@ import type { MobileApi } from '@/api/mobile-api'
 import { doneFeedback } from '@/components/haptics'
 import type { HeaderMenuRow } from '@/components/session-header-actions'
 import { findMatchingTranscriptEntry } from '@/components/session-search-logic'
-import { shareSessionLog } from '@/export/session-log-share'
+import { copySessionLogMarkdown, shareSessionLog } from '@/export/session-log-share'
 import type { TranscriptListEntry } from '@/hooks/use-conversation-transcript'
 import { t as message } from '@/locale'
 import { noteSessionRead } from '@/state/completion-notices'
@@ -108,6 +108,7 @@ export function buildSessionHeaderMenu({
   exportingLog,
   headerCounts,
   onOpenCatalog,
+  onOpenFind,
   onOpenOutline,
   onOpenWorkspaceFiles,
   sessionId,
@@ -117,14 +118,25 @@ export function buildSessionHeaderMenu({
   readonly exportingLog: { current: boolean }
   readonly headerCounts: { readonly jobs: number; readonly subagents: number }
   readonly onOpenCatalog: () => void
+  readonly onOpenFind?: () => void
   readonly onOpenOutline: () => void
   readonly onOpenWorkspaceFiles: () => void
   readonly sessionId: string | undefined
   readonly sessionTitle: string
 }): HeaderMenuRow[] {
   return [
+    ...(onOpenFind !== undefined
+      ? [
+          {
+            icon: 'search-outline' as const,
+            label: message('conversation.findInSession'),
+            onSelect: onOpenFind,
+            value: 'find',
+          },
+        ]
+      : []),
     {
-      icon: 'search-outline',
+      icon: 'flat-list-outline',
       label: message('conversation.outlineTitle'),
       onSelect: onOpenOutline,
       value: 'outline',
@@ -160,6 +172,24 @@ export function buildSessionHeaderMenu({
         })
       },
       value: 'rename',
+    },
+    {
+      icon: 'copy-outline',
+      label: message('conversation.sessionMenuCopyMarkdown'),
+      onSelect: () => {
+        if (client === undefined || sessionId === undefined || exportingLog.current) return
+        exportingLog.current = true
+        void copySessionLogMarkdown(client, { sessionId, title: sessionTitle })
+          .then((outcome) => {
+            if (outcome === 'empty') showSnackbar(message('log.emptyBody'))
+            else showSnackbar(message('conversation.sessionMarkdownCopied'))
+          })
+          .catch(() => showSnackbar(message('markdown.copyFailed')))
+          .finally(() => {
+            exportingLog.current = false
+          })
+      },
+      value: 'copy-markdown',
     },
     {
       icon: 'archive-outline',

@@ -24,4 +24,9 @@ export const subagent = {
   sendFailedBody: '子 Agent 未收到消息',
   stopFailedTitle: '停止子 Agent 失败',
   stopFailedBody: '停止请求未发送',
+  backToParent: '父会话',
+  backToParentWithTitle: '父会话：{title}',
+  quoteToParent: '引用回父会话',
+  quotedToParentToast: '已引用到父会话草稿',
+  outlineAction: '查看子会话大纲',
 } as const

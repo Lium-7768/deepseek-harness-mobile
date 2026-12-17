@@ -1,10 +1,12 @@
 import { MobileApi } from '@/api/mobile-api'
+import { queryKeys } from '@/api/query-keys'
+import { QueryClientContext } from '@tanstack/react-query'
 import { t as message } from '@/locale'
 import { noteNoticeOpened } from '@/state/completion-notices'
 import { useConnectionStore } from '@/state/connection'
 import { showSnackbar } from '@/state/snackbar'
 import { type Href, router, usePathname } from 'expo-router'
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 
 interface NoticeResponse {
   actionIdentifier?: string
@@ -29,6 +31,9 @@ export function NotificationRouter(): null {
   const pathname = usePathname()
   const current = useRef(pathname)
   current.current = pathname
+  const queryClient = useContext(QueryClientContext)
+  const queryClientRef = useRef(queryClient)
+  queryClientRef.current = queryClient
 
   useEffect(() => {
     let active = true
@@ -56,6 +61,13 @@ export function NotificationRouter(): null {
           },
         })
         .then(() => {
+          const client = queryClientRef.current
+          if (client !== undefined) {
+            void client.invalidateQueries({ queryKey: queryKeys.sessionInteractions(sessionId) })
+            void client.invalidateQueries({
+              queryKey: queryKeys.sessionList(connection.gatewayUrl, connection.deviceId),
+            })
+          }
           showSnackbar(
             outcome === 'allowed-once' ? message('completion.quickApproved') : message('completion.quickDenied'),
           )

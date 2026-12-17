@@ -1,15 +1,20 @@
-import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
-import { SurfaceErrorBoundary } from '@/components/surface-error-boundary'
-import { FlashList } from '@shopify/flash-list'
+import { extractLatestSubagentAnswer } from './subagent-logic'
 import { MobileApi } from '@/api/mobile-api'
 import { queryKeys } from '@/api/query-keys'
 import { ConversationDisclosureContext, useConversationDisclosuresState } from '@/components/conversation-disclosure'
 import { conversationRowKey } from '@/components/conversation-flow'
+import { tapFeedback } from '@/components/haptics'
+import { appendWorkspaceReferenceToDraft, parseWorkspaceInlineCodePath } from '@/components/markdown-inline-path'
+import { formatQuoteText } from '@/components/markdown-quote'
 import { NativeTurnStatus } from '@/components/native-conversation-status'
+import { NativeDeliverablePreviewSheet, type PreviewFileTarget } from '@/components/native-deliverable-preview-sheet'
 import { NativeDeliverablesRow } from '@/components/native-deliverables-row'
 import { NativeEmptyState } from '@/components/native-empty-state'
 import { NativeIcon } from '@/components/native-icon'
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
 import { NativeProcessGroup } from '@/components/native-process-group'
+import { NativeSessionFindBar } from '@/components/native-session-find-bar'
+import { NativeSessionOutlineSheet } from '@/components/native-session-outline-sheet'
 import { NativeTurnGroup } from '@/components/native-turn-group'
 import { NativeTurnTriggerRow } from '@/components/native-turn-trigger-row'
 import { firstParam, withErrorContext } from '@/components/route-params'
@@ -17,8 +22,10 @@ import { backToSession } from '@/components/session-back'
 import type { NativeConversationRow } from '@/components/session-conversation-logic'
 import { MessageRow } from '@/components/session-message-row'
 import type { NativeProcessRow } from '@/components/session-process-logic'
+import { SessionLoadingStage, SessionSyncingPill } from '@/components/native-session-loading'
 import { ErrorNotice } from '@/components/session-screen-state'
 import type { NativeTurnMemberRow } from '@/components/session-turn-logic'
+import { SurfaceErrorBoundary } from '@/components/surface-error-boundary'
 import { WorkspaceComposer } from '@/components/workspace-composer'
 import { WorkspaceShell } from '@/components/workspace-shell'
 import { workspaceKeyboardVerticalOffset } from '@/components/workspace-shell-logic'
@@ -28,21 +35,22 @@ import {
   type TranscriptListEntry,
 } from '@/hooks/use-conversation-transcript'
 import { useScreenActive } from '@/hooks/use-screen-active'
-import { formatQuoteText } from '@/components/markdown-quote'
-import { t as message } from '@/locale'
+import { useStreamingKeepAwake } from '@/hooks/use-streaming-keep-awake'
+import { format, t as message } from '@/locale'
 import { useComposerDraftStore } from '@/state/composer-drafts'
-import { showSnackbar } from '@/state/snackbar'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
 import { useSessionSelectionStore } from '@/state/session-selection'
+import { showSnackbar } from '@/state/snackbar'
 import { mergeEventItems } from '@/sync/event-items'
 import { sessionWindow } from '@/sync/session-window'
-import type { SessionEventsPayload } from '@/types/mobile'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
+import type { SessionEventsPayload, SessionListPayload } from '@/types/mobile'
+import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -68,6 +76,18 @@ export default function SubagentSessionScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets()
   const ready = client !== undefined && childId !== undefined && parentId !== undefined && childMode !== undefined
   const oneShotDoneRef = useRef(false)
+  const listRef = useRef<FlashListRef<TranscriptListEntry> | null>(null)
+  const [findBarOpen, setFindBarOpen] = useState(false)
+  const [outlineOpen, setOutlineOpen] = useState(false)
+  const [highlightedKey, setHighlightedKey] = useState<string | undefined>(undefined)
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [previewTargetFile, setPreviewTargetFile] = useState<PreviewFileTarget | undefined>(undefined)
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== undefined) clearTimeout(highlightTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (!active || !parentId || !childId || !childMode) {
@@ -113,6 +133,13 @@ export default function SubagentSessionScreen(): React.JSX.Element {
       return client.withSignal(signal).subagents(parentId)
     },
   })
+  const parentTitle = useMemo(() => {
+    if (!parentId) return undefined
+    const cachedList = queryClient.getQueryData<SessionListPayload>(
+      queryKeys.sessionList(connection?.gatewayUrl, connection?.deviceId),
+    )
+    return cachedList?.items.find((item) => item.sessionId === parentId)?.title
+  }, [connection?.deviceId, connection?.gatewayUrl, parentId, queryClient])
   const childEntry = catalog.data?.entries.find((entry) => entry.id === childId)
   const childLabel = childEntry?.kind === 'child' ? childEntry.label : undefined
   const send = useMutation({
@@ -151,6 +178,14 @@ export default function SubagentSessionScreen(): React.JSX.Element {
     sourceItems,
     settings.data,
   )
+  const isSubagentRunning =
+    active &&
+    (runningTurnStartedAt !== undefined || (childEntry?.kind === 'child' && childEntry.activity === 'running'))
+  useStreamingKeepAwake(isSubagentRunning)
+
+  const invertedEntries = useMemo(() => [...entries].reverse(), [entries])
+  const latestAnswer = useMemo(() => extractLatestSubagentAnswer(entries), [entries])
+
   const oneShotDone =
     childMode === 'one-shot' &&
     childEntry?.kind === 'child' &&
@@ -176,18 +211,61 @@ export default function SubagentSessionScreen(): React.JSX.Element {
   }, [childId, childMode, parentId, queryClient, runningTurnStartedAt])
   const disclosures = useConversationDisclosuresState(childId)
   const subagentDraftScope = `subagent:${parentId}:${childId}`
-  const quoteIntoSubagentDraft = useCallback(
+  const activeDraftScope = childMode === 'continuable' ? subagentDraftScope : parentId
+
+  const openFilePreview = useCallback((rawPath: string) => {
+    const parsed = parseWorkspaceInlineCodePath(rawPath)
+    if (parsed !== undefined) {
+      setPreviewTargetFile({
+        path: parsed.path,
+        ...(parsed.line === undefined ? {} : { line: parsed.line }),
+      })
+      return
+    }
+    setPreviewTargetFile({ path: rawPath })
+  }, [])
+
+  const quoteIntoTargetDraft = useCallback(
     (text: string) => {
-      if (childMode !== 'continuable') return
+      const targetScope = childMode === 'continuable' ? subagentDraftScope : parentId
+      if (!targetScope) return
       const quoted = formatQuoteText(text)
       if (!quoted) return
       const store = useComposerDraftStore.getState()
-      const current = store.drafts[subagentDraftScope] ?? ''
-      store.setDraft(subagentDraftScope, current.trim() === '' ? `${quoted}\n\n` : `${quoted}\n\n${current}`)
-      showSnackbar(message('conversation.quoted'))
+      const current = store.drafts[targetScope] ?? ''
+      store.setDraft(targetScope, current.trim() === '' ? `${quoted}\n\n` : `${quoted}\n\n${current}`)
+      showSnackbar(
+        childMode === 'continuable' ? message('conversation.quoted') : message('subagent.quotedToParentToast'),
+      )
     },
-    [childMode, subagentDraftScope],
+    [childMode, parentId, subagentDraftScope],
   )
+
+  const quoteResultToParentAndReturn = useCallback(() => {
+    if (!parentId || !latestAnswer) return
+    const quoted = formatQuoteText(latestAnswer)
+    if (!quoted) return
+    const store = useComposerDraftStore.getState()
+    const current = store.drafts[parentId] ?? ''
+    store.setDraft(parentId, current.trim() === '' ? `${quoted}\n\n` : `${quoted}\n\n${current}`)
+    tapFeedback()
+    showSnackbar(message('subagent.quotedToParentToast'))
+    backToSession(parentId)
+  }, [latestAnswer, parentId])
+
+  const jumpToFindMatch = useCallback(
+    (target: { entryKey: string; invertedIndex: number }) => {
+      const forwardIndex = entries.findIndex((entry) => entry.key === target.entryKey)
+      if (forwardIndex >= 0) {
+        listRef.current?.scrollToIndex({ index: forwardIndex, animated: true, viewPosition: 0.3 })
+      }
+      setHighlightedKey(target.entryKey)
+      if (highlightTimerRef.current !== undefined) clearTimeout(highlightTimerRef.current)
+      highlightTimerRef.current = setTimeout(() => setHighlightedKey(undefined), 2200)
+    },
+    [entries],
+  )
+
   const renderConversationRow = useCallback(
     (row: NativeConversationRow) =>
       row.kind === 'deliverables' ? (
@@ -206,12 +284,13 @@ export default function SubagentSessionScreen(): React.JSX.Element {
           item={row}
           event={undefined}
           api={client}
-          {...(childMode === 'continuable' ? { onQuote: quoteIntoSubagentDraft } : {})}
+          onOpenFile={openFilePreview}
+          onQuote={quoteIntoTargetDraft}
           sessionId={parentId}
           settledReasoningPreview={policy.settledReasoningPreview}
         />
       ),
-    [childMode, client, parentId, policy.settledReasoningPreview, quoteIntoSubagentDraft],
+    [client, openFilePreview, parentId, policy.settledReasoningPreview, quoteIntoTargetDraft],
   )
   const renderStep = useCallback(
     (row: NativeProcessRow) => <NativeProcessGroup item={row} renderRow={renderConversationRow} />,
@@ -224,8 +303,13 @@ export default function SubagentSessionScreen(): React.JSX.Element {
   const renderEntry = useCallback(
     ({ item }: { item: TranscriptListEntry }) => {
       const { row, gap } = item
+      const highlighted = item.key === highlightedKey
       if (row.kind === 'turn' && row.continuation === true) {
-        return <NativeTurnGroup gap={gap} item={row} renderRow={renderTurnMember} />
+        return (
+          <View style={highlighted ? styles.searchHighlight : undefined}>
+            <NativeTurnGroup gap={gap} item={row} renderRow={renderTurnMember} />
+          </View>
+        )
       }
       const content =
         row.kind === 'turn' ? (
@@ -235,9 +319,9 @@ export default function SubagentSessionScreen(): React.JSX.Element {
         ) : (
           renderConversationRow(row)
         )
-      return <View style={CONVERSATION_GAP_STYLES[gap]}>{content}</View>
+      return <View style={[CONVERSATION_GAP_STYLES[gap], highlighted && styles.searchHighlight]}>{content}</View>
     },
-    [renderConversationRow, renderStep, renderTurnMember],
+    [highlightedKey, renderConversationRow, renderStep, renderTurnMember, styles.searchHighlight],
   )
   const keyExtractor = useCallback((item: TranscriptListEntry) => item.key, [])
   const listFooter = useMemo(
@@ -252,7 +336,7 @@ export default function SubagentSessionScreen(): React.JSX.Element {
   const listEmpty = useMemo(
     () =>
       history.isPending ? (
-        <NativeEmptyState icon="skill-outline" title={message('subagent.loading')} />
+        <SessionLoadingStage />
       ) : (
         <NativeEmptyState
           description={message('subagent.noMessagesDetail')}
@@ -264,11 +348,44 @@ export default function SubagentSessionScreen(): React.JSX.Element {
   )
   const modeTitle = childMode === 'continuable' ? message('subagent.title') : message('subagent.readOnlyTitle')
   const title = childLabel === undefined || childLabel === '' ? modeTitle : childLabel
+  const parentCrumbLabel =
+    parentTitle && parentTitle.trim() !== ''
+      ? format('subagent.backToParentWithTitle', { title: parentTitle.trim() })
+      : message('subagent.backToParent')
 
   return (
     <WorkspaceShell
       title={title}
       showMenu={false}
+      headerMeta={
+        ready ? (
+          <View style={styles.metaBar}>
+            <Pressable
+              accessibilityLabel={parentCrumbLabel}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => backToSession(parentId)}
+              style={({ pressed }) => [styles.parentPill, pressed && styles.pressed]}
+            >
+              <NativeIcon name="branch-outline" size={12} color={theme.colors.inkMuted} />
+              <Text numberOfLines={1} style={styles.parentPillText}>
+                {parentCrumbLabel}
+              </Text>
+            </Pressable>
+            {latestAnswer && parentId ? (
+              <Pressable
+                accessibilityLabel={message('subagent.quoteToParent')}
+                accessibilityRole="button"
+                hitSlop={6}
+                onPress={quoteResultToParentAndReturn}
+                style={({ pressed }) => [styles.quoteParentPill, pressed && styles.pressed]}
+              >
+                <Text style={styles.quoteParentText}>{message('subagent.quoteToParent')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : undefined
+      }
       leftAction={
         <Pressable
           android_ripple={{ borderless: false }}
@@ -281,14 +398,70 @@ export default function SubagentSessionScreen(): React.JSX.Element {
           <NativeIcon name="chevron-left-outline" color={theme.colors.ink} size={20} />
         </Pressable>
       }
+      rightAction={
+        ready ? (
+          <View style={styles.headerActionsRow}>
+            <Pressable
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+              accessibilityLabel={message('subagent.outlineAction')}
+              hitSlop={8}
+              onPress={() => {
+                tapFeedback()
+                setOutlineOpen(true)
+              }}
+              style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}
+            >
+              <NativeIcon
+                name="flat-list-outline"
+                color={outlineOpen ? theme.colors.accent : theme.colors.inkMuted}
+                size={18}
+              />
+            </Pressable>
+            <Pressable
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+              accessibilityLabel={message('conversation.findInSession')}
+              hitSlop={8}
+              onPress={() => {
+                tapFeedback()
+                setFindBarOpen((prev) => !prev)
+              }}
+              style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}
+            >
+              <NativeIcon
+                name="search-outline"
+                color={findBarOpen ? theme.colors.accent : theme.colors.inkMuted}
+                size={18}
+              />
+            </Pressable>
+          </View>
+        ) : null
+      }
     >
       {!ready ? (
         <Unavailable onBack={() => backToSession(parentId)} text={message('subagent.missingAddress')} />
       ) : (
         <NativeKeyboardAvoidingView
           style={styles.canvas}
-          keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, false)}
+          keyboardVerticalOffset={workspaceKeyboardVerticalOffset(insets.top, true)}
         >
+          <NativeSessionOutlineSheet
+            invertedEntries={invertedEntries}
+            onClose={() => setOutlineOpen(false)}
+            onJump={jumpToFindMatch}
+            onOpenFile={openFilePreview}
+            open={outlineOpen}
+          />
+          <NativeSessionFindBar
+            hasMoreHistory={false}
+            invertedEntries={invertedEntries}
+            loadingMoreHistory={false}
+            onClose={() => setFindBarOpen(false)}
+            onJumpToMatch={jumpToFindMatch}
+            onLoadOlder={() => undefined}
+            open={findBarOpen}
+          />
           <View style={styles.notice}>
             <NativeIcon name="agent-preset-outline" size={16} color={theme.colors.accentText} />
             <Text style={styles.noticeText}>
@@ -318,7 +491,9 @@ export default function SubagentSessionScreen(): React.JSX.Element {
           ) : null}
           <ConversationDisclosureContext.Provider value={disclosures}>
             <SurfaceErrorBoundary resetKey={`${parentId}:${childId}`}>
+              {entries.length > 0 && history.isFetching ? <SessionSyncingPill /> : null}
               <FlashList
+                ref={listRef}
                 contentContainerStyle={styles.list}
                 data={entries}
                 drawDistance={500}
@@ -341,6 +516,22 @@ export default function SubagentSessionScreen(): React.JSX.Element {
               placeholder={message('subagent.composerPlaceholder')}
               onSend={(content) => send.mutateAsync(content).then(() => undefined)}
               sending={send.isPending}
+            />
+          ) : null}
+          {client && parentId ? (
+            <NativeDeliverablePreviewSheet
+              api={client}
+              file={previewTargetFile}
+              onCiteInChat={(path, line) => {
+                if (!activeDraftScope) return
+                const store = useComposerDraftStore.getState()
+                const current = store.drafts[activeDraftScope] ?? ''
+                store.setDraft(activeDraftScope, appendWorkspaceReferenceToDraft(current, path, line))
+                showSnackbar(message('conversation.deliverableCitedToast'))
+                setPreviewTargetFile(undefined)
+              }}
+              onClose={() => setPreviewTargetFile(undefined)}
+              sessionId={parentId}
             />
           ) : null}
         </NativeKeyboardAvoidingView>
@@ -366,12 +557,39 @@ function Unavailable({ onBack, text }: { onBack: () => void; text: string }): Re
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
     canvas: { flex: 1 },
+    headerActionsRow: { alignItems: 'center', flexDirection: 'row', gap: 2 },
     headerAction: {
       alignItems: 'center',
       height: theme.touch.iconButton,
       justifyContent: 'center',
       width: theme.touch.iconButton,
     },
+    metaBar: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 8,
+      justifyContent: 'space-between',
+      width: '100%',
+    },
+    parentPill: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.surfaceMuted,
+      borderRadius: theme.radius.pill,
+      flexShrink: 1,
+      flexDirection: 'row',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    parentPillText: { color: theme.colors.inkMuted, flexShrink: 1, fontSize: 11, lineHeight: 16 },
+    quoteParentPill: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.accentSoft,
+      borderRadius: theme.radius.pill,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    quoteParentText: { color: theme.colors.accentText, fontSize: 11, fontWeight: '600', lineHeight: 16 },
     notice: {
       alignItems: 'center',
       backgroundColor: theme.colors.accentSoft,
@@ -389,5 +607,9 @@ const makeStyles = (theme: AppTheme) =>
     },
     list: { paddingHorizontal: 20, paddingVertical: theme.spacing.lg },
     turnStatusSlot: { paddingBottom: 8, paddingTop: 16 },
+    searchHighlight: {
+      backgroundColor: theme.colors.accentSoft,
+      borderRadius: theme.radius.md,
+    },
     pressed: { opacity: 0.62 },
   })

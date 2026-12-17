@@ -4,7 +4,10 @@ import { MobileApi } from '@/api/mobile-api'
 import type { ComposerDock } from '@/components/composer-dock-chips'
 import { ConversationDisclosureContext, useConversationDisclosuresState } from '@/components/conversation-disclosure'
 import { NativeTurnStatus } from '@/components/native-conversation-status'
-import { NativeIcon } from '@/components/native-icon'
+import type { PreviewFileTarget } from '@/components/native-deliverable-preview-sheet'
+import { NativeSessionFindBar } from '@/components/native-session-find-bar'
+import { NativeSessionStarterCard } from '@/components/native-session-starter-card'
+import { NativeTurnStepperDock } from '@/components/native-turn-stepper-dock'
 import { NativeQuestionPromptRow } from '@/components/native-question-prompt-row'
 import { planFromProjection } from '@/components/plan-logic'
 import { firstParam, withErrorContext } from '@/components/route-params'
@@ -12,11 +15,12 @@ import { agentPresetLabel, readPermissionSelect, streamDropped } from '@/compone
 import { sessionDisplayTitle } from '@/components/session-drawer-logic'
 import { goalFromProjection, goalWithActivation } from '@/components/session-goal-logic'
 import { SessionHeaderActions } from '@/components/session-header-actions'
+import { resolveSessionLoadingMode } from '@/components/session-loading-logic'
+import { SessionLoadingStage, SessionSyncingPill } from '@/components/native-session-loading'
 import { ConnectionStatus, ErrorNotice, SessionDock, UnavailableState } from '@/components/session-screen-state'
 import { makeSessionStyles } from '@/components/session-screen-styles'
 import { shouldRefreshFromPull, unreadCountLabel } from '@/components/session-scroll-logic'
 import { namespaceValue, readRecord, readString } from '@/components/settings/settings-shared'
-import { SkeletonConversation } from '@/components/skeleton'
 import { teamTasks } from '@/components/team-task-logic'
 import { todoFromProjection } from '@/components/todo-logic'
 import { WorkspaceComposer } from '@/components/workspace-composer'
@@ -24,7 +28,9 @@ import { WorkspaceShell } from '@/components/workspace-shell'
 import { workspaceKeyboardVerticalOffset } from '@/components/workspace-shell-logic'
 import { useConversationTranscript, type TranscriptListEntry } from '@/hooks/use-conversation-transcript'
 import { useSessionSelections } from '@/hooks/use-session-selections'
-import { format, t as message } from '@/locale'
+import { useStreamingKeepAwake } from '@/hooks/use-streaming-keep-awake'
+import { useComposerDraftStore } from '@/state/composer-drafts'
+import { t as message } from '@/locale'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
 import { useRouteSessionSelection } from '@/state/session-selection'
@@ -37,7 +43,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlatList,
   Platform,
-  Pressable,
   RefreshControl,
   Text,
   View,
@@ -77,10 +82,11 @@ export default function SessionScreen(): React.JSX.Element {
   const [openDock, setOpenDock] = useState<ComposerDock | undefined>(undefined)
   const [catalogSheetOpen, setCatalogSheetOpen] = useState(false)
   const [outlineSheetOpen, setOutlineSheetOpen] = useState(false)
+  const [findBarOpen, setFindBarOpen] = useState(false)
   const [workspaceFilesOpen, setWorkspaceFilesOpen] = useState(false)
-  const [previewTargetFile, setPreviewTargetFile] = useState<{ path: string; description?: string } | undefined>(
-    undefined,
-  )
+  const [previewTargetFile, setPreviewTargetFile] = useState<PreviewFileTarget | undefined>(undefined)
+  const [switchTransitioning, setSwitchTransitioning] = useState(false)
+  const prevSessionIdRef = useRef(sessionId)
   const noteOlderPageLoadedRef = useRef<() => void>(() => undefined)
   const noteSendRef = useRef<() => void>(() => undefined)
 
@@ -88,10 +94,19 @@ export default function SessionScreen(): React.JSX.Element {
     setGoalEditorOpen(false)
     setGoalEditRequest(0)
     setOpenDock(undefined)
+    setFindBarOpen(false)
+    if (prevSessionIdRef.current !== sessionId) {
+      prevSessionIdRef.current = sessionId
+      setSwitchTransitioning(true)
+      const timer = setTimeout(() => setSwitchTransitioning(false), 380)
+      return () => clearTimeout(timer)
+    }
+    return undefined
   }, [sessionId])
 
   const ready = Boolean(client && sessionId)
   const {
+    bootstrap,
     history,
     goal: liveGoal,
     events,
@@ -232,7 +247,7 @@ export default function SessionScreen(): React.JSX.Element {
   }, [resetForSession, resetOlderPagination, sessionId])
 
   const boardTasks = useMemo(() => teamTasks(history.data?.projections?.values), [history.data?.projections?.values])
-  const { flushSessionOutbox, removeOutboxItem, respondInlineInteraction, sessionOutbox } =
+  const { flushSessionOutbox, holdInlineInteraction, removeOutboxItem, respondInlineInteraction, sessionOutbox } =
     useSessionOutboxAndInlineRespond({
       client,
       connection,
@@ -269,16 +284,19 @@ export default function SessionScreen(): React.JSX.Element {
 
   const actions = interactions.data?.items.length ?? 0
   const jobItems = jobs.data?.items ?? []
+  const childSubagents = (subagents.data?.entries ?? []).filter((entry) => entry.kind === 'child')
   const headerCounts = {
     jobs: jobItems.length,
     runningJobs: jobItems.filter((job) => job.status === 'running' || job.status === 'queued').length,
-    subagents: (subagents.data?.entries ?? []).filter((entry) => entry.kind === 'child').length,
+    subagents: childSubagents.length,
+    runningSubagents: childSubagents.filter((entry) => entry.activity === 'running').length,
   }
   const headerMenu = buildSessionHeaderMenu({
     client,
     exportingLog,
     headerCounts,
     onOpenCatalog: () => setCatalogSheetOpen(true),
+    onOpenFind: () => setFindBarOpen(true),
     onOpenOutline: () => setOutlineSheetOpen(true),
     onOpenWorkspaceFiles: () => setWorkspaceFilesOpen(true),
     sessionId,
@@ -311,6 +329,7 @@ export default function SessionScreen(): React.JSX.Element {
     runningTurnStartedAt !== undefined ||
     (events.data === undefined && activeSession?.running === true)
   const status = running ? 'running' : reportedStatus
+  useStreamingKeepAwake(running)
 
   useSessionReadAndCompletionEffects({
     client,
@@ -347,6 +366,17 @@ export default function SessionScreen(): React.JSX.Element {
     eventsStale: events.isStale,
     status,
     unavailable: !ready || send.isPending || cancel.isPending,
+  })
+  const loadingMode = resolveSessionLoadingMode({
+    bootstrapPending: bootstrap.isFetching,
+    entryCount: invertedEntries.length,
+    eventsFetching: events.isFetching,
+    historyError: history.isError,
+    historyFetching: history.isFetching,
+    historyPending: history.isPending,
+    manualRefreshing: refreshing,
+    running,
+    switchTransitioning,
   })
   const displayStatus =
     !connection || streamStatus === 'disconnected'
@@ -421,6 +451,7 @@ export default function SessionScreen(): React.JSX.Element {
               modeLabel={agentPresetLabel(activeSession?.agentPreset)}
               menu={headerMenu}
               onOpenJobs={() => setCatalogSheetOpen(true)}
+              onOpenSubagents={() => setCatalogSheetOpen(true)}
               onOpenPending={() => {
                 if (sessionId === undefined) return
                 router.push({ pathname: '/session/[sessionId]/interactions', params: { sessionId } })
@@ -463,88 +494,106 @@ export default function SessionScreen(): React.JSX.Element {
                 />
               ) : null}
               <View style={s.listStage}>
+                <NativeSessionFindBar
+                  hasMoreHistory={hasMoreHistory}
+                  invertedEntries={invertedEntries}
+                  loadingMoreHistory={loadOlder.isPending}
+                  onClose={() => setFindBarOpen(false)}
+                  onJumpToMatch={jumpToTranscriptEntry}
+                  onLoadOlder={() => {
+                    void loadOlderMutateAsync({ manual: false, sessionId }).catch(() => undefined)
+                  }}
+                  open={findBarOpen}
+                />
+                {loadingMode === 'syncing' ? <SessionSyncingPill /> : null}
                 <SurfaceErrorBoundary resetKey={sessionId}>
-                  <FlatList
-                    style={s.listView}
-                    ref={listRef}
-                    inverted
-                    data={invertedEntries}
-                    keyExtractor={keyExtractor}
-                    initialNumToRender={12}
-                    maxToRenderPerBatch={8}
-                    updateCellsBatchingPeriod={32}
-                    windowSize={invertedEntries.length > 80 ? 7 : 11}
-                    removeClippedSubviews={Platform.OS === 'ios' && invertedEntries.length > 60}
-                    onScrollToIndexFailed={(info) => {
-                      const approxOffset = Math.max(0, info.averageItemLength * info.index)
-                      listRef.current?.scrollToOffset({ animated: false, offset: approxOffset })
-                      setTimeout(() => {
-                        listRef.current?.scrollToIndex({ animated: true, index: info.index, viewPosition: 0.5 })
-                      }, 120)
-                    }}
-                    renderItem={renderItem}
-                    contentContainerStyle={s.list}
-                    keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-                    keyboardShouldPersistTaps="handled"
-                    refreshControl={
-                      <RefreshControl
-                        colors={[theme.colors.accent]}
-                        onRefresh={() => void refreshFromPull()}
-                        refreshing={refreshing}
-                        tintColor={theme.colors.accent}
-                      />
-                    }
-                    showsVerticalScrollIndicator={false}
-                    ListFooterComponent={listFooter}
-                    ListHeaderComponent={listHeader}
-                    ListEmptyComponent={
-                      history.isPending ? (
-                        <SkeletonConversation />
-                      ) : (
-                        <Text style={s.empty}>{message('conversation.noMessages')}</Text>
-                      )
-                    }
-                    onContentSizeChange={(_width: number, height: number) => handleContentSizeChange(height)}
-                    onMomentumScrollBegin={beginMomentumScroll}
-                    onMomentumScrollEnd={settleMomentumScroll}
-                    onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-                      handleScroll(event)
-                      if (
-                        isAtHistoryRunway({
-                          hasMore: hasMoreHistory && !history.isPending && displayRows.length > 0,
-                          loading: loadOlder.isPending,
-                          exhausted: exhaustedOlderHistory.current,
-                        })
-                      )
-                        void loadOlderMutateAsync({ manual: false, sessionId }).catch(() => undefined)
-                    }}
-                    onScrollBeginDrag={beginReaderScroll}
-                    onScrollEndDrag={settleReaderScroll}
-                    scrollEventThrottle={16}
-                  />
+                  {loadingMode === 'skeleton' ? (
+                    <SessionLoadingStage />
+                  ) : loadingMode === 'starter' ? (
+                    <NativeSessionStarterCard
+                      onBrowseFiles={client !== undefined ? () => setWorkspaceFilesOpen(true) : undefined}
+                      onInsertMention={() => {
+                        const cur = useComposerDraftStore.getState().drafts[sessionId] ?? ''
+                        const sep = cur.length > 0 && !/\s$/.test(cur) ? ' ' : ''
+                        useComposerDraftStore.getState().setDraft(sessionId, `${cur}${sep}@`)
+                      }}
+                      onInsertSlash={() => {
+                        useComposerDraftStore.getState().setDraft(sessionId, '/')
+                      }}
+                      onSetGoal={() => {
+                        if (goal && goal.phase !== 'complete') {
+                          setOpenDock('goal')
+                          setGoalEditRequest((value) => value + 1)
+                        } else {
+                          setGoalEditorOpen(true)
+                        }
+                      }}
+                      workspaceDir={
+                        typeof activeSession?.workspaceDir === 'string' ? activeSession.workspaceDir : undefined
+                      }
+                    />
+                  ) : (
+                    <FlatList
+                      style={s.listView}
+                      ref={listRef}
+                      inverted
+                      data={invertedEntries}
+                      keyExtractor={keyExtractor}
+                      initialNumToRender={12}
+                      maxToRenderPerBatch={8}
+                      updateCellsBatchingPeriod={32}
+                      windowSize={invertedEntries.length > 80 ? 7 : 11}
+                      removeClippedSubviews={Platform.OS === 'ios' && invertedEntries.length > 60}
+                      onScrollToIndexFailed={(info) => {
+                        const approxOffset = Math.max(0, info.averageItemLength * info.index)
+                        listRef.current?.scrollToOffset({ animated: false, offset: approxOffset })
+                        setTimeout(() => {
+                          listRef.current?.scrollToIndex({ animated: true, index: info.index, viewPosition: 0.5 })
+                        }, 120)
+                      }}
+                      renderItem={renderItem}
+                      contentContainerStyle={s.list}
+                      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                      keyboardShouldPersistTaps="handled"
+                      refreshControl={
+                        <RefreshControl
+                          colors={[theme.colors.accent]}
+                          onRefresh={() => void refreshFromPull()}
+                          refreshing={refreshing}
+                          tintColor={theme.colors.accent}
+                        />
+                      }
+                      showsVerticalScrollIndicator={false}
+                      ListFooterComponent={listFooter}
+                      ListHeaderComponent={listHeader}
+                      ListEmptyComponent={<Text style={s.empty}>{message('conversation.noMessages')}</Text>}
+                      onContentSizeChange={(_width: number, height: number) => handleContentSizeChange(height)}
+                      onMomentumScrollBegin={beginMomentumScroll}
+                      onMomentumScrollEnd={settleMomentumScroll}
+                      onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+                        handleScroll(event)
+                        if (
+                          isAtHistoryRunway({
+                            hasMore: hasMoreHistory && !history.isPending && displayRows.length > 0,
+                            loading: loadOlder.isPending,
+                            exhausted: exhaustedOlderHistory.current,
+                          })
+                        )
+                          void loadOlderMutateAsync({ manual: false, sessionId }).catch(() => undefined)
+                      }}
+                      onScrollBeginDrag={beginReaderScroll}
+                      onScrollEndDrag={settleReaderScroll}
+                      scrollEventThrottle={16}
+                    />
+                  )}
                 </SurfaceErrorBoundary>
-                {showReturnToLatest ? (
-                  <Pressable
-                    android_ripple={{ borderless: false }}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      unreadBadge === undefined
-                        ? message('conversation.backToLatest')
-                        : `${message('conversation.backToLatest')}，${format('conversation.newMessages', { count: unreadBadge })}`
-                    }
-                    onPress={returnToLatest}
-                    style={({ pressed }) => [s.returnToLatest, pressed && s.returnToLatestPressed]}
-                  >
-                    <NativeIcon name="chevron-down-outline" size={20} color={theme.colors.ink} />
-                    {unreadBadge === undefined ? null : (
-                      <View style={s.returnToLatestBadge}>
-                        <Text maxFontSizeMultiplier={1.2} style={s.returnToLatestBadgeText}>
-                          {unreadBadge}
-                        </Text>
-                      </View>
-                    )}
-                  </Pressable>
-                ) : null}
+                <NativeTurnStepperDock
+                  invertedEntries={invertedEntries}
+                  onJumpToEntry={jumpToTranscriptEntry}
+                  onReturnToLatest={returnToLatest}
+                  unreadBadge={unreadBadge}
+                  visible={showReturnToLatest}
+                />
               </View>
               <SessionScreenSheets
                 catalogSheetOpen={catalogSheetOpen}
@@ -559,6 +608,8 @@ export default function SessionScreen(): React.JSX.Element {
                 onClosePreview={() => setPreviewTargetFile(undefined)}
                 onCloseWorkspaceFiles={() => setWorkspaceFilesOpen(false)}
                 onCreateGoal={(objective) => createGoalMutation.mutateAsync(objective).then(() => undefined)}
+                onInterruptSubagent={interruptSubagentHandler}
+                onJobsChanged={() => void jobs.refetch()}
                 onJumpToEntry={jumpToTranscriptEntry}
                 onSelectPreviewFile={setPreviewTargetFile}
                 outlineSheetOpen={outlineSheetOpen}
@@ -599,6 +650,7 @@ export default function SessionScreen(): React.JSX.Element {
                       onMutateGoal={(action, ref, objective) =>
                         goalMutation.mutateAsync({ action, ref, objective }).then(() => undefined)
                       }
+                      onHoldInteraction={holdInlineInteraction}
                       onRespondInteraction={(rpcId, result) => respondInlineInteraction.mutate({ rpcId, result })}
                       onSendOutboxContent={(c) => send.mutateAsync(c)}
                       onToggleDock={(dock) => setOpenDock((current) => (current === dock ? undefined : dock))}

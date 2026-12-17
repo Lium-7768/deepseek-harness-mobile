@@ -1,11 +1,20 @@
-import { NativeRunningRing } from '@/components/native-running-ring'
+import { tapFeedback } from '@/components/haptics'
 import { NativeIcon } from '@/components/native-icon'
-import { todoProgressLabel, todoStatusLabel, type TodoItem } from '@/components/todo-logic'
+import { NativeRunningRing } from '@/components/native-running-ring'
+import {
+  formatIncompleteTodosCitation,
+  todoCompletionRatio,
+  todoProgressLabel,
+  todoStatusLabel,
+  type TodoItem,
+} from '@/components/todo-logic'
 import { t as message } from '@/locale'
+import { useComposerDraftStore } from '@/state/composer-drafts'
+import { showSnackbar } from '@/state/snackbar'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native'
+import { useMemo, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 /**
  * Renders the task list the desktop registers as `conversation.input.dock` id
@@ -13,62 +22,135 @@ import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native'
  *
  * The dock collapses to one header row by default, exactly as `TodoPanel` does:
  * a checklist glyph, `任务`, the joined readings, and the disclosure chevron.
- * Expanding prints one line per task, each behind the `StateDot` the Web draws
- * for that status.
+ * Expanding prints one line per task (tap to expand full multi-line text, long-press to copy),
+ * plus an optional action to cite incomplete items into the composer draft.
  *
- * @param props - The validated tasks from the session's `todos` projection.
+ * @param props - The validated tasks from the session's `todos` projection and optional draft session.
  * @returns The dock, or `null` when the projection holds no task.
  */
-export function NativeTodoDock({ todos }: { todos: TodoItem[] | undefined }): React.JSX.Element | null {
+export function NativeTodoDock({
+  sessionId,
+  todos,
+}: {
+  sessionId?: string | undefined
+  todos: TodoItem[] | undefined
+}): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
   const [expanded, setExpanded] = useState(false)
+  const [expandedIndices, setExpandedIndices] = useState<ReadonlySet<number>>(() => new Set())
+  const ratio = useMemo(() => (todos ? todoCompletionRatio(todos) : 0), [todos])
+  const fillStyle = useMemo(
+    () => StyleSheet.create({ bar: { flex: ratio }, rest: { flex: Math.max(0, 1 - ratio) } }),
+    [ratio],
+  )
+
   if (todos === undefined || todos.length === 0) return null
   const progress = todoProgressLabel(todos)
+  const hasIncomplete = todos.some((todo) => todo.status !== 'completed')
+
+  const toggleRowWrap = (index: number): void => {
+    setExpandedIndices((prev) => {
+      const next = new Set(prev)
+      if (next.has(index)) next.delete(index)
+      else next.add(index)
+      return next
+    })
+  }
+
+  const copyTask = (content: string): void => {
+    void import('expo-clipboard')
+      .then((clip) => clip.setStringAsync(content))
+      .then(() => {
+        tapFeedback()
+        showSnackbar(message('todo.copiedToast'))
+      })
+  }
+
+  const citeIncomplete = (): void => {
+    if (!sessionId) return
+    const citation = formatIncompleteTodosCitation(todos)
+    if (citation === '') return
+    const store = useComposerDraftStore.getState()
+    const current = store.drafts[sessionId] ?? ''
+    const next = current.trim() === '' ? `${citation}\n` : `${current.trimEnd()}\n\n${citation}\n`
+    store.setDraft(sessionId, next)
+    tapFeedback()
+    showSnackbar(message('todo.citedToast'))
+  }
+
   return (
     <View style={s.card}>
+      <View style={s.progressTrack}>
+        {ratio > 0 ? <View style={[s.progressFill, fillStyle.bar]} /> : null}
+        {ratio < 1 ? <View style={fillStyle.rest} /> : null}
+      </View>
       <View style={s.body}>
-        <Pressable
-          android_ripple={{ borderless: false }}
-          accessibilityLabel={progress === undefined ? message('todo.title') : `${message('todo.title')} ${progress}`}
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          hitSlop={{ top: 6, bottom: 6 }}
-          onPress={() => setExpanded((current) => !current)}
-          style={({ pressed }) => [s.header, pressed && s.pressed]}
-        >
-          <View style={s.lead}>
-            <NativeIcon name="checklist-outline" size={14} color={theme.colors.inkTertiary} />
-          </View>
-          <Text maxFontSizeMultiplier={1.4} style={s.title}>
-            {message('todo.title')}
-          </Text>
-          {progress === undefined ? null : (
-            <Text numberOfLines={1} style={s.progress}>
-              {progress}
+        <View style={s.headerRow}>
+          <Pressable
+            android_ripple={{ borderless: false }}
+            accessibilityLabel={progress === undefined ? message('todo.title') : `${message('todo.title')} ${progress}`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            onPress={() => setExpanded((current) => !current)}
+            style={({ pressed }) => [s.header, pressed && s.pressed]}
+          >
+            <View style={s.lead}>
+              <NativeIcon name="checklist-outline" size={14} color={theme.colors.inkTertiary} />
+            </View>
+            <Text maxFontSizeMultiplier={1.4} style={s.title}>
+              {message('todo.title')}
             </Text>
-          )}
-          <View style={s.chevron}>
-            <NativeIcon
-              name={expanded ? 'chevron-down-outline' : 'chevron-up-outline'}
-              size={14}
-              color={theme.colors.inkTertiary}
-            />
-          </View>
-        </Pressable>
+            {progress === undefined ? null : (
+              <Text numberOfLines={1} style={s.progress}>
+                {progress}
+              </Text>
+            )}
+            <View style={s.chevron}>
+              <NativeIcon
+                name={expanded ? 'chevron-down-outline' : 'chevron-up-outline'}
+                size={14}
+                color={theme.colors.inkTertiary}
+              />
+            </View>
+          </Pressable>
+          {expanded && sessionId && hasIncomplete ? (
+            <Pressable
+              accessibilityLabel={message('todo.citeIncomplete')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={citeIncomplete}
+              style={({ pressed }) => [s.citePill, pressed && s.pressed]}
+            >
+              <Text style={s.citePillText}>{message('todo.citeIncomplete')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
         {expanded ? (
           <ScrollView style={s.scroll}>
             <View style={s.list}>
-              {todos.map((todo, index) => (
-                <View key={`${index}-${todo.content}`} style={s.item}>
-                  <View accessibilityLabel={todoStatusLabel(todo.status)} accessibilityRole="image" style={s.glyph}>
-                    <TodoMarker status={todo.status} />
-                  </View>
-                  <Text numberOfLines={1} style={s.content}>
-                    {todo.content}
-                  </Text>
-                </View>
-              ))}
+              {todos.map((todo, index) => {
+                const rowWrapped = expandedIndices.has(index)
+                return (
+                  <Pressable
+                    key={`${index}-${todo.content}`}
+                    onLongPress={() => copyTask(todo.content)}
+                    onPress={() => toggleRowWrap(index)}
+                    style={({ pressed }) => [s.item, rowWrapped && s.itemWrapped, pressed && s.pressed]}
+                  >
+                    <View accessibilityLabel={todoStatusLabel(todo.status)} accessibilityRole="image" style={s.glyph}>
+                      <TodoMarker status={todo.status} />
+                    </View>
+                    <Text
+                      numberOfLines={rowWrapped ? undefined : 1}
+                      style={[s.content, todo.status === 'completed' && s.contentCompleted]}
+                    >
+                      {todo.content}
+                    </Text>
+                  </Pressable>
+                )
+              })}
             </View>
           </ScrollView>
         ) : null}
@@ -94,8 +176,6 @@ function TodoMarker({ status }: { status: TodoItem['status'] }): React.JSX.Eleme
 
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    // `TodoPanel .root`: an r16 menu surface with the l1 hairline and the panel
-    // elevation, matching the goal bar and queue docks beside it.
     card: {
       ...theme.elevation.card,
       backgroundColor: theme.colors.surfaceRaised,
@@ -104,28 +184,31 @@ const makeStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.lg,
       overflow: 'hidden',
     },
-    // `.body`: column, 8px between the header and the list, `6px 12px`.
+    progressTrack: { backgroundColor: theme.colors.surfaceMuted, flexDirection: 'row', height: 2 },
+    progressFill: { backgroundColor: theme.colors.success },
     body: { flexDirection: 'column', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
     markerDot: { borderRadius: 3, height: 6, width: 6 },
     markerDotCompleted: { backgroundColor: theme.colors.success },
     markerDotPending: { backgroundColor: theme.colors.inkFaint },
-    // `.header`: one row 10px apart with the chevron trailing.
-    header: { alignItems: 'center', flexDirection: 'row', gap: 10, minWidth: 0 },
-    // `.lead`: a 16pt glyph slot in the tertiary tone, matching `.glyph` below.
+    headerRow: { alignItems: 'center', flexDirection: 'row', gap: 8, minWidth: 0 },
+    header: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 10, minWidth: 0 },
     lead: { alignItems: 'center', justifyContent: 'center', width: 16 },
-    // `.title`: 13/24 medium in the primary tone, never shrinks.
     title: { color: theme.colors.ink, flexShrink: 0, fontSize: 13, fontWeight: '500', lineHeight: 24 },
-    // `.progress`: 13/20 regular tertiary, absorbs the remaining width.
     progress: { color: theme.colors.inkTertiary, flex: 1, fontSize: 13, lineHeight: 20, minWidth: 0 },
     chevron: { alignItems: 'center', justifyContent: 'center' },
-    // `.list`: 8px between items, capped at 180 so the dock never owns the screen.
+    citePill: {
+      backgroundColor: theme.colors.accentSoft,
+      borderRadius: theme.radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    citePillText: { color: theme.colors.accentText, fontSize: 11, fontWeight: '600', lineHeight: 15 },
     scroll: { maxHeight: 180 },
     list: { flexDirection: 'column', gap: 8 },
-    // `.item`: 10px apart, 13/20 secondary, one line each.
     item: { alignItems: 'center', flexDirection: 'row', gap: 10, minWidth: 0 },
-    // `.glyph`: a 16pt marker slot, centred.
-    glyph: { alignItems: 'center', height: 16, justifyContent: 'center', width: 16 },
-    // `.content`: ellipsizes rather than wrapping, as the Figma strip is single-line.
+    itemWrapped: { alignItems: 'flex-start' },
+    glyph: { alignItems: 'center', height: 18, justifyContent: 'center', width: 16 },
     content: { color: theme.colors.inkMuted, flex: 1, fontSize: 13, lineHeight: 20, minWidth: 0 },
+    contentCompleted: { color: theme.colors.inkTertiary },
     pressed: { opacity: 0.62 },
   })

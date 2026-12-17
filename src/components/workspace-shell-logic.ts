@@ -32,3 +32,27 @@ export function workspaceKeyboardVerticalOffset(topInset: number, hasHeaderMeta:
 export function shouldShowOfflineBar({ hasConnection, status }: { hasConnection: boolean; status: string }): boolean {
   return streamDropped({ hasConnection, status })
 }
+
+export type ConnectionBannerMode = 'hidden' | 'connecting' | 'syncing' | 'offline'
+
+/**
+ * Classifies live connection health for the shell header strip.
+ *
+ * @param args - Paired state, event-stream status, and active manual sync flag.
+ * @returns Banner mode (`hidden` when healthy and idle or unpaired).
+ */
+export function connectionBannerState({
+  hasConnection,
+  status,
+  syncing = false,
+}: {
+  hasConnection: boolean
+  status: string
+  syncing?: boolean
+}): ConnectionBannerMode {
+  if (!hasConnection) return 'hidden'
+  if (streamDropped({ hasConnection, status })) return 'offline'
+  if (status === 'connecting') return 'connecting'
+  if (syncing) return 'syncing'
+  return 'hidden'
+}

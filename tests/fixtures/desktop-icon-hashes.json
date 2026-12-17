@@ -227,17 +227,17 @@
     "regular": "e33efe70c5e4863aa11c06abec5d868200666042b8c09e6d495a6c11eee7fd8a",
     "medium": "2b086f86ea9d8f1ac63a600e9e0d38f418786dea7ddfc4431aa72c5de228775f"
   },
-  "panel-left-outline": {
-    "size": 16,
-    "aspect": [1, 1],
-    "regular": "1f6dc48a831b24cfe886849f8693b5d98317677c3b65bb46ab888f0d5c161ddf",
-    "medium": "200501d14885325f21842234d628759abaa51cf3968d0f2b7c4581231d1a8ddb"
-  },
   "nowrap-fill": {
     "size": 16,
     "aspect": [1, 1],
     "regular": "995163e35694c13c5d6469dbb964e5a6e6ef548bd9e2685a8540d45fbbc74c9c",
     "medium": "995163e35694c13c5d6469dbb964e5a6e6ef548bd9e2685a8540d45fbbc74c9c"
+  },
+  "panel-left-outline": {
+    "size": 16,
+    "aspect": [1, 1],
+    "regular": "1f6dc48a831b24cfe886849f8693b5d98317677c3b65bb46ab888f0d5c161ddf",
+    "medium": "200501d14885325f21842234d628759abaa51cf3968d0f2b7c4581231d1a8ddb"
   },
   "paper-plane-outline": {
     "size": 14,
@@ -322,6 +322,12 @@
     "aspect": [1, 1],
     "regular": "818020b7f1f402ba8aedd56907ac80aae8910d5c97bc57470af20efc56e0247f",
     "medium": "0d1ec9a001332c91394d59478cd87c213456cae7d9f44f2f27e2134ec42d898f"
+  },
+  "share-outline": {
+    "size": 16,
+    "aspect": [1, 1],
+    "regular": "7adb6e0f08f9402849c6ac61e2af09d8130c334197fbc123fbee340a401e6241",
+    "medium": "c162196ab4f42113bd76b021312c7bae4ce575dc7b161e7228e6ae40e60559ee"
   },
   "shield-outline": {
     "size": 16,

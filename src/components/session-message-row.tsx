@@ -11,6 +11,7 @@ import { copyTextLabel, measureCopy } from '@/components/copy-feedback'
 import { tapFeedback } from '@/components/haptics'
 import { NativeAnchoredPanel } from '@/components/native-anchored-panel'
 import { NativeSelectTextSheet } from '@/components/native-select-text-sheet'
+import { shareAssistantMessage } from '@/export/message-share'
 import { NativeContextRow } from '@/components/native-context-row'
 import { NativeIcon } from '@/components/native-icon'
 import { NativeMarkdown } from '@/components/native-markdown'
@@ -142,7 +143,7 @@ export const MessageRow = memo(function MessageRow({
   if (item.kind === 'reasoning')
     return <NativeReasoningRow row={item} settledReasoningPreview={settledReasoningPreview} />
   if (item.kind === 'retry') return <NativeRetryRow row={item} />
-  if (item.kind === 'turn-error') return <NativeTurnErrorRow row={item} />
+  if (item.kind === 'turn-error') return <NativeTurnErrorRow row={item} sessionId={sessionId} />
   if (item.kind === 'turn-max-tokens') return <NativeTurnMaxTokensRow />
   if (item.kind === 'command') return <NativeCommandRow row={item} />
   if (item.kind === 'compaction') return <NativeCompactionRow row={item} />
@@ -158,7 +159,12 @@ export const MessageRow = memo(function MessageRow({
     )
   return (
     <NativeSwipeableRow onSwipeLeft={onQuote ? () => onQuote(item.text) : undefined} style={s.assistantRow}>
-      <NativeMarkdown markdown={item.text} onCopyCode={copyCodeBlock} onOpenWorkspacePath={onOpenFile} />
+      <NativeMarkdown
+        markdown={item.text}
+        onCopyCode={copyCodeBlock}
+        onOpenWorkspacePath={onOpenFile}
+        sessionId={sessionId}
+      />
       {attachments}
       {showActions ? (
         <MessageActions
@@ -395,6 +401,21 @@ export function MessageActions({
         </Pressable>
       )}
       {selectOpen ? <NativeSelectTextSheet open={selectOpen} onClose={() => setSelectOpen(false)} text={text} /> : null}
+      {compact || !text || alignment !== 'assistant' ? null : (
+        <Pressable
+          android_ripple={{ borderless: false }}
+          accessibilityRole="button"
+          accessibilityLabel={message('conversation.shareMessage')}
+          onPress={() => {
+            tapFeedback()
+            void shareAssistantMessage(text)
+          }}
+          hitSlop={MESSAGE_ACTION_HIT_SLOP}
+          style={({ pressed }) => [messageActionLayout(alignment), s.actionButton, pressed && s.pressed]}
+        >
+          <NativeIcon name="share-outline" size={14} color={theme.colors.inkTertiary} />
+        </Pressable>
+      )}
       {onQuote === undefined ? null : (
         <Pressable
           android_ripple={{ borderless: false }}

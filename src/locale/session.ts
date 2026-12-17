@@ -59,6 +59,7 @@ export const session = {
 
   /** Composer mode names and the sentence each one explains itself with. */
   modeStandard: '标准模式',
+  modeChat: '聊天模式',
   modePtc: 'PTC 模式',
   modeMinimal: '极简模式',
   modeCreative: '创造模式',

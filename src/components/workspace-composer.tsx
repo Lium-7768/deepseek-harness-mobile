@@ -5,6 +5,8 @@ import { useComposerAttachments } from '@/components/use-composer-attachments'
 import { WorkspaceComposerMenus } from '@/components/workspace-composer-menus'
 import { makeWorkspaceComposerStyles } from '@/components/workspace-composer-styles'
 import { catalogModelLabel, selectedCatalogModel } from '@/components/session-selection-logic'
+import { NativeComposerAssistBar } from '@/components/native-composer-assist-bar'
+import { NativeDraftImagePreviewSheet } from '@/components/native-draft-image-preview-sheet'
 import { NativeIcon } from '@/components/native-icon'
 import type { NativeMenuGroup, NativeMenuNotice } from '@/components/native-menu-panel'
 import { showSnackbar } from '@/state/snackbar'
@@ -33,7 +35,7 @@ import type {
   MobileSkillDescriptor,
 } from '@/types/mobile'
 import { Image } from 'expo-image'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native'
 
 type Props = {
@@ -160,9 +162,21 @@ export function WorkspaceComposer({
   const [caret, setCaret] = useState(0)
   const [commandMenuDismissed, setCommandMenuDismissed] = useState(false)
   const [mentionMenuDismissed, setMentionMenuDismissed] = useState(false)
+  const prevDraftTextRef = useRef(text)
+  useEffect(() => {
+    if (text !== prevDraftTextRef.current) {
+      prevDraftTextRef.current = text
+      if (!focused) {
+        setCaret(text.length)
+        setCommandMenuDismissed(false)
+        setMentionMenuDismissed(false)
+      }
+    }
+  }, [focused, text])
   const controlsDisabled = disabled || sending || cancelling || continuing || selectionPending
   const { chooseImageSource, draftImages, pasteClipboardImage, setDraftImages } =
     useComposerAttachments(controlsDisabled)
+  const [previewImageIndex, setPreviewImageIndex] = useState<number | undefined>(undefined)
   const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false)
   const modelTriggerRef = useRef<View>(null)
   const sendingRef = useRef(false)
@@ -402,6 +416,16 @@ export function WorkspaceComposer({
     <View style={s.wrap}>
       {header === undefined ? null : <View style={s.constrained}>{header}</View>}
       <View style={[s.stack, s.constrained]}>
+        <NativeComposerAssistBar
+          disabled={controlsDisabled}
+          focused={focused}
+          hasText={text.trim() !== ''}
+          onInsertText={(snippet) => {
+            setText(snippet)
+            setCaret(snippet.length)
+          }}
+          onPasteImage={pasteClipboardImage}
+        />
         <View style={[s.card, focused && s.cardFocused]}>
           {draftImages.length > 0 ? (
             <View
@@ -413,13 +437,22 @@ export function WorkspaceComposer({
             >
               {draftImages.map((image, index) => (
                 <View key={`${image.uri}-${index}`} style={s.preview}>
-                  <Image
-                    accessibilityLabel={image.name ?? format('composer.attachmentImage', { index: index + 1 })}
-                    cachePolicy="memory-disk"
-                    contentFit="cover"
-                    source={{ uri: image.uri }}
-                    style={s.previewImage}
-                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      tapFeedback()
+                      setPreviewImageIndex(index)
+                    }}
+                    style={({ pressed }) => pressed && s.pressed}
+                  >
+                    <Image
+                      accessibilityLabel={image.name ?? format('composer.attachmentImage', { index: index + 1 })}
+                      cachePolicy="memory-disk"
+                      contentFit="cover"
+                      source={{ uri: image.uri }}
+                      style={s.previewImage}
+                    />
+                  </Pressable>
                   <Pressable
                     android_ripple={{ borderless: false }}
                     accessibilityRole="button"
@@ -630,6 +663,20 @@ export function WorkspaceComposer({
           </View>
         </View>
       </View>
+      <NativeDraftImagePreviewSheet
+        images={draftImages}
+        index={previewImageIndex}
+        onChangeIndex={setPreviewImageIndex}
+        onClose={() => setPreviewImageIndex(undefined)}
+        onRemove={(removeIdx) => {
+          setDraftImages((current) => {
+            const next = current.filter((_, itemIdx) => itemIdx !== removeIdx)
+            if (next.length === 0) setPreviewImageIndex(undefined)
+            else setPreviewImageIndex(Math.min(removeIdx, next.length - 1))
+            return next
+          })
+        }}
+      />
       <WorkspaceComposerMenus
         addActions={addActions}
         addGroups={addGroups}

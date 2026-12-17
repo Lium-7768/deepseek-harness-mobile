@@ -19,6 +19,8 @@ export interface SessionHeaderCounts {
   runningJobs: number
   /** Direct child sessions. */
   subagents: number
+  /** Direct child sessions still running. */
+  runningSubagents?: number
 }
 
 /**
@@ -40,6 +42,7 @@ export function SessionHeaderActions({
   menu,
   onOpenJobs,
   onOpenPending,
+  onOpenSubagents,
   pending,
 }: {
   counts: SessionHeaderCounts
@@ -47,6 +50,7 @@ export function SessionHeaderActions({
   modeLabel?: string
   menu: readonly HeaderMenuRow[]
   onOpenJobs: () => void
+  onOpenSubagents?: () => void
   /** Opens the screen that answers pending interactions. */
   onOpenPending: () => void
   /** Pending interactions; `0` draws nothing. */
@@ -62,6 +66,21 @@ export function SessionHeaderActions({
           {modeLabel}
         </Text>
       )}
+      {counts.subagents > 0 ? (
+        <HeaderAction
+          icon="users-outline"
+          label={
+            (counts.runningSubagents ?? 0) > 0
+              ? format('conversation.headerSubagentsRunning', {
+                  running: counts.runningSubagents ?? 0,
+                  total: counts.subagents,
+                })
+              : format('conversation.headerSubagents', { count: counts.subagents })
+          }
+          onPress={onOpenSubagents ?? onOpenJobs}
+          {...((counts.runningSubagents ?? 0) > 0 ? { live: true } : {})}
+        />
+      ) : null}
       {counts.jobs > 0 ? (
         <HeaderAction
           icon="queue-outline"

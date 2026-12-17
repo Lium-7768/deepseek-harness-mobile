@@ -17,6 +17,7 @@ import {
   workspaceLabel,
 } from '@/components/session-drawer-logic'
 import { useSessionSelections } from '@/hooks/use-session-selections'
+import { NativeWorkspaceOverviewCards } from '@/components/native-workspace-overview-cards'
 import { WorkspaceComposer } from '@/components/workspace-composer'
 import { ErrorNotice } from '@/components/session-screen-state'
 import { WorkspaceShell } from '@/components/workspace-shell'
@@ -278,6 +279,12 @@ export default function WorkspaceScreen(): React.JSX.Element {
               sessionId={selectedSession?.sessionId}
               sending={sendMutation.isPending}
               disabled={!connection || sessions.isPending || sessions.isError || selectedSession === undefined}
+            />
+            <NativeWorkspaceOverviewCards
+              onOpenSession={(targetId) =>
+                router.push({ pathname: '/session/[sessionId]', params: { sessionId: targetId } })
+              }
+              payload={sessions.data}
             />
           </View>
         </ScrollView>

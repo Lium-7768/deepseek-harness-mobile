@@ -5,19 +5,58 @@ import json from 'highlight.js/lib/languages/json'
 import bash from 'highlight.js/lib/languages/bash'
 import python from 'highlight.js/lib/languages/python'
 import css from 'highlight.js/lib/languages/css'
+import go from 'highlight.js/lib/languages/go'
+import markdown from 'highlight.js/lib/languages/markdown'
+import ruby from 'highlight.js/lib/languages/ruby'
+import rust from 'highlight.js/lib/languages/rust'
+import sql from 'highlight.js/lib/languages/sql'
+import swift from 'highlight.js/lib/languages/swift'
 import xml from 'highlight.js/lib/languages/xml'
+import yaml from 'highlight.js/lib/languages/yaml'
 import type { AppTheme } from '@/theme'
 
-const highlighter = createLowlight({ javascript, typescript, json, bash, python, css, xml })
+const highlighter = createLowlight({
+  javascript,
+  typescript,
+  json,
+  bash,
+  python,
+  css,
+  xml,
+  yaml,
+  ruby,
+  swift,
+  rust,
+  go,
+  sql,
+  markdown,
+})
 const aliases: Record<string, string> = {
   js: 'javascript',
   jsx: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
   ts: 'typescript',
   tsx: 'typescript',
+  mts: 'typescript',
+  cts: 'typescript',
+  jsonc: 'json',
   sh: 'bash',
   shell: 'bash',
+  zsh: 'bash',
   py: 'python',
   html: 'xml',
+  htm: 'xml',
+  svg: 'xml',
+  vue: 'xml',
+  scss: 'css',
+  yml: 'yaml',
+  rb: 'ruby',
+  podspec: 'ruby',
+  rs: 'rust',
+  md: 'markdown',
+  mdx: 'markdown',
+  plist: 'xml',
 }
 
 const MAX_HIGHLIGHT_CACHE_ENTRIES = 128
@@ -95,4 +134,32 @@ export function codeTokenColor(theme: AppTheme, kind?: CodeToken['kind']): strin
     parameter: theme.colors.syntaxParameter,
   }
   return kind ? roles[kind] : theme.colors.codeForeground
+}
+
+/** Infers a highlight.js language identifier from a workspace file path or extension. */
+export function inferCodeLanguageFromPath(filePath: string): string | undefined {
+  const base = filePath.split('/').pop()?.toLowerCase() ?? ''
+  if (base === 'dockerfile' || base === 'makefile' || base.endsWith('.sh') || base.endsWith('.zsh')) return 'bash'
+  if (base === 'podfile' || base === 'gemfile') return 'ruby'
+  const dot = base.lastIndexOf('.')
+  if (dot < 0 || dot === base.length - 1) return undefined
+  const ext = base.slice(dot + 1)
+  const resolved = aliases[ext] ?? ext
+  return highlighter.registered(resolved) ? resolved : undefined
+}
+
+/** Splits a flat token stream into per-line token arrays for line-numbered code views. */
+export function splitHighlightedLines(tokens: readonly CodeToken[]): CodeToken[][] {
+  const lines: CodeToken[][] = [[]]
+  for (const token of tokens) {
+    const segments = token.text.split('\n')
+    for (let index = 0; index < segments.length; index++) {
+      if (index > 0) lines.push([])
+      const piece = segments[index] ?? ''
+      if (piece.length > 0) {
+        lines[lines.length - 1]!.push(token.kind === undefined ? { text: piece } : { text: piece, kind: token.kind })
+      }
+    }
+  }
+  return lines
 }

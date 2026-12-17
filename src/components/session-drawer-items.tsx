@@ -16,7 +16,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { DENSE_ROW_FONT_CAP } from '@/theme/text-scale'
 import type { SessionSummary } from '@/types/mobile'
 import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 export function WorkspaceItem({
   active,
@@ -91,6 +91,7 @@ export function SessionItem({
   onRename,
   selected,
   session,
+  switching = false,
 }: {
   onArchive: () => void
   onRestore: () => void
@@ -110,6 +111,7 @@ export function SessionItem({
   onRename: () => void
   selected: boolean
   session: SessionSummary
+  switching?: boolean
 }): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeSessionDrawerStyles)
@@ -122,6 +124,7 @@ export function SessionItem({
   // prompt (`Rows.tsx`: `!row.blank` gates the time and the action cluster).
   const blank = session.blank === true
   const unread = !archived && session.completionUnread === true
+  const pendingCount = !archived ? (session.pendingInteractions ?? 0) : 0
   // Three groups, not one list of eight verbs: the row's own identity actions,
   // what it produces, and the one destructive action last.
   const identityActions = [
@@ -166,7 +169,7 @@ export function SessionItem({
           android_ripple={{ borderless: false }}
           accessibilityRole="button"
           accessibilityLabel={format('drawer.openSession', { title })}
-          accessibilityState={{ selected }}
+          accessibilityState={{ busy: switching, selected }}
           delayLongPress={350}
           onLongPress={blank ? undefined : () => setMenuOpen(true)}
           onPress={onPress}
@@ -178,7 +181,15 @@ export function SessionItem({
           ]}
         >
           <View style={styles.sessionStatus}>
-            {session.running === true && !archived ? (
+            {switching ? (
+              <ActivityIndicator color={theme.colors.accent} size="small" />
+            ) : pendingCount > 0 ? (
+              <View
+                accessible
+                accessibilityLabel={format('drawer.rowPendingBadge', { count: pendingCount })}
+                style={styles.pendingDot}
+              />
+            ) : session.running === true && !archived ? (
               <NativeRunningRing />
             ) : unread ? (
               <View
@@ -199,6 +210,16 @@ export function SessionItem({
           >
             {title}
           </Text>
+          {pendingCount > 0 ? (
+            <View
+              accessibilityLabel={format('drawer.rowPendingBadge', { count: pendingCount })}
+              style={styles.pendingBadge}
+            >
+              <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} style={styles.pendingBadgeText}>
+                {format('drawer.rowPendingBadge', { count: pendingCount })}
+              </Text>
+            </View>
+          ) : null}
           {subagentsRunning > 0 && !archived ? (
             <View
               accessibilityLabel={format('drawer.subagentsRunning', { count: subagentsRunning })}

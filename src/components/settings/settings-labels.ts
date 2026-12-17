@@ -44,6 +44,7 @@ export function configurablePluginGroup(ns: string): ConfigurablePluginGroup | u
 export function presetGuideIntro(preset: { id: string }): string | undefined {
   const keys: Record<string, Parameters<typeof message>[0]> = {
     standard: 'settings.presetGuideStandard',
+    chat: 'settings.presetGuideChat',
     ptc: 'settings.presetGuidePtc',
     minimal: 'settings.presetGuideMinimal',
     cordis: 'settings.presetGuideCordis',

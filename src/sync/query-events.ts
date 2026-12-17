@@ -44,6 +44,7 @@ export function applyMobileStreamEvent(queryClient: QueryClient, event: MobileSt
     case 'question/resolved':
       if (sessionId !== undefined)
         void queryClient.invalidateQueries({ queryKey: queryKeys.sessionInteractions(sessionId) })
+      void queryClient.invalidateQueries({ predicate: (query) => isSessionListQuery(query.queryKey) })
       if (sessionId !== undefined && event.type === 'question/requested')
         void noteInteractionRequested(sessionId, 'ask', firstQuestion(event.payload))
       if (sessionId !== undefined && event.type === 'approval/requested') {

@@ -73,6 +73,7 @@ describe('session composer projections', () => {
   it('formats preset selections for the native controls', () => {
     expect(agentPresetLabel(undefined)).toBe('标准模式')
     expect(agentPresetLabel('ptc')).toBe('PTC 模式')
+    expect(agentPresetLabel('chat')).toBe('聊天模式')
     expect(agentPresetLabel('custom')).toBe('custom')
   })
 

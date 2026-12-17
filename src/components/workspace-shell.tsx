@@ -1,5 +1,6 @@
 import { NativeIcon } from '@/components/native-icon'
-import { shouldShowOfflineBar, workspaceHeaderMinHeight } from '@/components/workspace-shell-logic'
+import { tapFeedback } from '@/components/haptics'
+import { connectionBannerState, workspaceHeaderMinHeight } from '@/components/workspace-shell-logic'
 import { t as message } from '@/locale'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
@@ -7,7 +8,7 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useNavigation } from 'expo-router'
 import { useEffect, type PropsWithChildren } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -132,27 +133,46 @@ function OfflineBanner(): React.JSX.Element | null {
   const s = useThemedStyles(makeStyles)
   const theme = useAppTheme()
   const status = useMobileSyncStore((state) => state.status)
+  const syncing = useMobileSyncStore((state) => Boolean(state.syncing))
   const connection = useConnectionStore((state) => state.connection)
-  if (!shouldShowOfflineBar({ hasConnection: connection !== undefined, status })) return null
+  const mode = connectionBannerState({ hasConnection: connection !== undefined, status, syncing })
+  if (mode === 'hidden') return null
+  if (mode === 'syncing') {
+    return (
+      <View style={[s.offline, s.syncingBanner]}>
+        <ActivityIndicator color={theme.colors.accentText} size="small" />
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.syncingText}>
+          {message('connect.syncingBanner')}
+        </Text>
+      </View>
+    )
+  }
+  const isConnecting = mode === 'connecting'
   return (
     <Pressable
       android_ripple={{ borderless: false }}
       accessibilityRole="button"
       accessibilityLabel={message('conversation.reconnect')}
-      onPress={() => useMobileSyncStore.getState().restartStream()}
-      style={({ pressed }) => [s.offline, pressed && s.pressed]}
+      onPress={() => {
+        tapFeedback()
+        useMobileSyncStore.getState().restartStream()
+      }}
+      style={({ pressed }) => [s.offline, isConnecting && s.connectingBanner, pressed && s.pressed]}
     >
-      <NativeIcon name="warning-outline" size={13} color={theme.colors.warningText} />
-      <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.offlineText}>
-        {message('connect.offline')}
+      {isConnecting ? (
+        <ActivityIndicator color={theme.colors.accentText} size="small" />
+      ) : (
+        <NativeIcon name="warning-outline" size={13} color={theme.colors.warningText} />
+      )}
+      <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.offlineText, isConnecting && s.syncingText]}>
+        {isConnecting ? message('connect.reconnecting') : message('connect.offline')}
       </Text>
-      <Text maxFontSizeMultiplier={1.3} style={s.offlineAction}>
-        {message('common.reconnect')}
+      <Text maxFontSizeMultiplier={1.3} style={[s.offlineAction, isConnecting && s.connectingAction]}>
+        {isConnecting ? message('connect.tapToRetryNow') : message('common.reconnect')}
       </Text>
     </Pressable>
   )
 }
-
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
     safe: { flex: 1, backgroundColor: theme.colors.background },
@@ -166,6 +186,10 @@ const makeStyles = (theme: AppTheme) =>
     },
     offlineText: { color: theme.colors.warningText, flexShrink: 1, fontSize: 12, lineHeight: 16 },
     offlineAction: { color: theme.colors.warningText, fontSize: 12, fontWeight: '600', marginLeft: 'auto' },
+    connectingBanner: { backgroundColor: theme.colors.accentSoft },
+    syncingBanner: { backgroundColor: theme.colors.surfaceMuted },
+    syncingText: { color: theme.colors.accentText, flexShrink: 1, fontSize: 12, lineHeight: 16 },
+    connectingAction: { color: theme.colors.accentText, fontSize: 12, fontWeight: '600', marginLeft: 'auto' },
     root: { flex: 1 },
     header: { borderBottomColor: theme.colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
     // `ConversationRoot.module.css .header` pads `10px 28px 0 20px`; the phone

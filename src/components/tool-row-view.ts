@@ -45,6 +45,7 @@ export type ToolRowView =
   | { kind: 'job'; jobId: string; waiting?: boolean; body?: string }
   | { kind: 'skill'; skillName: string; body?: string }
   | { kind: 'goal'; action: string; detail?: string; body?: string }
+  | { kind: 'cua'; action: string; detail?: string; body?: string }
   | { kind: 'generic'; body?: string }
 
 /** One item of a todo list, as the call reports it. */
@@ -109,7 +110,14 @@ const READ_TOOLS = new Set(['read', 'read_file', 'file_read'])
 /** Names that identify a search call, and which argument carries its pattern. */
 const SEARCH_TOOLS: Record<string, 'pattern' | 'query'> = { grep: 'pattern', glob: 'pattern', search: 'query' }
 /** Office document tools, which each name the file they read or write. */
-const OFFICE_TOOLS = new Set(['office_render', 'office_convert', 'office_recalculate'])
+const OFFICE_TOOLS = new Set([
+  'office_render',
+  'office_convert',
+  'office_recalculate',
+  'document_render',
+  'document_convert',
+  'document_recalculate',
+])
 /** Names that identify an image read. */
 const IMAGE_TOOLS = new Set(['read_image', 'view_image', 'image'])
 
@@ -170,6 +178,10 @@ const TOOL_TITLE_KEYS: Readonly<Record<string, MessageKey>> = {
   office_render: 'tool.titleOfficeRender',
   office_convert: 'tool.titleOfficeConvert',
   office_recalculate: 'tool.titleOfficeRecalculate',
+  document_render: 'tool.titleOfficeRender',
+  document_convert: 'tool.titleOfficeConvert',
+  document_recalculate: 'tool.titleOfficeRecalculate',
+  cua: 'tool.titleCua',
   cordis_package_inspect: 'tool.titleInspect',
   cordis_runtime_inspect: 'tool.titleInspect',
   cordis_inspect: 'tool.titleInspect',
@@ -422,6 +434,11 @@ export function toolRowView(call: ToolCall): ToolRowView {
       }
   }
 
+  if (name === 'cua') {
+    const view = cuaToolRowView(record, call.output)
+    if (view !== undefined) return view
+  }
+
   if (OFFICE_TOOLS.has(name)) {
     const path = firstString(record, ['input', 'path', 'file_path'])
     if (path !== undefined) {
@@ -605,6 +622,8 @@ export function describeRow(view: ToolRowView): string | undefined {
       return view.skillName
     case 'goal':
       return view.detail === undefined ? view.action : `${view.action} · ${view.detail}`
+    case 'cua':
+      return view.detail === undefined ? view.action : `${view.action} · ${view.detail}`
     case 'code':
       if (view.description !== undefined) return view.description
       return view.language === undefined ? view.firstLine : `${view.language} · ${view.firstLine ?? ''}`
@@ -613,5 +632,77 @@ export function describeRow(view: ToolRowView): string | undefined {
     // A new kind must decide what its one line says rather than print nothing.
     default:
       return undefined
+  }
+}
+
+const CUA_METHOD_LABELS: Readonly<Record<string, string>> = {
+  getCapabilities: '检查电脑访问状态',
+  listApps: '列出应用',
+  findApps: '搜索应用',
+  getApp: '选择应用',
+  launchApp: '启动应用',
+  activate: '激活应用',
+  show: '显示窗口',
+  listWindows: '列出窗口',
+  getState: '读取窗口内容',
+  listActions: '列出元素操作',
+  getActionSchema: '查看操作参数',
+  performAction: '执行操作',
+  invoke: '执行操作',
+  mouseMove: '移动指针',
+  click: '点击',
+  doubleClick: '双击',
+  rightClick: '右键点击',
+  middleClick: '中键点击',
+  setValue: '设置值',
+  selectText: '选中文本',
+  typeText: '输入文本',
+  paste: '粘贴文本',
+  pressKey: '按键',
+  scroll: '滚动',
+  drag: '拖动',
+  screenshot: '截图',
+}
+
+function cuaToolRowView(
+  record: Record<string, unknown> | undefined,
+  body: string | undefined,
+): ToolRowView | undefined {
+  const method = firstString(record, ['method'])
+  if (method === undefined) return undefined
+  const rawParams = record?.params
+  const params =
+    rawParams !== null && typeof rawParams === 'object' && !Array.isArray(rawParams)
+      ? (rawParams as Record<string, unknown>)
+      : undefined
+  let actionKey = method
+  if (method === 'click' && params !== undefined) {
+    const button = params.mouseButton
+    const isDouble = params.clickCount === 2
+    if (button === 'right' && !isDouble) actionKey = 'rightClick'
+    else if (button === 'middle' && !isDouble) actionKey = 'middleClick'
+    else if (isDouble && button !== 'right' && button !== 'middle') actionKey = 'doubleClick'
+  }
+  const action = CUA_METHOD_LABELS[actionKey] ?? method
+  let detail: string | undefined
+  if (params !== undefined) {
+    const text = firstString(params, ['text'])
+    if (text !== undefined && (method === 'typeText' || method === 'paste' || method === 'selectText')) {
+      detail = text.length > 60 ? `${text.slice(0, 60)}…` : text
+    } else if (method === 'pressKey' || method === 'sendKeyEvent') {
+      const key = firstString(params, ['key'])
+      const mods = Array.isArray(params.modifiers)
+        ? params.modifiers.filter((item): item is string => typeof item === 'string')
+        : []
+      if (key !== undefined) detail = [...mods, key].join('+')
+    } else {
+      detail = firstString(params, ['selector', 'appName', 'bundleId', 'query', 'windowTitle'])
+    }
+  }
+  return {
+    kind: 'cua',
+    action,
+    ...(detail === undefined ? {} : { detail }),
+    ...(body ? { body } : {}),
   }
 }

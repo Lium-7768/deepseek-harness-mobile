@@ -39,4 +39,6 @@ export const status = {
   durationSeconds: '{seconds}秒',
   /** Under one second the desktop prints milliseconds, so a first turn is not `0秒`. */
   durationMilliseconds: '{milliseconds}毫秒',
+  citeTurnFailure: '引用报错到对话',
+  turnFailureCitedToast: '已将回合错误插入草稿',
 } as const

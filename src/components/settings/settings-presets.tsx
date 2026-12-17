@@ -56,7 +56,11 @@ export function PresetSettings({
           <Text selectable style={styles.presetDetailId}>
             {selectedPreset}
           </Text>
-          <Text style={styles.subtitle}>{detail.data?.description ?? message('settings.presetReadOnly')}</Text>
+          <Text style={styles.subtitle}>
+            {rosterRow?.broken !== undefined
+              ? format('settings.presetBrokenNotice', { reason: rosterRow.broken })
+              : (detail.data?.description ?? message('settings.presetReadOnly'))}
+          </Text>
         </View>
         {rosterRow === undefined || !isShippedPreset(rosterRow) ? null : (
           <>
@@ -136,6 +140,9 @@ export function PresetSettings({
                       <Text style={styles.presetDefaultTag}>{message('settings.defaultTag')}</Text>
                     ) : shipped ? (
                       <Text style={styles.presetTag}>{message('settings.shippedTag')}</Text>
+                    ) : null}
+                    {item.broken !== undefined ? (
+                      <Text style={styles.presetBrokenTag}>{message('settings.brokenTag')}</Text>
                     ) : null}
                     <Text numberOfLines={1} style={styles.presetRowId}>
                       {item.id}

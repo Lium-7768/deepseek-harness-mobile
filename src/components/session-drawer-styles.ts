@@ -193,6 +193,22 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       paddingHorizontal: 4,
     },
     subagentBadgeText: { color: theme.colors.inkMuted, fontSize: 10, lineHeight: 14 },
+    pendingDot: {
+      backgroundColor: theme.colors.warning,
+      borderRadius: theme.radius.pill,
+      height: 7,
+      width: 7,
+    },
+    pendingBadge: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.warningSoft,
+      borderRadius: theme.radius.pill,
+      justifyContent: 'center',
+      marginRight: 4,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+    },
+    pendingBadgeText: { color: theme.colors.warningText, fontSize: 10, fontWeight: '600', lineHeight: 14 },
     sessionTime: {
       ...textStyle(theme, 'label', 'tertiary'),
       fontSize: 10,

@@ -440,6 +440,14 @@ export class MobileApi {
     )
   }
 
+  /** Terminates one running or queued background job owned by a desktop session. */
+  killJob(sessionId: string, jobId: string): Promise<unknown> {
+    return this.#post<unknown>(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/jobs/${encodeURIComponent(jobId)}/kill`,
+      {},
+    )
+  }
+
   /** Lists search and fetch providers exposed by the desktop web tool seam. */
   listWebProviders(): Promise<MobileWebProvidersPayload> {
     return this.#post<MobileWebProvidersPayload>('/v1/settings/web-providers', {})
@@ -465,6 +473,11 @@ export class MobileApi {
   /** Sends a correlated response to a pending DSH interaction. */
   respondToInteraction(rpcId: string, result: unknown): Promise<unknown> {
     return this.#post('/v1/interactions/respond', { rpcId, result })
+  }
+
+  /** Holds a timed interaction deadline open while the user reviews it on mobile. */
+  holdInteraction(rpcId: string): Promise<{ held?: boolean }> {
+    return this.#post('/v1/interactions/hold', { rpcId })
   }
 
   /** Queues native text and image content in the selected desktop-owned session. */

@@ -127,6 +127,12 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
       new MobileApi(requireConnection(connection)).withSignal(signal).searchSessions(debouncedSearch),
   })
   const currentSessionId = currentSessionFromState(state)
+  const [switchingSessionId, setSwitchingSessionId] = useState<string | undefined>(undefined)
+  useEffect(() => {
+    if (switchingSessionId !== undefined && currentSessionId === switchingSessionId) {
+      setSwitchingSessionId(undefined)
+    }
+  }, [currentSessionId, switchingSessionId])
   const archivedSessionIds = useMemo(
     () => new Set(query.data?.archivedSessionIds ?? []),
     [query.data?.archivedSessionIds],
@@ -218,6 +224,8 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
       return
     }
     clearSearch()
+    tapFeedback()
+    if (sessionId !== currentSessionId) setSwitchingSessionId(sessionId)
     closeDrawer()
     if (connection !== undefined) void selectSession(connection, sessionId)
     if (sessionId !== currentSessionId) router.push({ pathname: '/session/[sessionId]', params: { sessionId } })
@@ -488,9 +496,11 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
             searchOpen={searchOpen}
           />
           <SessionDrawerList
+            allSessions={allSessions}
             archivedSessionIds={archivedSessionIds}
             collapsedWorkspaceKeys={collapsedWorkspaceKeys}
             currentSessionId={currentSessionId}
+            switchingSessionId={switchingSessionId}
             expandedWorkspaceId={expandedWorkspaceId}
             groupBy={groupBy}
             hasAnyRows={rows.length > 0}

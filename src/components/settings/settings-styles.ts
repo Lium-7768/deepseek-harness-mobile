@@ -26,6 +26,17 @@ export const makeSettingsStyles = (theme: AppTheme) =>
       paddingHorizontal: 8,
       paddingVertical: 1,
     },
+    presetBrokenTag: {
+      backgroundColor: theme.colors.dangerSoft,
+      borderRadius: theme.radius.pill,
+      color: theme.colors.danger,
+      fontSize: 11,
+      fontWeight: '500',
+      lineHeight: 17,
+      overflow: 'hidden',
+      paddingHorizontal: 8,
+      paddingVertical: 1,
+    },
     presetTag: {
       borderColor: theme.colors.settingsCardStroke,
       borderRadius: theme.radius.pill,

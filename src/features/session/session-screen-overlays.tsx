@@ -1,12 +1,13 @@
 import type { MobileApi } from '@/api/mobile-api'
 import { ComposerDockChips, type ComposerDock } from '@/components/composer-dock-chips'
-import { NativeDeliverablePreviewSheet } from '@/components/native-deliverable-preview-sheet'
+import { NativeDeliverablePreviewSheet, type PreviewFileTarget } from '@/components/native-deliverable-preview-sheet'
 import { NativeGoalBar } from '@/components/native-goal-bar'
 import { NativeGoalEditor } from '@/components/native-goal-editor'
 import { NativeInlineInteractionDock } from '@/components/native-inline-interaction-dock'
 import { NativeQueueDock } from '@/components/native-queue-dock'
 import { NativeSessionCatalogSheet } from '@/components/native-session-catalog-sheet'
 import { NativeSessionOutlineSheet } from '@/components/native-session-outline-sheet'
+import { extractTouchedSessionPaths } from '@/components/session-search-logic'
 import { NativeTodoDock } from '@/components/native-todo-dock'
 import { NativeWorkspaceFilesSheet } from '@/components/native-workspace-files-sheet'
 import { makeSessionStyles } from '@/components/session-screen-styles'
@@ -27,6 +28,7 @@ import type {
   PendingInteraction,
 } from '@/types/mobile'
 import { router } from 'expo-router'
+import { useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 export function SessionScreenSheets({
@@ -42,6 +44,8 @@ export function SessionScreenSheets({
   onClosePreview,
   onCloseWorkspaceFiles,
   onCreateGoal,
+  onInterruptSubagent,
+  onJobsChanged,
   onJumpToEntry,
   onSelectPreviewFile,
   outlineSheetOpen,
@@ -62,14 +66,20 @@ export function SessionScreenSheets({
   readonly onClosePreview: () => void
   readonly onCloseWorkspaceFiles: () => void
   readonly onCreateGoal: (objective: string) => Promise<void>
+  readonly onInterruptSubagent?: (entry: Extract<MobileSubagentEntry, { kind: 'child' }>) => void
+  readonly onJobsChanged?: () => void
   readonly onJumpToEntry: (target: { entryKey: string; invertedIndex: number }) => void
-  readonly onSelectPreviewFile: (file: { path: string; description?: string }) => void
+  readonly onSelectPreviewFile: (file: PreviewFileTarget) => void
   readonly outlineSheetOpen: boolean
-  readonly previewTargetFile: { path: string; description?: string } | undefined
+  readonly previewTargetFile: PreviewFileTarget | undefined
   readonly sessionId: string | undefined
   readonly subagents: readonly MobileSubagentEntry[]
   readonly workspaceFilesOpen: boolean
 }): React.JSX.Element {
+  const touchedPaths = useMemo(
+    () => (workspaceFilesOpen ? extractTouchedSessionPaths(invertedEntries, 10) : []),
+    [invertedEntries, workspaceFilesOpen],
+  )
   return (
     <>
       <NativeGoalEditor
@@ -82,6 +92,7 @@ export function SessionScreenSheets({
         invertedEntries={invertedEntries}
         onClose={onCloseOutline}
         onJump={onJumpToEntry}
+        onOpenFile={(path) => onSelectPreviewFile({ path })}
         open={outlineSheetOpen}
       />
       {client !== undefined && sessionId !== undefined ? (
@@ -98,6 +109,8 @@ export function SessionScreenSheets({
             onSelectPreviewFile(file)
           }}
           open={workspaceFilesOpen}
+          sessionId={sessionId}
+          touchedPaths={touchedPaths}
         />
       ) : null}
       {client !== undefined && sessionId !== undefined ? (
@@ -113,6 +126,8 @@ export function SessionScreenSheets({
         jobs={jobItems}
         sessionId={sessionId}
         onClose={onCloseCatalog}
+        onInterruptSubagent={onInterruptSubagent}
+        onJobsChanged={onJobsChanged}
         onOpenSubagent={(entry) =>
           router.push({
             pathname: '/session/[sessionId]/subagent',
@@ -137,6 +152,7 @@ export function SessionComposerDocks({
   hasTodoDock,
   interactions,
   onClearGoalEditRequest,
+  onHoldInteraction,
   onMutateGoal,
   onRespondInteraction,
   onSendOutboxContent,
@@ -169,6 +185,7 @@ export function SessionComposerDocks({
     ref: MobileGoalRef,
     objective?: string,
   ) => Promise<void>
+  readonly onHoldInteraction?: (rpcId: string) => Promise<boolean>
   readonly onRespondInteraction: (rpcId: string, result: unknown) => void
   readonly onSendOutboxContent: (content: MobilePromptContent) => Promise<unknown>
   readonly onToggleDock: (dock: ComposerDock) => void
@@ -188,6 +205,7 @@ export function SessionComposerDocks({
       {interactions.length > 0 && sessionId !== undefined ? (
         <NativeInlineInteractionDock
           interactions={interactions}
+          onHold={onHoldInteraction}
           onOpenFullScreen={() => router.push({ pathname: '/session/[sessionId]/interactions', params: { sessionId } })}
           onRespond={onRespondInteraction}
           submitting={respondingInteraction}
@@ -231,7 +249,9 @@ export function SessionComposerDocks({
             queued={queuedCount}
             todos={todos}
           />
-          {effectiveOpenDock === 'todo' && todos !== undefined ? <NativeTodoDock todos={todos} /> : null}
+          {effectiveOpenDock === 'todo' && todos !== undefined ? (
+            <NativeTodoDock sessionId={sessionId} todos={todos} />
+          ) : null}
           {effectiveOpenDock === 'goal' && goal !== undefined ? (
             <NativeGoalBar
               goal={goal}

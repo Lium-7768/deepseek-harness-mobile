@@ -3,7 +3,9 @@ import { conversationRowKey } from './conversation-flow'
 import { compactJson, parseJsonPayload, prettyJson } from '@/components/copy-variants'
 import { copyTextLabel, measureCopy } from '@/components/copy-feedback'
 import { NativeAnchoredPanel } from '@/components/native-anchored-panel'
+import { formatToolFailureCitation } from '@/components/failure-citation-logic'
 import { tapFeedback } from '@/components/haptics'
+import { useComposerDraftStore } from '@/state/composer-drafts'
 import { NativeDiffBlock } from '@/components/native-diff-block'
 import { MESSAGE_ACTION_HIT_SLOP } from '@/components/session-message-logic'
 import { NativeFlowRow } from '@/components/native-flow-row'
@@ -197,7 +199,11 @@ export function NativeToolCard({
             them; every other tool shows its result, because the arguments only repeat what
             the summary already names. */}
         {change !== undefined ? (
-          <NativeDiffBlock change={change} />
+          <NativeDiffBlock
+            change={change}
+            {...(sessionId === undefined ? {} : { draftScope: sessionId })}
+            {...(onOpenFile === undefined ? {} : { onOpenFile })}
+          />
         ) : view.kind === 'todo' ? (
           <ToolTodoList items={view.items} />
         ) : view.kind === 'question' ? (
@@ -226,20 +232,24 @@ export function NativeToolCard({
             {view.body ? (
               <ToolPayload
                 api={api}
+                exitLabel={exitLabel}
                 failed={failed}
                 label={message('tool.output')}
                 sessionId={sessionId}
                 text={view.body}
+                toolHeading={summary ?? title}
               />
             ) : null}
           </View>
         ) : view.body !== undefined ? (
           <ToolPayload
             api={api}
+            exitLabel={exitLabel}
             failed={failed}
             label={message('tool.output')}
             sessionId={sessionId}
             text={view.body}
+            toolHeading={summary ?? title}
           />
         ) : inputText ? (
           <ToolPayload label={message('tool.input')} text={inputText} />
@@ -251,15 +261,19 @@ export function NativeToolCard({
 
 function ToolPayload({
   api,
+  exitLabel,
   label,
   sessionId,
   text,
+  toolHeading,
   failed = false,
 }: {
   api?: MobileApi
+  exitLabel?: string | undefined
   label: string
   sessionId?: string
   text: string
+  toolHeading?: string | undefined
   failed?: boolean
 }): React.JSX.Element {
   const theme = useAppTheme()
@@ -363,6 +377,30 @@ function ToolPayload({
         <Text style={styles.payloadLabel}>{label}</Text>
         {copySize === undefined ? null : <Text style={styles.payloadSize}>{copySize}</Text>}
         <View style={styles.payloadActions}>
+          {failed && sessionId !== undefined ? (
+            <Pressable
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+              accessibilityLabel={message('tool.citeFailureInChat')}
+              hitSlop={MESSAGE_ACTION_HIT_SLOP}
+              onPress={() => {
+                const citation = formatToolFailureCitation({
+                  exitLabel,
+                  output: displayedText,
+                  title: toolHeading ?? label,
+                })
+                if (citation === '') return
+                const current = useComposerDraftStore.getState().drafts[sessionId] ?? ''
+                const next = current.trim() === '' ? `${citation}\n` : `${current.trimEnd()}\n\n${citation}\n`
+                useComposerDraftStore.getState().setDraft(sessionId, next)
+                tapFeedback()
+                showSnackbar(message('tool.failureCitedToast'))
+              }}
+              style={({ pressed }) => [styles.citeFailurePill, pressed && styles.payloadFoldPressed]}
+            >
+              <Text style={styles.citeFailureText}>{message('tool.citeFailureInChat')}</Text>
+            </Pressable>
+          ) : null}
           {collapsible ? (
             <Pressable
               android_ripple={{ borderless: false }}
@@ -479,6 +517,13 @@ const makeStyles = (theme: AppTheme) =>
     // its label, its size, its fold and its copy instead of three.
     payloadActions: { alignItems: 'center', flexDirection: 'row', gap: 10, marginLeft: 'auto' },
     payloadFold: { alignItems: 'center', flexDirection: 'row', gap: 2 },
+    citeFailurePill: {
+      backgroundColor: theme.colors.dangerSoft,
+      borderRadius: theme.radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    citeFailureText: { color: theme.colors.danger, fontSize: 11, fontWeight: '600', lineHeight: 15 },
     payloadFoldPressed: { opacity: 0.62 },
     spillBtn: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 5, paddingTop: 6 },
     payloadFoldText: { color: theme.colors.accent, fontSize: 12, fontWeight: '500', lineHeight: 16 },

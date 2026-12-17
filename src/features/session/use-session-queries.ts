@@ -175,6 +175,7 @@ export function useSessionQueries(
     },
   })
   return {
+    bootstrap,
     settings,
     goal,
     history,

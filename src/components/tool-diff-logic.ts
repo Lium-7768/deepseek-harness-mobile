@@ -182,3 +182,89 @@ function parseArguments(toolInput: string): Record<string, unknown> | undefined 
 function readString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
+
+/** One diff line annotated with 1-based before/after line numbers for gutter display. */
+export interface NumberedDiffLine extends DiffLine {
+  oldLine?: number
+  newLine?: number
+}
+
+/**
+ * Assigns 1-based before/after line numbers to a derived change.
+ *
+ * @param lines - Diff lines in display order.
+ * @returns Lines paired with their old and new gutter numbers.
+ */
+export function numberDiffLines(lines: readonly DiffLine[]): NumberedDiffLine[] {
+  let oldNum = 1
+  let newNum = 1
+  return lines.map((line) => {
+    if (line.kind === 'removed') {
+      const current = oldNum
+      oldNum += 1
+      return { ...line, oldLine: current }
+    }
+    if (line.kind === 'added') {
+      const current = newNum
+      newNum += 1
+      return { ...line, newLine: current }
+    }
+    const curOld = oldNum
+    const curNew = newNum
+    oldNum += 1
+    newNum += 1
+    return { ...line, oldLine: curOld, newLine: curNew }
+  })
+}
+
+/**
+ * Serializes a derived file change into a clean unified-diff snippet for clipboard copy.
+ *
+ * @param change - Derived file change.
+ * @returns Unified diff text with file header and `+/-` prefixes.
+ */
+export function formatToolChangeAsPatch(change: ToolFileChange): string {
+  const header = [`--- a/${change.path}`, `+++ b/${change.path}`]
+  const body = change.lines.map((line) => {
+    const prefix = line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : ' '
+    return `${prefix}${line.text}`
+  })
+  return [...header, ...body].join('\n')
+}
+
+/**
+ * Finds the 0-based start index of every contiguous run of added or removed lines.
+ *
+ * @param lines - Numbered diff lines in display order.
+ * @returns Ordered start indices of each changed hunk.
+ */
+export function computeDiffHunkStartIndices(lines: readonly NumberedDiffLine[]): number[] {
+  const indices: number[] = []
+  let inChangedRun = false
+  for (let i = 0; i < lines.length; i += 1) {
+    const changed = lines[i]?.kind === 'added' || lines[i]?.kind === 'removed'
+    if (changed && !inChangedRun) {
+      indices.push(i)
+      inChangedRun = true
+    } else if (!changed) {
+      inChangedRun = false
+    }
+  }
+  return indices
+}
+
+/**
+ * Filters numbered diff lines by case-insensitive substring match.
+ *
+ * @param lines - Numbered diff lines in display order.
+ * @param query - User filter string.
+ * @returns Matching lines, or the original array when the query is blank.
+ */
+export function filterNumberedDiffLines(
+  lines: readonly NumberedDiffLine[],
+  query: string,
+): readonly NumberedDiffLine[] {
+  const needle = query.trim().toLowerCase()
+  if (needle === '') return lines
+  return lines.filter((line) => line.text.toLowerCase().includes(needle))
+}

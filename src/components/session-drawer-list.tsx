@@ -1,4 +1,5 @@
 import { DrawerSearchRow } from '@/components/drawer-search'
+import { NativeDrawerAttentionStrip } from '@/components/native-drawer-attention-strip'
 import {
   workspaceReorderTarget,
   type DrawerGrouping,
@@ -23,9 +24,11 @@ type DrawerFlatItem =
   | { readonly listKind: 'row'; readonly key: string; readonly row: DrawerVisibleRow }
 
 export interface SessionDrawerListProps {
+  readonly allSessions?: readonly SessionSummary[]
   readonly archivedSessionIds: ReadonlySet<string>
   readonly collapsedWorkspaceKeys: ReadonlySet<string>
   readonly currentSessionId: string | undefined
+  readonly switchingSessionId?: string | undefined
   readonly expandedWorkspaceId: string | undefined
   readonly groupBy: DrawerGrouping
   readonly hasAnyRows: boolean
@@ -61,9 +64,11 @@ export interface SessionDrawerListProps {
 }
 
 export function SessionDrawerList({
+  allSessions = [],
   archivedSessionIds,
   collapsedWorkspaceKeys,
   currentSessionId,
+  switchingSessionId,
   expandedWorkspaceId,
   groupBy,
   hasAnyRows,
@@ -224,7 +229,8 @@ export function SessionDrawerList({
             onFork={() => onFork(row.session.sessionId)}
             onRename={() => onRenameSession(row.session)}
             session={row.session}
-            selected={row.session.sessionId === currentSessionId}
+            selected={row.session.sessionId === currentSessionId || row.session.sessionId === switchingSessionId}
+            switching={row.session.sessionId === switchingSessionId && row.session.sessionId !== currentSessionId}
             onPress={() => onOpenSession(row.session.sessionId)}
           />
         </View>
@@ -234,6 +240,7 @@ export function SessionDrawerList({
       archivedSessionIds,
       collapsedWorkspaceKeys,
       currentSessionId,
+      switchingSessionId,
       expandedWorkspaceId,
       groupBy,
       onArchive,
@@ -329,6 +336,18 @@ export function SessionDrawerList({
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       keyExtractor={keyExtractor}
+      ListHeaderComponent={
+        searchActive || allSessions.length === 0 ? null : (
+          <NativeDrawerAttentionStrip
+            archivedSessionIds={archivedSessionIds}
+            currentSessionId={currentSessionId}
+            onOpenSession={onOpenSession}
+            runningSubagents={runningSubagents}
+            sessions={allSessions}
+            workspaces={workspaces}
+          />
+        )
+      }
       ListEmptyComponent={listEmpty}
       ListFooterComponent={listFooter}
       renderItem={renderItem}

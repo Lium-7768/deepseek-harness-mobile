@@ -106,6 +106,7 @@ export function agentPresetLabel(value: string | undefined): string {
   const labels: Record<string, string> = {
     standard: message('session.modeStandard'),
     default: message('session.modeStandard'),
+    chat: message('session.modeChat'),
     ptc: message('session.modePtc'),
     minimal: message('session.modeMinimal'),
     cordis: message('session.modeCreative'),
@@ -127,8 +128,8 @@ export function agentPresetName(preset: { id: string; name?: string }): string {
   return name === undefined || name === '' || name === preset.id ? agentPresetLabel(preset.id) : name
 }
 
-/** Shipped Agent preset ids; the desktop ships exactly these four compositions. */
-const SHIPPED_PRESET_IDS = ['standard', 'ptc', 'minimal', 'cordis'] as const
+/** Shipped Agent preset ids; the desktop ships these built-in compositions. */
+const SHIPPED_PRESET_IDS = ['standard', 'chat', 'ptc', 'minimal', 'cordis'] as const
 
 /**
  * Reports whether a roster row is one of the shipped presets.
@@ -164,6 +165,7 @@ export function agentPresetDescription(preset: {
 
 function builtinPresetDescription(id: string): string | undefined {
   if (id === 'standard') return message('settings.modeStandardDetail')
+  if (id === 'chat') return message('settings.modeChatDetail')
   if (id === 'ptc') return message('settings.modePtcDetail')
   if (id === 'minimal') return message('settings.modeMinimalDetail')
   if (id === 'cordis') return message('settings.modeCreativeDetail')

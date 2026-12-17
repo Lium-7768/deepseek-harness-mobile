@@ -29,4 +29,9 @@ export const workspace = {
   pickDesktopSession: '请先选择一个桌面会话。',
   /** `{reason}` is the failure the API client reported. */
   loadFailed: '桌面工作区加载失败：{reason}',
+  attentionSectionTitle: '待处理与运行中',
+  recentSectionTitle: '最近活跃会话',
+  recentOpenSession: '继续会话：{title}',
+  recentRunningBadge: '运行中',
+  recentPendingBadge: '{count} 待审批',
 } as const

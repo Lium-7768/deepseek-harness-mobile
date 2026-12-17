@@ -18,5 +18,12 @@ export const connect = {
   passwordPlaceholder: '桌面端「手机访问」页显示的密码',
   submit: '连接',
   scanAction: '扫描配对二维码',
+  pasteFromClipboard: '从剪贴板识别地址或配对码',
+  clipboardEmpty: '剪贴板中没有可识别的桌面端地址或配对码。',
+  clipboardUrlFilled: '已填入桌面端地址',
+  clipboardCredentialsFilled: '已填入地址和访问密码',
   failed: '连接桌面端失败，请检查地址和密码。',
+  reconnecting: '正在重连桌面端…',
+  syncingBanner: '正在同步最新会话状态…',
+  tapToRetryNow: '立即重连',
 } as const

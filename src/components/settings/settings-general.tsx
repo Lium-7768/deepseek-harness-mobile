@@ -24,6 +24,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { ConfirmSheet } from '@/components/confirm-sheet'
+import { SettingsKeepAwakeRow } from '@/components/settings/settings-device-card'
 import {
   APPEARANCES,
   CenteredState,
@@ -354,6 +355,7 @@ export function GeneralSettings({
               })
             }
           />
+          <SettingsKeepAwakeRow onOpenPicker={(next) => setPicker(next)} />
           {appVersion === undefined ? null : (
             <Text style={styles.versionRow}>{format('settings.currentVersion', { version: appVersion })}</Text>
           )}

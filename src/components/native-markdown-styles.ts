@@ -42,6 +42,11 @@ export const makeNativeMarkdownStyles = (theme: AppTheme) =>
       fontSize: 12,
       paddingHorizontal: 5,
     },
+    inlineCodeInteractive: {
+      backgroundColor: theme.colors.accentSoft,
+      borderColor: theme.colors.borderStrong,
+      color: theme.colors.accentText,
+    },
     quote: {
       borderLeftColor: theme.colors.quoteBorder,
       borderLeftWidth: 2,
@@ -139,6 +144,13 @@ export const makeNativeMarkdownStyles = (theme: AppTheme) =>
     },
     tableCopySize: { color: theme.colors.inkMuted, flexShrink: 1, fontSize: 11, lineHeight: 22 },
     tableScroll: { flexGrow: 0, maxWidth: '100%' },
+    tableScrollWrap: {
+      borderColor: theme.colors.borderHairline,
+      borderRadius: theme.radius.sm,
+      borderWidth: StyleSheet.hairlineWidth,
+      overflow: 'hidden',
+      paddingHorizontal: 6,
+    },
     table: { flexDirection: 'column' },
     tableFill: { alignSelf: 'stretch' },
     tableRow: { flexDirection: 'row' },

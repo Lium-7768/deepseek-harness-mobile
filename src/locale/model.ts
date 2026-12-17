@@ -29,4 +29,5 @@ export const model = {
   /** `{name}` is the unreachable provider. */
   switchFailedTitle: '模型切换失败',
   switchFailedBody: '无法切换模型，请稍后重试。',
+  recentSection: '最近使用',
 } as const

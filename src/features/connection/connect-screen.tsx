@@ -1,5 +1,8 @@
 import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
-import { authenticateMobilePassword, mobileErrorMessage } from '@/api/mobile-api'
+import { authenticateMobilePassword, mobileErrorMessage, redeemMobilePairing } from '@/api/mobile-api'
+import { tapFeedback } from '@/components/haptics'
+import { parseConnectClipboard } from '@/features/connection/connect-clipboard-logic'
+import { showSnackbar } from '@/state/snackbar'
 import { NativeActionButton } from '@/components/native-action-button'
 import { NativeBrandMark } from '@/components/native-brand-mark'
 import { NativeIcon } from '@/components/native-icon'
@@ -47,6 +50,45 @@ export default function ConnectScreen(): React.JSX.Element {
     } finally {
       submitting.current = false
       if (!controller.signal.aborted) setSaving(false)
+    }
+  }
+  const pasteAndRecognize = async (): Promise<void> => {
+    if (submitting.current || saving) return
+    setError('')
+    try {
+      const clip = await import('expo-clipboard')
+      const raw = await clip.getStringAsync()
+      const parsed = parseConnectClipboard(raw)
+      if (parsed.kind === 'empty') {
+        setError(message('connect.clipboardEmpty'))
+        return
+      }
+      if (parsed.kind === 'url') {
+        setGatewayUrl(parsed.gatewayUrl)
+        if (parsed.password !== undefined) {
+          setPassword(parsed.password)
+          tapFeedback()
+          showSnackbar(message('connect.clipboardCredentialsFilled'))
+        } else {
+          tapFeedback()
+          showSnackbar(message('connect.clipboardUrlFilled'))
+        }
+        return
+      }
+      submitting.current = true
+      const controller = new AbortController()
+      request.current = controller
+      setSaving(true)
+      const connection = await redeemMobilePairing(parsed.payload, { signal: controller.signal })
+      if (controller.signal.aborted) return
+      await setConnection(connection)
+      router.replace('/workspace')
+    } catch (value) {
+      if (request.current?.signal.aborted) return
+      setError(mobileErrorMessage(value, message('connect.failed')))
+    } finally {
+      submitting.current = false
+      if (!request.current?.signal.aborted) setSaving(false)
     }
   }
   return (
@@ -100,16 +142,29 @@ export default function ConnectScreen(): React.JSX.Element {
             />
             {/* One ghost row for the other way in: a second full-width button spent
                 as much room as the primary action it competes with. */}
-            <Pressable
-              accessibilityRole="button"
-              android_ripple={{ borderless: false }}
-              onPress={() => router.push('/connect/scan')}
-              testID="connect-scan-button"
-              style={({ pressed }) => [styles.scanRow, pressed && styles.pressed]}
-            >
-              <NativeIcon name="apps-add-outline" size={16} color={theme.colors.accent} />
-              <Text style={styles.scanText}>{message('connect.scanAction')}</Text>
-            </Pressable>
+            <View style={styles.secondaryActions}>
+              <Pressable
+                accessibilityRole="button"
+                android_ripple={{ borderless: false }}
+                onPress={() => router.push('/connect/scan')}
+                testID="connect-scan-button"
+                style={({ pressed }) => [styles.scanRow, pressed && styles.pressed]}
+              >
+                <NativeIcon name="apps-add-outline" size={16} color={theme.colors.accent} />
+                <Text style={styles.scanText}>{message('connect.scanAction')}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                android_ripple={{ borderless: false }}
+                disabled={saving}
+                onPress={() => void pasteAndRecognize()}
+                testID="connect-paste-button"
+                style={({ pressed }) => [styles.scanRow, pressed && styles.pressed]}
+              >
+                <NativeIcon name="copy-outline" size={15} color={theme.colors.accent} />
+                <Text style={styles.scanText}>{message('connect.pasteFromClipboard')}</Text>
+              </Pressable>
+            </View>
           </View>
         </ScrollView>
       </NativeKeyboardAvoidingView>
@@ -176,7 +231,8 @@ const makeStyles = (theme: AppTheme) =>
     },
     copy: { color: theme.colors.inkMuted, fontSize: 14, lineHeight: 22 },
     form: { gap: theme.spacing.lg },
-    scanRow: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 6, minHeight: 44 },
+    secondaryActions: { alignItems: 'center', gap: 2 },
+    scanRow: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 6, minHeight: 40 },
     scanText: { color: theme.colors.accent, fontSize: 14, lineHeight: 22 },
     pressed: { opacity: 0.62 },
     field: { gap: theme.spacing.xs },

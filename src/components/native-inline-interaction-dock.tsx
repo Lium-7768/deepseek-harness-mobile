@@ -1,28 +1,39 @@
-import { questionOptionAccessibility } from '@/components/interaction-state'
+import { tapFeedback } from '@/components/haptics'
+import { approvalIntentOf, questionOptionAccessibility, type ApprovalIntentView } from '@/components/interaction-state'
 import { NativeActionButton } from '@/components/native-action-button'
 import { NativeIcon } from '@/components/native-icon'
 import { usesStackedFields } from '@/components/native-layout'
 import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
+import { MONOSPACE_FONT } from '@/theme/platform'
 import type {
   DshQuestion,
   PendingApprovalInteraction,
   PendingInteraction,
   PendingQuestionInteraction,
 } from '@/types/mobile'
-import { memo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
 
 type AnswerDraft = Record<string, { selected: string[]; custom: string }>
 
+const HIGH_RISK_PATTERN =
+  /\b(rm\s+-[rf]+|sudo\b|git\s+(?:push\s+--force|reset\s+--hard|clean\s+-fd)|chmod\s+777|mkfs|dd\s+if=|drop\s+table)/i
+
+export function isHighRiskApprovalReason(toolName: string, reason?: string): boolean {
+  return HIGH_RISK_PATTERN.test(toolName) || (reason !== undefined && HIGH_RISK_PATTERN.test(reason))
+}
+
 export const NativeInlineInteractionDock = memo(function NativeInlineInteractionDock({
   interactions,
+  onHold,
   onOpenFullScreen,
   onRespond,
   submitting,
 }: {
   interactions: readonly PendingInteraction[]
+  onHold?: (rpcId: string) => Promise<boolean>
   onOpenFullScreen: () => void
   onRespond: (rpcId: string, result: unknown) => void
   submitting: boolean
@@ -34,10 +45,19 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
   if (!head) return null
 
   const isApproval = head.type === 'approval/requested'
-  const kicker = isApproval ? message('interactions.permissionRequest') : message('interactions.question')
+  const approvalIntent = isApproval ? undefined : approvalIntentOf(head.payload.questions)
+  const kicker = isApproval
+    ? message('interactions.permissionRequest')
+    : approvalIntent !== undefined
+      ? approvalIntent.subject?.name
+        ? `${message('interactions.approvalTitle')} · ${approvalIntent.subject.name}`
+        : message('interactions.approvalTitle')
+      : message('interactions.question')
   const summaryTitle = isApproval
     ? head.payload.toolName
-    : (head.payload.questions[0]?.question ?? message('interactions.question'))
+    : approvalIntent !== undefined
+      ? approvalIntent.title
+      : (head.payload.questions[0]?.question ?? message('interactions.question'))
 
   return (
     <View style={s.dock}>
@@ -48,7 +68,7 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
           style={({ pressed }) => [s.headerTitleRow, pressed && s.pressed]}
         >
           <NativeIcon
-            name={isApproval ? 'shield-outline' : 'new-chat-outline'}
+            name={isApproval || approvalIntent !== undefined ? 'shield-outline' : 'new-chat-outline'}
             size={15}
             color={theme.colors.warningText}
           />
@@ -86,10 +106,16 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
         </View>
       </View>
       {collapsed ? null : isApproval ? (
-        <InlineApprovalBody interaction={head} onRespond={onRespond} submitting={submitting} />
+        <InlineApprovalBody
+          interaction={head}
+          onOpenFullScreen={onOpenFullScreen}
+          onRespond={onRespond}
+          submitting={submitting}
+        />
       ) : (
         <InlineQuestionBody
           interaction={head}
+          onHold={onHold}
           onOpenFullScreen={onOpenFullScreen}
           onRespond={onRespond}
           submitting={submitting}
@@ -101,19 +127,24 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
 
 function InlineApprovalBody({
   interaction,
+  onOpenFullScreen,
   onRespond,
   submitting,
 }: {
   interaction: PendingApprovalInteraction
+  onOpenFullScreen: () => void
   onRespond: (rpcId: string, result: unknown) => void
   submitting: boolean
 }): React.JSX.Element {
+  const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
   const { width, fontScale } = useWindowDimensions()
   const stack = usesStackedFields(width, fontScale)
   const { payload } = interaction
   const reason = payload.reason ?? message('interactions.permissionIntro')
+  const highRisk = isHighRiskApprovalReason(payload.toolName, payload.reason)
   const answer = (outcome: 'allowed-once' | 'rejected') => {
+    tapFeedback()
     onRespond(interaction.rpcId, {
       ok: true,
       value: {
@@ -125,12 +156,29 @@ function InlineApprovalBody({
   }
   return (
     <View style={s.body}>
-      <Text numberOfLines={2} style={s.title}>
-        {payload.toolName}
-      </Text>
-      <Text numberOfLines={3} style={s.detail}>
-        {reason}
-      </Text>
+      <View style={s.toolMetaRow}>
+        <View style={s.toolChip}>
+          <NativeIcon color={theme.colors.inkMuted} name="code-outline" size={13} />
+          <Text numberOfLines={1} style={s.toolChipText}>
+            {payload.toolName}
+          </Text>
+        </View>
+        {highRisk ? (
+          <View style={s.riskBadge}>
+            <NativeIcon color={theme.colors.danger} name="warning-triangle-outline" size={12} />
+            <Text style={s.riskBadgeText}>{message('interactions.inlineHighRisk')}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onOpenFullScreen}
+        style={({ pressed }) => [s.commandBox, highRisk && s.commandBoxRisk, pressed && s.pressed]}
+      >
+        <Text numberOfLines={4} style={payload.reason ? s.commandText : s.detail}>
+          {reason}
+        </Text>
+      </Pressable>
       <View style={[s.btnRow, stack && s.btnRowStack]}>
         <NativeActionButton
           disabled={submitting}
@@ -152,13 +200,149 @@ function InlineApprovalBody({
   )
 }
 
+function InlineApprovalIntentBody({
+  approval,
+  interaction,
+  onHold,
+  onOpenFullScreen,
+  onRespond,
+  submitting,
+}: {
+  approval: ApprovalIntentView
+  interaction: PendingQuestionInteraction
+  onHold?: (rpcId: string) => Promise<boolean>
+  onOpenFullScreen: () => void
+  onRespond: (rpcId: string, result: unknown) => void
+  submitting: boolean
+}): React.JSX.Element {
+  const theme = useAppTheme()
+  const s = useThemedStyles(makeStyles)
+  const { width, fontScale } = useWindowDimensions()
+  const stack = usesStackedFields(width, fontScale)
+  const [remember, setRemember] = useState(false)
+  const [held, setHeld] = useState(false)
+
+  useEffect(() => {
+    if (interaction.payload.timeoutId === undefined || onHold === undefined || held) return
+    let active = true
+    void onHold(interaction.rpcId).then((ok) => {
+      if (active && ok) setHeld(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [held, interaction.payload.timeoutId, interaction.rpcId, onHold])
+
+  const sendVerdict = (allow: boolean) => {
+    tapFeedback()
+    const selected = allow
+      ? remember && approval.remember !== undefined
+        ? approval.remember.approve
+        : approval.approveValue
+      : remember && approval.remember !== undefined
+        ? approval.remember.reject
+        : approval.rejectValue
+    onRespond(interaction.rpcId, {
+      ok: true,
+      value: { sessionId: interaction.sessionId, answer: { answers: [{ id: approval.id, selected: [selected] }] } },
+    })
+  }
+
+  return (
+    <View style={s.body}>
+      <Text numberOfLines={2} style={s.title}>
+        {approval.title}
+      </Text>
+      {approval.detail !== undefined ? (
+        <Pressable accessibilityRole="button" onPress={onOpenFullScreen}>
+          <Text numberOfLines={3} style={s.detail}>
+            {approval.detail}
+          </Text>
+        </Pressable>
+      ) : null}
+      {approval.isCuaAppAccess || interaction.payload.timeoutId !== undefined ? (
+        <View style={s.toolMetaRow}>
+          {approval.isCuaAppAccess ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onOpenFullScreen}
+              style={({ pressed }) => [s.inlineMetaBtn, pressed && s.pressed]}
+            >
+              <NativeIcon color={theme.colors.warningText} name="warning-outline" size={13} />
+              <Text style={s.inlineWarnText}>{message('interactions.approvalRisks')}</Text>
+            </Pressable>
+          ) : null}
+          {interaction.payload.timeoutId !== undefined ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={held || onHold === undefined}
+              onPress={() => {
+                if (onHold !== undefined) {
+                  void onHold(interaction.rpcId).then((ok) => {
+                    if (ok) setHeld(true)
+                  })
+                }
+              }}
+              style={({ pressed }) => [s.inlineMetaBtn, pressed && s.pressed]}
+            >
+              <NativeIcon
+                color={held ? theme.colors.accent : theme.colors.inkTertiary}
+                name="clock-outline"
+                size={13}
+              />
+              <Text style={[s.inlineMetaText, held && s.optionTextActive]}>
+                {held ? message('interactions.approvalHeld') : message('interactions.approvalHold')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {approval.remember !== undefined ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: remember, disabled: submitting }}
+          disabled={submitting}
+          onPress={() => setRemember((prev) => !prev)}
+          style={({ pressed }) => [s.customLink, pressed && s.pressed]}
+        >
+          <NativeIcon
+            color={remember ? theme.colors.accent : theme.colors.inkTertiary}
+            name={remember ? 'check-outline' : 'plus-outline'}
+            size={14}
+          />
+          <Text style={s.rememberLabel}>{message('interactions.approvalRemember')}</Text>
+        </Pressable>
+      ) : null}
+      <View style={[s.btnRow, stack && s.btnRowStack]}>
+        <NativeActionButton
+          disabled={submitting}
+          icon="close-outline"
+          label={approval.rejectLabel}
+          onPress={() => sendVerdict(false)}
+          style={[s.btn, stack && s.btnStack]}
+          variant="danger"
+        />
+        <NativeActionButton
+          disabled={submitting}
+          icon="check-outline"
+          label={approval.approveLabel}
+          onPress={() => sendVerdict(true)}
+          style={[s.btn, stack && s.btnStack]}
+        />
+      </View>
+    </View>
+  )
+}
+
 function InlineQuestionBody({
   interaction,
+  onHold,
   onOpenFullScreen,
   onRespond,
   submitting,
 }: {
   interaction: PendingQuestionInteraction
+  onHold?: (rpcId: string) => Promise<boolean>
   onOpenFullScreen: () => void
   onRespond: (rpcId: string, result: unknown) => void
   submitting: boolean
@@ -168,6 +352,19 @@ function InlineQuestionBody({
   const [draft, setDraft] = useState<AnswerDraft>({})
   const [customOpen, setCustomOpen] = useState<Record<string, boolean>>({})
   const questions = interaction.payload.questions
+  const approval = approvalIntentOf(questions)
+  if (approval !== undefined) {
+    return (
+      <InlineApprovalIntentBody
+        approval={approval}
+        interaction={interaction}
+        onHold={onHold}
+        onOpenFullScreen={onOpenFullScreen}
+        onRespond={onRespond}
+        submitting={submitting}
+      />
+    )
+  }
   const isPlanReview = questions.length === 1 && questions[0]?.intent?.kind === 'plan-review'
 
   if (isPlanReview && questions[0]) {
@@ -351,6 +548,50 @@ const makeStyles = (theme: AppTheme) =>
     body: { gap: 8, padding: 12 },
     title: { color: theme.colors.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
     detail: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 18 },
+    toolMetaRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    toolChip: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.surfaceMuted,
+      borderRadius: theme.radius.sm,
+      flexDirection: 'row',
+      gap: 5,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    toolChipText: {
+      color: theme.colors.ink,
+      fontFamily: MONOSPACE_FONT,
+      fontSize: 12,
+      fontWeight: '600',
+      lineHeight: 16,
+    },
+    riskBadge: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.dangerSoft,
+      borderRadius: theme.radius.pill,
+      flexDirection: 'row',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    riskBadgeText: { color: theme.colors.danger, fontSize: 11, fontWeight: '600', lineHeight: 15 },
+    commandBox: {
+      backgroundColor: theme.colors.codeBackground,
+      borderColor: theme.colors.borderHairline,
+      borderRadius: theme.radius.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+    },
+    commandBoxRisk: {
+      borderColor: theme.colors.danger,
+    },
+    commandText: {
+      color: theme.colors.codeForeground,
+      fontFamily: MONOSPACE_FONT,
+      fontSize: 12,
+      lineHeight: 18,
+    },
     planPreview: {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.md,
@@ -385,5 +626,9 @@ const makeStyles = (theme: AppTheme) =>
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
+    inlineMetaBtn: { alignItems: 'center', flexDirection: 'row', gap: 4, paddingVertical: 2 },
+    inlineMetaText: { color: theme.colors.inkTertiary, fontSize: 12, fontWeight: '500' },
+    inlineWarnText: { color: theme.colors.warningText, fontSize: 12, fontWeight: '500' },
+    rememberLabel: { color: theme.colors.ink, fontSize: 13 },
     pressed: { opacity: 0.65 },
   })

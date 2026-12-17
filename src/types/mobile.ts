@@ -84,6 +84,8 @@ export interface SessionSummary {
   completionFailed?: boolean
   /** Sequence number of a failed or truncated turn eligible for empty-content continuation. */
   continuationSeq?: number | null
+  /** Number of pending tool approvals or user questions awaiting response in this session. */
+  pendingInteractions?: number
   [key: string]: unknown
 }
 
@@ -250,6 +252,19 @@ export interface DshQuestionOption {
   description?: string
 }
 
+export interface DshQuestionIntent {
+  kind?: string
+  approve?: string
+  reject?: string
+  remember?: { approve: string; reject: string }
+  subject?: { name: string; icon?: string }
+  display?: {
+    question: Record<string, string>
+    detail?: Record<string, string>
+    approve?: Record<string, string>
+  }
+}
+
 export interface DshQuestion {
   id: string
   question: string
@@ -257,7 +272,7 @@ export interface DshQuestion {
   header?: string
   options?: DshQuestionOption[]
   multiSelect?: boolean
-  intent?: { kind?: string; approve?: string }
+  intent?: DshQuestionIntent
 }
 
 export interface PendingApprovalInteraction {
@@ -283,6 +298,7 @@ export interface PendingQuestionInteraction {
   payload: {
     type: 'question/requested'
     sessionId: string
+    timeoutId?: string
     questions: DshQuestion[]
   }
 }

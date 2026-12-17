@@ -11,4 +11,8 @@ export const todo = {
   statusCompleted: '已完成',
   statusInProgress: '进行中',
   statusPending: '待处理',
+  citeIncomplete: '引用未完成项',
+  citedToast: '已将未完成任务插入草稿',
+  copiedToast: '已复制任务内容',
+  citationHeader: '待继续完成的任务：',
 } as const

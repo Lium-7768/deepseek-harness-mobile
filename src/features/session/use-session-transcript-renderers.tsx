@@ -1,7 +1,9 @@
 import type { MobileApi } from '@/api/mobile-api'
 import { conversationRowKey } from '@/components/conversation-flow'
 import { tapFeedback } from '@/components/haptics'
+import { parseWorkspaceInlineCodePath } from '@/components/markdown-inline-path'
 import { formatQuoteText } from '@/components/markdown-quote'
+import type { PreviewFileTarget } from '@/components/native-deliverable-preview-sheet'
 import { NativeDeliverablesRow } from '@/components/native-deliverables-row'
 import { NativeProcessGroup } from '@/components/native-process-group'
 import { NativeTurnGroup } from '@/components/native-turn-group'
@@ -32,7 +34,7 @@ export function useSessionTranscriptRenderers({
   readonly branchFromMessage: (seq: number) => void
   readonly client: MobileApi | undefined
   readonly highlightedEntryKey: string | undefined
-  readonly onOpenPreviewFile: (file: { path: string; description?: string }) => void
+  readonly onOpenPreviewFile: (file: PreviewFileTarget) => void
   readonly searchHighlightStyle: StyleProp<ViewStyle>
   readonly sessionId: string | undefined
   readonly settledReasoningPreview: boolean
@@ -82,7 +84,16 @@ export function useSessionTranscriptRenderers({
           event={getEvent(row.sourceSeq)}
           item={row}
           onBranch={branchFromMessage}
-          onOpenFile={(filePath) => onOpenPreviewFile({ path: filePath })}
+          onOpenFile={(filePath) => {
+            const parsed = parseWorkspaceInlineCodePath(filePath)
+            if (parsed !== undefined) {
+              onOpenPreviewFile(
+                parsed.line === undefined ? { path: parsed.path } : { path: parsed.path, line: parsed.line },
+              )
+            } else {
+              onOpenPreviewFile({ path: filePath.replace(/:\d+(?::\d+)?$/, '') })
+            }
+          }}
           onOpenSession={(targetId) =>
             router.push({ pathname: '/session/[sessionId]', params: { sessionId: targetId } })
           }

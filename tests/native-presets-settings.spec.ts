@@ -73,7 +73,9 @@ describe('PresetSettings desktop alignment', () => {
       authorable: false,
       presets: [
         { id: 'standard', isDefault: false },
+        { id: 'chat', isDefault: false },
         { id: 'ptc', isDefault: true },
+        { id: 'broken-mode', broken: 'missing provider' },
         { id: 'team-helper', name: '团队助手', description: '自定义', isDefault: false },
       ],
     } as never)
@@ -87,6 +89,9 @@ describe('PresetSettings desktop alignment', () => {
     expect(copy).toContain('内置')
     expect(copy).toContain('自定义模式')
     expect(copy).toContain('standard')
+    expect(copy).toContain('聊天模式')
+    expect(copy).toContain('加载失败')
+    expect(copy).toContain('missing provider')
     expect(copy).toContain('team-helper')
   })
 

@@ -308,6 +308,39 @@ describe('desktop parity for code descriptions, shell exits, and exact tool titl
     expect(toolTitleKey('list_subagent_models')).toBe('tool.titleListModels')
     expect(toolTitleKey('schedule_create')).toBe('tool.titleCreateSchedule')
     expect(toolTitleKey('office_render')).toBe('tool.titleOfficeRender')
+    expect(toolTitleKey('document_render')).toBe('tool.titleOfficeRender')
+    expect(toolTitleKey('document_convert')).toBe('tool.titleOfficeConvert')
+    expect(toolTitleKey('document_recalculate')).toBe('tool.titleOfficeRecalculate')
+    expect(toolTitleKey('cua')).toBe('tool.titleCua')
     expect(toolTitleKey('unknown_custom_tool')).toBeUndefined()
+  })
+})
+
+describe('document and cua tool rows', () => {
+  it('recognizes document_* tools alongside office_*', () => {
+    const view = toolRowView(call('document_convert', { input: '/a/deck.pptx', format: 'pdf' }))
+    expect(view).toMatchObject({ kind: 'office', path: '/a/deck.pptx', format: 'pdf' })
+    expect(describeRow(view)).toBe('/a/deck.pptx → pdf')
+
+    expect(toolRowView(call('document_render', { input: '/a/sheet.xlsx' }))).toMatchObject({
+      kind: 'office',
+      path: '/a/sheet.xlsx',
+    })
+    expect(toolRowView(call('document_recalculate', { path: '/a/book.xlsx' }))).toMatchObject({
+      kind: 'office',
+      path: '/a/book.xlsx',
+    })
+  })
+
+  it('summarizes cua actions and details', () => {
+    const typed = toolRowView(call('cua', { method: 'typeText', params: { text: 'hello world' } }))
+    expect(typed).toMatchObject({ kind: 'cua', action: '输入文本', detail: 'hello world' })
+    expect(describeRow(typed)).toBe('输入文本 · hello world')
+
+    const keyed = toolRowView(call('cua', { method: 'pressKey', params: { modifiers: ['Cmd'], key: 'c' } }))
+    expect(describeRow(keyed)).toBe('按键 · Cmd+c')
+
+    const rclick = toolRowView(call('cua', { method: 'click', params: { mouseButton: 'right', clickCount: 1 } }))
+    expect(describeRow(rclick)).toBe('右键点击')
   })
 })

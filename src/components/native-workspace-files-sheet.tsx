@@ -1,13 +1,18 @@
 import { FlashList } from '@shopify/flash-list'
+import { tapFeedback } from '@/components/haptics'
 import { formatFileMention } from '@/components/mention-logic'
 import { buildBreadcrumbSegments } from '@/components/workspace-files-logic'
 import { NativeIcon } from '@/components/native-icon'
 import { t as message } from '@/locale'
+import { useRecentWorkspaceFilesStore } from '@/state/recent-workspace-files'
+import { showSnackbar } from '@/state/snackbar'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileReferenceFileCandidate, MobileReferencePayload } from '@/types/mobile'
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+
+const EMPTY_PATHS: readonly string[] = []
 
 export function NativeWorkspaceFilesSheet({
   lookup,
@@ -15,12 +20,16 @@ export function NativeWorkspaceFilesSheet({
   onInsertMention,
   onPreviewFile,
   open,
+  sessionId,
+  touchedPaths = EMPTY_PATHS,
 }: {
   lookup: (query: string, signal: AbortSignal) => Promise<MobileReferencePayload>
   onClose: () => void
   onInsertMention: (mention: string) => void
   onPreviewFile: (file: { path: string; description?: string }) => void
   open: boolean
+  sessionId?: string | undefined
+  touchedPaths?: readonly string[] | undefined
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
@@ -28,6 +37,22 @@ export function NativeWorkspaceFilesSheet({
   const [filterText, setFilterText] = useState('')
   const [loading, setLoading] = useState(false)
   const [items, setItems] = useState<MobileReferenceFileCandidate[]>([])
+  const recentBySession = useRecentWorkspaceFilesStore((state) =>
+    sessionId ? (state.bySession[sessionId] ?? EMPTY_PATHS) : EMPTY_PATHS,
+  )
+
+  const quickPaths = useMemo(() => {
+    const seen = new Set<string>()
+    const merged: string[] = []
+    for (const candidate of [...recentBySession, ...touchedPaths]) {
+      const clean = candidate.trim()
+      if (!clean || seen.has(clean)) continue
+      seen.add(clean)
+      merged.push(clean)
+      if (merged.length >= 10) break
+    }
+    return merged
+  }, [recentBySession, touchedPaths])
 
   const effectiveQuery = filterText.trim() !== '' ? filterText.trim() : dirPrefix
 
@@ -63,6 +88,16 @@ export function NativeWorkspaceFilesSheet({
 
   if (!open) return null
 
+  const copyPath = (path: string): void => {
+    void import('expo-clipboard')
+      .then((clip) => clip.setStringAsync(path))
+      .then(() => {
+        tapFeedback()
+        showSnackbar(message('conversation.workspaceFilesPathCopied'))
+      })
+      .catch(() => undefined)
+  }
+
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={open}>
       <View style={s.root}>
@@ -92,6 +127,49 @@ export function NativeWorkspaceFilesSheet({
           />
           {loading ? <ActivityIndicator size="small" color={theme.colors.accent} /> : null}
         </View>
+        {filterText.trim() === '' && quickPaths.length > 0 ? (
+          <View style={s.quickWrap}>
+            <Text style={s.quickHeading}>{message('conversation.workspaceFilesRecentSection')}</Text>
+            <ScrollView contentContainerStyle={s.quickRow} horizontal showsHorizontalScrollIndicator={false}>
+              {quickPaths.map((qPath) => {
+                const base = qPath.split('/').pop() ?? qPath
+                return (
+                  <View key={`quick:${qPath}`} style={s.quickPill}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onLongPress={() => copyPath(qPath)}
+                      onPress={() => onPreviewFile({ path: qPath })}
+                      style={({ pressed }) => [s.quickPillMain, pressed && s.pressed]}
+                    >
+                      <NativeIcon color={theme.colors.accentText} name="deliver-doc" size={13} />
+                      <Text numberOfLines={1} style={s.quickPillText}>
+                        {base}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityLabel={message('conversation.workspaceFilesInsert')}
+                      accessibilityRole="button"
+                      hitSlop={6}
+                      onPress={() => {
+                        const mention = formatFileMention(qPath, 'file', false)
+                        if (mention !== undefined) {
+                          if (sessionId) {
+                            useRecentWorkspaceFilesStore.getState().recordRecentFile(sessionId, qPath)
+                          }
+                          onInsertMention(mention)
+                          onClose()
+                        }
+                      }}
+                      style={({ pressed }) => [s.quickInsertBtn, pressed && s.pressed]}
+                    >
+                      <NativeIcon color={theme.colors.accent} name="plus-outline" size={13} />
+                    </Pressable>
+                  </View>
+                )
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
         {filterText.trim() === '' ? (
           <View style={s.crumbWrap}>
             <ScrollView contentContainerStyle={s.crumbRow} horizontal showsHorizontalScrollIndicator={false}>
@@ -132,11 +210,16 @@ export function NativeWorkspaceFilesSheet({
               <View style={s.rowWrap}>
                 <Pressable
                   accessibilityRole="button"
+                  delayLongPress={320}
+                  onLongPress={() => copyPath(item.path)}
                   onPress={() => {
                     if (isDir) {
                       setFilterText('')
                       setDirPrefix(item.path.endsWith('/') ? item.path : `${item.path}/`)
                     } else {
+                      if (sessionId) {
+                        useRecentWorkspaceFilesStore.getState().recordRecentFile(sessionId, item.path)
+                      }
                       onPreviewFile({ path: item.path })
                     }
                   }}
@@ -165,6 +248,9 @@ export function NativeWorkspaceFilesSheet({
                   onPress={() => {
                     const mention = formatFileMention(item.path, item.kind, false)
                     if (mention !== undefined) {
+                      if (!isDir && sessionId) {
+                        useRecentWorkspaceFilesStore.getState().recordRecentFile(sessionId, item.path)
+                      }
                       onInsertMention(mention)
                       onClose()
                     }
@@ -208,6 +294,29 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 8,
     },
     searchInput: { color: theme.colors.ink, flex: 1, fontSize: 14, lineHeight: 20, paddingVertical: 2 },
+    quickWrap: { gap: 6, marginTop: 10 },
+    quickHeading: {
+      color: theme.colors.inkTertiary,
+      fontSize: 11,
+      fontWeight: '600',
+      lineHeight: 15,
+      paddingHorizontal: 16,
+    },
+    quickRow: { alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+    quickPill: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.surfaceMuted,
+      borderColor: theme.colors.border,
+      borderRadius: theme.radius.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      paddingLeft: 10,
+      paddingRight: 6,
+      paddingVertical: 4,
+    },
+    quickPillMain: { alignItems: 'center', flexDirection: 'row', gap: 5, maxWidth: 160 },
+    quickPillText: { color: theme.colors.ink, fontSize: 12, fontWeight: '500', lineHeight: 16 },
+    quickInsertBtn: { alignItems: 'center', height: 22, justifyContent: 'center', marginLeft: 4, width: 22 },
     crumbWrap: {
       borderBottomColor: theme.colors.borderHairline,
       borderBottomWidth: StyleSheet.hairlineWidth,

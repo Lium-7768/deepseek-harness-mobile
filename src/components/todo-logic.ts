@@ -63,3 +63,31 @@ export function todoStatusLabel(status: TodoItem['status']): string {
   if (status === 'completed') return message('todo.statusCompleted')
   return status === 'in_progress' ? message('todo.statusInProgress') : message('todo.statusPending')
 }
+
+/**
+ * Computes the completion fraction `[0, 1]` for the progress bar.
+ *
+ * @param todos - Validated task list.
+ * @returns Completion fraction in `[0, 1]`.
+ */
+export function todoCompletionRatio(todos: readonly TodoItem[]): number {
+  if (todos.length === 0) return 0
+  const done = todos.filter((todo) => todo.status === 'completed').length
+  return Math.min(1, Math.max(0, done / todos.length))
+}
+
+/**
+ * Formats remaining (`in_progress` and `pending`) tasks as a Markdown checklist citation.
+ *
+ * @param todos - Validated task list.
+ * @returns Checklist citation string, or `""` when every task is already completed.
+ */
+export function formatIncompleteTodosCitation(todos: readonly TodoItem[]): string {
+  const remaining = todos.filter((todo) => todo.status !== 'completed')
+  if (remaining.length === 0) return ''
+  const lines = remaining.map((todo) => {
+    const prefix = todo.status === 'in_progress' ? `- [ ] (${message('todo.statusInProgress')})` : '- [ ]'
+    return `${prefix} ${todo.content.trim()}`
+  })
+  return `${message('todo.citationHeader')}\n${lines.join('\n')}`
+}

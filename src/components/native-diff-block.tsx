@@ -1,57 +1,120 @@
-import type { ToolFileChange } from '@/components/tool-diff-logic'
-import { format } from '@/locale'
+import { tapFeedback } from '@/components/haptics'
+import { NativeDiffPreviewSheet } from '@/components/native-diff-preview-sheet'
+import { NativeIcon } from '@/components/native-icon'
+import { numberDiffLines, type ToolFileChange } from '@/components/tool-diff-logic'
+import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
-import { useThemedStyles } from '@/theme/hooks'
-import { FIXED_GEOMETRY_FONT_CAP } from '@/theme/text-scale'
+import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { MONOSPACE_FONT } from '@/theme/platform'
-import { StyleSheet, Text, View } from 'react-native'
+import { FIXED_GEOMETRY_FONT_CAP } from '@/theme/text-scale'
+import { useMemo, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
-/** Lines drawn before the change is cut off; the card scrolls rather than growing without bound. */
+/** Lines drawn before the change is cut off; tapping expand opens the full diff sheet. */
 const MAX_RENDERED_LINES = 160
 
-/**
- * Draws one derived file change as the desktop's diff card does: removed lines
- * in the error tint, added lines in the success tint, each with a 3px gutter bar
- * and a leading sign, and unchanged lines with no tint.
- *
- * @param props.change - The change derived from the tool call's arguments.
- * @returns The change's path, its line counts, and its lines.
- */
-export function NativeDiffBlock({ change }: { change: ToolFileChange }): React.JSX.Element {
+export function NativeDiffBlock({
+  change,
+  draftScope,
+  onOpenFile,
+}: {
+  change: ToolFileChange
+  draftScope?: string
+  onOpenFile?: (path: string) => void
+}): React.JSX.Element {
+  const theme = useAppTheme()
   const styles = useThemedStyles(makeStyles)
-  const shown = change.lines.slice(0, MAX_RENDERED_LINES)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const numbered = useMemo(() => numberDiffLines(change.lines), [change.lines])
+  const shown = numbered.slice(0, MAX_RENDERED_LINES)
+  const truncated = numbered.length > shown.length
+
   return (
     <View style={styles.root}>
       <View style={styles.head}>
-        <Text maxFontSizeMultiplier={FIXED_GEOMETRY_FONT_CAP} numberOfLines={1} selectable style={styles.path}>
-          {change.path}
-        </Text>
-        <Text style={styles.stat}>{format('tool.diffStat', { added: change.added, removed: change.removed })}</Text>
-      </View>
-      <View style={styles.body}>
-        {shown.map((line, index) => (
-          <View
-            key={index}
-            style={[
-              styles.line,
-              line.kind === 'added' ? styles.addedLine : line.kind === 'removed' ? styles.removedLine : null,
-            ]}
+        {onOpenFile ? (
+          <Pressable
+            accessibilityLabel={`${message('tool.openFilePreview')} ${change.path}`}
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => {
+              tapFeedback()
+              onOpenFile(change.path)
+            }}
+            style={({ pressed }) => [styles.pathButton, pressed && styles.pressed]}
           >
             <Text
-              selectable
-              style={[
-                styles.text,
-                line.kind === 'added' ? styles.addedText : line.kind === 'removed' ? styles.removedText : null,
-              ]}
+              maxFontSizeMultiplier={FIXED_GEOMETRY_FONT_CAP}
+              numberOfLines={1}
+              style={[styles.path, styles.pathInteractive]}
             >
-              {(line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  ') + line.text}
+              {change.path}
             </Text>
-          </View>
-        ))}
-        {change.lines.length > shown.length ? (
-          <Text style={styles.more}>{format('tool.diffTruncated', { shown: shown.length })}</Text>
-        ) : null}
+          </Pressable>
+        ) : (
+          <Text maxFontSizeMultiplier={FIXED_GEOMETRY_FONT_CAP} numberOfLines={1} selectable style={styles.path}>
+            {change.path}
+          </Text>
+        )}
+        <Text style={styles.stat}>{format('tool.diffStat', { added: change.added, removed: change.removed })}</Text>
+        <Pressable
+          accessibilityLabel={message('tool.diffExpand')}
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => {
+            tapFeedback()
+            setSheetOpen(true)
+          }}
+          style={({ pressed }) => [styles.expandBtn, pressed && styles.pressed]}
+        >
+          <NativeIcon name="chevrons-up-down-outline" size={13} color={theme.colors.inkTertiary} />
+        </Pressable>
       </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator style={styles.scrollWrap}>
+        <View style={styles.body}>
+          {shown.map((line, index) => {
+            const isAdded = line.kind === 'added'
+            const isRemoved = line.kind === 'removed'
+            const gutterNum = String(line.newLine ?? line.oldLine ?? index + 1)
+            return (
+              <View
+                key={index}
+                style={[styles.line, isAdded ? styles.addedLine : isRemoved ? styles.removedLine : null]}
+              >
+                <Text maxFontSizeMultiplier={FIXED_GEOMETRY_FONT_CAP} style={styles.gutter}>
+                  {gutterNum}
+                </Text>
+                <Text
+                  selectable
+                  style={[styles.text, isAdded ? styles.addedText : isRemoved ? styles.removedText : null]}
+                >
+                  {(isAdded ? '+ ' : isRemoved ? '- ' : '  ') + line.text}
+                </Text>
+              </View>
+            )
+          })}
+        </View>
+      </ScrollView>
+      {truncated ? (
+        <Pressable
+          accessibilityLabel={message('tool.diffExpand')}
+          accessibilityRole="button"
+          onPress={() => setSheetOpen(true)}
+          style={({ pressed }) => [styles.moreButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.more}>{format('tool.diffTruncated', { shown: shown.length })}</Text>
+          <Text style={styles.moreAction}>{message('tool.diffExpand')}</Text>
+        </Pressable>
+      ) : null}
+      {sheetOpen ? (
+        <NativeDiffPreviewSheet
+          change={change}
+          {...(draftScope === undefined ? {} : { draftScope })}
+          onClose={() => setSheetOpen(false)}
+          {...(onOpenFile === undefined ? {} : { onOpenFile })}
+          open={sheetOpen}
+        />
+      ) : null}
     </View>
   )
 }
@@ -59,8 +122,8 @@ export function NativeDiffBlock({ change }: { change: ToolFileChange }): React.J
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
     root: { gap: 4 },
-    head: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-    // `DiffBlock.module.css .path`: label-secondary at the code weight.
+    head: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+    pathButton: { flex: 1, minWidth: 0 },
     path: {
       color: theme.colors.inkMuted,
       flex: 1,
@@ -69,23 +132,57 @@ const makeStyles = (theme: AppTheme) =>
       fontWeight: '500',
       lineHeight: 16,
     },
+    pathInteractive: { color: theme.colors.accentText },
     stat: { color: theme.colors.inkTertiary, fontFamily: MONOSPACE_FONT, fontSize: 11, lineHeight: 16 },
-    // `DiffBlock.module.css .body`: the code block's own type ramp, padded 6px 0 20px.
-    body: { paddingBottom: 6, paddingTop: 2 },
-    // `DiffBlock.module.css .line`: 1lh rows padded 22px, with a 3px inset gutter bar.
-    line: { borderLeftColor: 'transparent', borderLeftWidth: 3, paddingHorizontal: 22, paddingVertical: 1 },
-    // `DiffBlock.module.css`: the tint is `code-diff-*`, but the gutter bar and the
-    // line text are `state-*-primary`, not the file-diff marker roles.
-    addedLine: { backgroundColor: theme.colors.codeDiffAdded, borderLeftColor: theme.colors.success },
-    removedLine: { backgroundColor: theme.colors.codeDiffDeleted, borderLeftColor: theme.colors.danger },
-    text: { color: theme.colors.inkMuted, fontFamily: MONOSPACE_FONT, fontSize: 11, lineHeight: 19 },
-    addedText: { color: theme.colors.success },
-    removedText: { color: theme.colors.danger },
-    more: {
-      color: theme.colors.inkTertiary,
+    expandBtn: {
+      alignItems: 'center',
+      borderRadius: theme.radius.xs,
+      height: 24,
+      justifyContent: 'center',
+      width: 24,
+    },
+    scrollWrap: {
+      backgroundColor: theme.colors.codeBackground,
+      borderColor: theme.colors.borderHairline,
+      borderRadius: theme.radius.sm,
+      borderWidth: StyleSheet.hairlineWidth,
+    },
+    body: { minWidth: '100%', paddingVertical: 4 },
+    line: {
+      alignItems: 'flex-start',
+      borderLeftColor: 'transparent',
+      borderLeftWidth: 3,
+      flexDirection: 'row',
+      paddingRight: 18,
+      paddingVertical: 1,
+    },
+    addedLine: {
+      backgroundColor: theme.colors.codeDiffAdded,
+      borderLeftColor: theme.colors.success,
+    },
+    removedLine: {
+      backgroundColor: theme.colors.codeDiffDeleted,
+      borderLeftColor: theme.colors.danger,
+    },
+    gutter: {
+      color: theme.colors.inkFaint,
+      fontFamily: MONOSPACE_FONT,
+      fontSize: 10,
+      lineHeight: 18,
+      paddingHorizontal: 6,
+      textAlign: 'right',
+      width: 34,
+    },
+    text: {
+      color: theme.colors.codeForeground,
       fontFamily: MONOSPACE_FONT,
       fontSize: 11,
-      lineHeight: 19,
-      paddingHorizontal: 22,
+      lineHeight: 18,
     },
+    addedText: { color: theme.colors.successText },
+    removedText: { color: theme.colors.danger },
+    moreButton: { alignItems: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingTop: 4 },
+    more: { color: theme.colors.inkTertiary, fontSize: 11, lineHeight: 16 },
+    moreAction: { color: theme.colors.accentText, fontSize: 11, fontWeight: '600', lineHeight: 16 },
+    pressed: { opacity: 0.65 },
   })

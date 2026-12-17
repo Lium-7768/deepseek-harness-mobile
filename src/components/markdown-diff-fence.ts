@@ -1,3 +1,5 @@
+import type { DiffLine, ToolFileChange } from '@/components/tool-diff-logic'
+
 /**
  * Unified-diff row parsing for markdown fences.
  *
@@ -147,4 +149,54 @@ export function diffFenceStat(rows: readonly DiffFenceRow[]): { added: number; r
     else if (row.kind === 'del') removed += 1
   }
   return { added, removed }
+}
+
+/**
+ * Converts a Markdown unified-diff fence into a `ToolFileChange` for full-screen review.
+ *
+ * @param code - Raw diff fence body.
+ * @param fallbackPath - Title used when the fence carries no file header.
+ * @returns Derived `ToolFileChange` with path, line counts, and stripped diff lines.
+ */
+export function diffFenceToToolFileChange(code: string, fallbackPath = 'diff.patch'): ToolFileChange {
+  const rows = parseDiffFence(code)
+  let detectedPath: string | undefined
+  const lines: DiffLine[] = []
+  for (const row of rows) {
+    if (row.kind === 'meta') {
+      if (detectedPath === undefined) {
+        detectedPath = extractMetaFilePath(row.raw)
+      }
+      continue
+    }
+    if (row.kind === 'add') {
+      lines.push({ kind: 'added', text: row.raw.slice(1) })
+    } else if (row.kind === 'del') {
+      lines.push({ kind: 'removed', text: row.raw.slice(1) })
+    } else if (row.kind === 'hunk') {
+      lines.push({ kind: 'context', text: row.raw })
+    } else {
+      lines.push({ kind: 'context', text: row.raw.startsWith(' ') ? row.raw.slice(1) : row.raw })
+    }
+  }
+  const stat = diffFenceStat(rows)
+  return {
+    added: stat.added,
+    lines,
+    path: detectedPath ?? fallbackPath,
+    removed: stat.removed,
+  }
+}
+
+function extractMetaFilePath(raw: string): string | undefined {
+  if (raw.startsWith('+++ ') || raw.startsWith('--- ')) {
+    const body = raw.slice(4).split('\t')[0]?.trim() ?? ''
+    if (body === '' || body === '/dev/null') return undefined
+    return body.replace(/^[ab]\//, '')
+  }
+  if (raw.startsWith('diff --git ')) {
+    const match = /^diff --git a\/(\S+) b\/(\S+)/.exec(raw)
+    if (match?.[2] && match[2] !== '/dev/null') return match[2]
+  }
+  return undefined
 }

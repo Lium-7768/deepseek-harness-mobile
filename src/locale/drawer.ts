@@ -111,4 +111,9 @@ export const drawer = {
   moveWorkspaceDown: '下移工作区',
   reorderFailed: '更新顺序失败',
   switchDesktopHost: '切换桌面主机',
+  attentionSection: '需要关注',
+  attentionPendingBadge: '{count} 待处理',
+  attentionRunningBadge: '运行中',
+  attentionOpenSession: '打开会话 {title}（{status}）',
+  rowPendingBadge: '{count} 待审批',
 } as const

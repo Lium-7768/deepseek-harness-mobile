@@ -50,4 +50,12 @@ export const interactions = {
   inlineCollapse: '收起',
   inlineExpand: '展开处理',
   inlineAllowSession: '本会话允许',
+  inlineHighRisk: '高风险操作',
+  approvalTitle: '权限确认',
+  approvalRemember: '记住本次选择',
+  approvalRisks: '查看风险说明',
+  approvalRiskTitle: '应用操作风险提示',
+  approvalRiskNotice: '授权后，智能体可查看并操作该应用窗口及其可见内容，请注意保护敏感信息。',
+  approvalHold: '保留待确认',
+  approvalHeld: '已暂停超时自动拒绝',
 } as const
