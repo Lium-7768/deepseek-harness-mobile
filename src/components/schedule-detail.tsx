@@ -123,7 +123,18 @@ export function ScheduleDetailModal({
   }, [applyTaskToForm, task])
 
   const initialForm = useMemo(() => (task ? formFromScheduleEntry(task, timeZone) : undefined), [task, timeZone])
-  const currentTiming = timingOf({ cron, date, hours, kind, minutes, rrule, time, timeZone, weekdays })
+  const entryTimeZone = initialForm?.timeZone ?? task?.timeZone ?? timeZone
+  const currentTiming = timingOf({
+    cron,
+    date,
+    hours,
+    kind,
+    minutes,
+    rrule,
+    time,
+    timeZone: entryTimeZone,
+    weekdays,
+  })
   const initialTiming = initialForm ? timingOf(initialForm) : undefined
   const dirty = Boolean(
     task &&
