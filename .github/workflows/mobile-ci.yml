@@ -21,6 +21,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle', 'android/app/build.gradle', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec expo install --check
       - run: pnpm audit --prod
@@ -30,11 +42,11 @@ jobs:
       - run: pnpm format:check
       - run: pnpm exec expo export --platform ios --output-dir /tmp/dsh-ios-export
       - run: pnpm exec expo export --platform android --output-dir /tmp/dsh-android-export
-      - run: cd android && ./gradlew :app:assembleDebug --no-daemon
+      - run: cd android && ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
   ios-native:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -52,5 +64,8 @@ jobs:
           -scheme DeepSeekHarness
           -configuration Debug
           -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          ARCHS=arm64
+          ONLY_ACTIVE_ARCH=YES
           CODE_SIGNING_ALLOWED=NO
           build
