@@ -10,6 +10,7 @@ vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Modal: 'Modal',
   Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios },
+  useWindowDimensions: () => ({ width: 402, height: 874, fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }))
 vi.mock('@/theme/hooks', async () => {

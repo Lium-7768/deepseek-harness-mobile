@@ -421,8 +421,22 @@ export function WorkspaceComposer({
           focused={focused}
           hasText={text.trim() !== ''}
           onInsertText={(snippet) => {
-            setText(snippet)
-            setCaret(snippet.length)
+            const base = text
+            if (base.trim() === '') {
+              setText(snippet)
+              setCaret(snippet.length)
+              return
+            }
+            const at = Math.max(0, Math.min(caret, base.length))
+            const before = base.slice(0, at)
+            const after = base.slice(at)
+            const needsLeadingBreak = before.length > 0 && !/[\s\n]$/.test(before)
+            const needsTrailingBreak = after.length > 0 && !/^[\s\n]/.test(after)
+            const sepBefore = needsLeadingBreak ? (snippet.includes('\n') ? '\n' : ' ') : ''
+            const sepAfter = needsTrailingBreak ? (snippet.includes('\n') ? '\n' : ' ') : ''
+            const next = `${before}${sepBefore}${snippet}${sepAfter}${after}`
+            setText(next)
+            setCaret(before.length + sepBefore.length + snippet.length)
           }}
           onPasteImage={pasteClipboardImage}
         />

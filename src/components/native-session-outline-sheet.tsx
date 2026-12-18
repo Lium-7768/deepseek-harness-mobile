@@ -13,6 +13,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { FlashList } from '@shopify/flash-list'
 import { useMemo, useState } from 'react'
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export type SessionOutlineTab = 'prompts' | 'files' | 'issues'
 
@@ -31,6 +32,7 @@ export function NativeSessionOutlineSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const [query, setQuery] = useState('')
   const [activeTab, setActiveTab] = useState<SessionOutlineTab>('prompts')
 
@@ -119,7 +121,7 @@ export function NativeSessionOutlineSheet({
         )}
         <FlashList
           getItemType={(item) => item.kind}
-          contentContainerStyle={s.list}
+          contentContainerStyle={[s.list, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
           data={items}
           keyboardShouldPersistTaps="handled"
           keyExtractor={(item, idx) => `${item.entryKey}:${item.kind}:${idx}`}
@@ -208,7 +210,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 12,
     },
     title: { color: theme.colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
+    closeBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
     searchBar: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,

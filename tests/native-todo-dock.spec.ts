@@ -8,6 +8,7 @@ vi.mock('react-native', () => ({
   Text: 'Text',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
+  useWindowDimensions: () => ({ width: 402, height: 874, fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }))
 vi.mock('@/theme/hooks', async () => {

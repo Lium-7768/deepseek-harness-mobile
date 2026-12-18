@@ -227,7 +227,11 @@ const history = {
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, `http://127.0.0.1:${port}`).pathname
   if (path === '/v1/events') {
-    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    response.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+    })
     response.write(
       `data: ${JSON.stringify({ contractVersion: 1, eventId: `${Date.now()}`, type: 'gateway/ready', payload: {} })}\n\n`,
     )
@@ -272,7 +276,8 @@ const server = createServer(async (request, response) => {
   } else if (path.endsWith('/unarchive')) {
     list.archivedSessionIds = list.archivedSessionIds.filter((id) => id !== path.split('/')[3])
     data = { archivedSessionIds: list.archivedSessionIds }
-  } else if (path === '/v1/sessions/running') data = { sessionIds: [] }
+  } else if (path === '/v1/sessions/running')
+    data = { sessionIds: list.items.filter((item) => item.running).map((item) => item.sessionId) }
   else if (path === '/v1/sessions/search') {
     const query = String(input.query ?? '').toLowerCase()
     if (query === 'search-fail') {
@@ -346,6 +351,15 @@ const server = createServer(async (request, response) => {
       goalFixtures.set(id, next)
       data = next
     }
+  } else if (/^\/v1\/schedules\/[^/]+\/history$/.test(path)) {
+    const id = decodeURIComponent(path.split('/')[3])
+    data = {
+      id,
+      records: [],
+      earlierRecordsUnavailable: false,
+      earlierRecordsPruned: false,
+      retention: { days: 30, records: 100 },
+    }
   } else if (path.endsWith('/history')) {
     const id = path.split('/')[3]
     data = {
@@ -364,7 +378,7 @@ const server = createServer(async (request, response) => {
     }
   } else if (path.endsWith('/events')) {
     const id = path.split('/')[3]
-    const transcript = transcripts[id] ?? events
+    const transcript = transcripts[id] ?? (id === 'blank' ? [] : events)
     data = {
       since: transcript.length,
       items: transcript.filter((item) => item.seq > (input.since ?? 0)),
@@ -439,7 +453,9 @@ const server = createServer(async (request, response) => {
       ],
     }
   else if (path.endsWith('/jobs') || path.endsWith('/queue') || path.endsWith('/interactions')) data = { items: [] }
-  else if (path.endsWith('/messages')) {
+  else if (/^\/v1\/sessions\/[^/]+\/subagents\/[^/]+\/messages$/.test(path)) {
+    data = { messageId: `sub-msg-${Date.now()}` }
+  } else if (path.endsWith('/messages')) {
     fixtureCommands.push({ sessionId: path.split('/')[3], content: input.content })
     const command = input.content?.find((part) => part.type === 'text')?.text
     if (command?.startsWith('/permission ')) effectivePermission = command.slice('/permission '.length)
@@ -450,6 +466,204 @@ const server = createServer(async (request, response) => {
     models.current = input
     await new Promise((resolve) => setTimeout(resolve, 500))
     data = { selected: models.current }
+  } else if (/^\/v1\/sessions\/[^/]+\/subscriptions$/.test(path)) {
+    const id = decodeURIComponent(path.split('/')[3])
+    const transcript = transcripts[id] ?? (id === 'blank' ? [] : events)
+    const lastSeenSeq = typeof input.lastSeenSeq === 'number' ? input.lastSeenSeq : 0
+    const snapshotItems = lastSeenSeq > 0 ? transcript.filter((item) => item.seq > lastSeenSeq) : []
+    const sessionInteractions =
+      id.startsWith('conversation-') || id.startsWith('goal-')
+        ? []
+        : [
+            {
+              rpcId: 'visual-approval',
+              type: 'approval/requested',
+              sessionId: 'design-review',
+              receivedAt: new Date(now).toISOString(),
+              payload: {
+                type: 'approval/requested',
+                sessionId: 'design-review',
+                approvalId: 'review-1',
+                toolName: 'write',
+                reason: '允许将调整后的界面保存到当前工作区。',
+              },
+            },
+          ]
+    const queueItems =
+      id === 'goal-blocked'
+        ? [
+            {
+              id: 'goal-queue',
+              placement: 'queued',
+              message: { content: [{ type: 'text', text: '核对目标栏和输入卡之间的队列' }] },
+            },
+          ]
+        : []
+    data = {
+      subscriptionId: `sub-${id}-${Date.now()}`,
+      activationToken: 'visual-activation-token',
+      snapshotSeq: transcript.length,
+      cutoverEventId: `${Date.now()}`,
+      snapshot: {
+        items: snapshotItems,
+        status: id.endsWith('running') ? 'running' : sessionInteractions.length > 0 ? 'waiting' : 'idle',
+        interactions: sessionInteractions,
+        queue: { items: queueItems },
+        jobs: { items: [] },
+      },
+    }
+  } else if (/^\/v1\/sessions\/[^/]+\/subagents\/[^/]+\/subscriptions$/.test(path)) {
+    const childId = decodeURIComponent(path.split('/')[5])
+    const lastSeenSeq = typeof input.lastSeenSeq === 'number' ? input.lastSeenSeq : 0
+    const snapshotItems = lastSeenSeq > 0 ? events.filter((item) => item.seq > lastSeenSeq) : []
+    data = {
+      subscriptionId: `subagent-${childId}-${Date.now()}`,
+      activationToken: 'visual-activation-token',
+      snapshotSeq: events.length,
+      cutoverEventId: `${Date.now()}`,
+      snapshot: {
+        items: snapshotItems,
+        status: 'idle',
+        interactions: [],
+        queue: { items: [] },
+        jobs: { items: [] },
+      },
+    }
+  } else if (/^\/v1\/subscriptions\/[^/]+\/activate$/.test(path)) {
+    data = { activated: true }
+  } else if (/^\/v1\/sessions\/[^/]+\/bootstrap$/.test(path)) {
+    const id = decodeURIComponent(path.split('/')[3])
+    const since = typeof input.since === 'number' ? input.since : 0
+    const transcript = transcripts[id] ?? (id === 'blank' ? [] : events)
+    const items = since > 0 ? transcript.filter((item) => item.seq > since) : transcript
+    const goal = goalFixtures.get(id) ?? null
+    data = {
+      history: {
+        ...history,
+        ...(since > 0 ? { delta: true } : {}),
+        items,
+        projections: {
+          ...history.projections,
+          values: {
+            ...history.projections.values,
+            permissions: { currentValue: effectivePermission },
+            ...(goal !== null || id.startsWith('goal-')
+              ? { goal: goal !== null ? { goal, roundsStarted: 20 } : null }
+              : {}),
+          },
+        },
+      },
+      events: {
+        since: transcript.length,
+        status: id.endsWith('running') ? 'running' : 'idle',
+      },
+      interactions: { items: [] },
+      queue: {
+        items:
+          id === 'goal-blocked'
+            ? [
+                {
+                  id: 'goal-queue',
+                  placement: 'queued',
+                  message: { content: [{ type: 'text', text: '核对目标栏和输入卡之间的队列' }] },
+                },
+              ]
+            : [],
+      },
+      jobs: { items: [] },
+      subagents:
+        id.startsWith('conversation-') || id.startsWith('goal-')
+          ? { entries: [], parentAvailable: true }
+          : {
+              entries: [
+                {
+                  kind: 'child',
+                  id: 'visual-child',
+                  mode: 'continuable',
+                  activity: 'inactive',
+                  hasChildren: false,
+                  label: '界面检查',
+                },
+              ],
+              parentAvailable: true,
+            },
+      models:
+        id === 'model-unavailable'
+          ? {
+              ...models,
+              groups: [],
+              routable: false,
+              failures: [{ id: 'down', name: '离线供应商', message: 'Synthetic provider failure' }],
+            }
+          : models,
+      goal: { goal },
+    }
+  } else if (/^\/v1\/sessions\/[^/]+\/skills$/.test(path)) {
+    data = {
+      skills: [
+        { name: 'review', description: '检查改动与测试', modelInvocable: true },
+        { name: 'visual-check', description: '核对原生组件层级与留白', modelInvocable: false },
+      ],
+    }
+  } else if (/^\/v1\/sessions\/[^/]+\/references$/.test(path)) {
+    data = {
+      files: [
+        { path: 'README.md', kind: 'file' },
+        { path: 'src/features', kind: 'directory' },
+      ],
+      sessions: [{ sessionId: 'conversation-full', title: '完整对话 · 多回合' }],
+    }
+  } else if (path === '/v1/account/profile') {
+    data = { name: 'Visual Review', contact: 'visual@example.test', avatarUrl: null }
+  } else if (path === '/v1/account/balance') {
+    data = { wallets: [{ currency: 'CNY', balance: '128.50' }], bonusWallets: [] }
+  } else if (/^\/v1\/sessions\/[^/]+\/agent-preset$/.test(path)) {
+    data = { agentPreset: input.agentPreset ?? 'standard' }
+  } else if (/^\/v1\/sessions\/[^/]+\/rename$/.test(path)) {
+    data = { title: input.title ?? '未命名会话', seq: 99 }
+  } else if (/^\/v1\/sessions\/[^/]+\/fork$/.test(path)) {
+    data = { sessionId: 'conversation-full' }
+  } else if (path === '/v1/sessions/create') {
+    data = { sessionId: 'blank' }
+  } else if (/^\/v1\/sessions\/[^/]+\/archive$/.test(path)) {
+    const id = decodeURIComponent(path.split('/')[3])
+    if (!list.archivedSessionIds.includes(id)) list.archivedSessionIds.push(id)
+    data = { archivedSessionIds: list.archivedSessionIds }
+  } else if (/^\/v1\/sessions\/[^/]+\/cancel$/.test(path)) {
+    data = { cancelled: true }
+  } else if (/^\/v1\/sessions\/[^/]+\/files\/read$/.test(path)) {
+    data = {
+      path: input.path ?? 'README.md',
+      content: '# deepseek-harness-mobile\n',
+      startLine: 1,
+      endLine: 1,
+      totalLines: 1,
+      truncated: false,
+    }
+  } else if (path === '/v1/interactions/respond') {
+    data = { accepted: true }
+  } else if (path === '/v1/interactions/hold') {
+    data = { held: true }
+  } else if (/^\/v1\/schedules\/[^/]+\/run$/.test(path)) {
+    data = { ran: true }
+  } else if (/^\/v1\/schedules\/[^/]+\/view$/.test(path)) {
+    const id = decodeURIComponent(path.split('/')[3])
+    data = schedules.find((item) => item.id === id) ?? { code: 'schedule_not_found' }
+  } else if (path === '/v1/settings/web-providers') {
+    data = {
+      providers: [
+        { id: 'search', name: 'Web Search', configured: true },
+        { id: 'fetch', name: 'Web Fetch', configured: true },
+      ],
+    }
+  } else if (path === '/v1/sessions/read-state') {
+    data = { sessionId: input.sessionId ?? 'design-review', read: input.read !== false }
+  } else if (/^\/v1\/sessions\/[^/]+\/subagents\/[^/]+\/interrupt$/.test(path)) {
+    data = { accepted: true }
+  } else if (/^\/v1\/sessions\/[^/]+\/feedback\/put$/.test(path)) {
+    data = { ok: true, value: { id: 'fb-1', version: 'v1' } }
+  } else if (/^\/v1\/sessions\/[^/]+\/feedback\/delete$/.test(path)) {
+    data = { ok: true, value: { deleted: true } }
   } else data = {}
   response.writeHead(200, { 'content-type': 'application/json' })
   response.end(JSON.stringify({ contractVersion: 1, data }))

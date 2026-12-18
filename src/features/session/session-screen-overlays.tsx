@@ -151,6 +151,7 @@ export function SessionComposerDocks({
   hasQueueDock,
   hasTodoDock,
   interactions,
+  keyboardOpen = false,
   onClearGoalEditRequest,
   onHoldInteraction,
   onMutateGoal,
@@ -179,6 +180,7 @@ export function SessionComposerDocks({
   readonly hasQueueDock: boolean
   readonly hasTodoDock: boolean
   readonly interactions: readonly PendingInteraction[]
+  readonly keyboardOpen?: boolean
   readonly onClearGoalEditRequest: () => void
   readonly onMutateGoal: (
     action: 'pause' | 'resume' | 'clear' | 'edit',
@@ -205,6 +207,7 @@ export function SessionComposerDocks({
       {interactions.length > 0 && sessionId !== undefined ? (
         <NativeInlineInteractionDock
           interactions={interactions}
+          keyboardOpen={keyboardOpen}
           onHold={onHoldInteraction}
           onOpenFullScreen={() => router.push({ pathname: '/session/[sessionId]/interactions', params: { sessionId } })}
           onRespond={onRespondInteraction}
@@ -250,7 +253,7 @@ export function SessionComposerDocks({
             todos={todos}
           />
           {effectiveOpenDock === 'todo' && todos !== undefined ? (
-            <NativeTodoDock sessionId={sessionId} todos={todos} />
+            <NativeTodoDock keyboardOpen={keyboardOpen} sessionId={sessionId} todos={todos} />
           ) : null}
           {effectiveOpenDock === 'goal' && goal !== undefined ? (
             <NativeGoalBar

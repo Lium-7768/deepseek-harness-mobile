@@ -42,6 +42,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlatList,
+  Keyboard,
   Platform,
   RefreshControl,
   Text,
@@ -86,6 +87,7 @@ export default function SessionScreen(): React.JSX.Element {
   const [workspaceFilesOpen, setWorkspaceFilesOpen] = useState(false)
   const [previewTargetFile, setPreviewTargetFile] = useState<PreviewFileTarget | undefined>(undefined)
   const [switchTransitioning, setSwitchTransitioning] = useState(false)
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
   const prevSessionIdRef = useRef(sessionId)
   const noteOlderPageLoadedRef = useRef<() => void>(() => undefined)
   const noteSendRef = useRef<() => void>(() => undefined)
@@ -121,6 +123,29 @@ export default function SessionScreen(): React.JSX.Element {
     skills,
     settings,
   } = useSessionQueries(client, connection, sessionId)
+
+  useEffect(() => {
+    if (!switchTransitioning) return
+    if (!bootstrap.isFetching && !history.isFetching && !events.isFetching) {
+      setSwitchTransitioning(false)
+    }
+  }, [bootstrap.isFetching, events.isFetching, history.isFetching, switchTransitioning])
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const onShow = Keyboard.addListener(showEvent, () => {
+      setKeyboardOpen(true)
+      setOpenDock(undefined)
+    })
+    const onHide = Keyboard.addListener(hideEvent, () => {
+      setKeyboardOpen(false)
+    })
+    return () => {
+      onShow.remove()
+      onHide.remove()
+    }
+  }, [])
 
   const busyEnter: 'queue' | 'steer' =
     readString(readRecord(namespaceValue(settings.data, 'ui-conversation'))?.busyEnter) === 'steer' ? 'steer' : 'queue'
@@ -505,7 +530,7 @@ export default function SessionScreen(): React.JSX.Element {
                   }}
                   open={findBarOpen}
                 />
-                {loadingMode === 'syncing' ? <SessionSyncingPill /> : null}
+                {loadingMode === 'syncing' && !findBarOpen ? <SessionSyncingPill /> : null}
                 <SurfaceErrorBoundary resetKey={sessionId}>
                   {loadingMode === 'skeleton' ? (
                     <SessionLoadingStage />
@@ -646,6 +671,7 @@ export default function SessionScreen(): React.JSX.Element {
                       hasQueueDock={hasQueueDock}
                       hasTodoDock={hasTodoDock}
                       interactions={interactions.data?.items ?? []}
+                      keyboardOpen={keyboardOpen}
                       onClearGoalEditRequest={clearGoalEditRequest}
                       onMutateGoal={(action, ref, objective) =>
                         goalMutation.mutateAsync({ action, ref, objective }).then(() => undefined)

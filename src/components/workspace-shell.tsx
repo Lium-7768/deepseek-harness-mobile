@@ -200,8 +200,8 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: 'center',
       flexDirection: 'row',
       minHeight: theme.chrome.headerHeight,
-      paddingLeft: 20,
-      paddingRight: 28,
+      paddingLeft: 16,
+      paddingRight: 16,
       paddingVertical: 0,
     },
     // The desktop's header icon button is 28pt square with the small radius
@@ -210,9 +210,9 @@ const makeStyles = (theme: AppTheme) =>
     icon: {
       alignItems: 'center',
       borderRadius: theme.radius.sm,
-      height: 28,
+      height: 36,
       justifyContent: 'center',
-      width: 28,
+      width: 36,
     },
     titleButton: { flex: 1, minWidth: 0 },
     titleGroup: { alignItems: 'center', flex: 1, flexDirection: 'row', minWidth: 0 },

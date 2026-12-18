@@ -6,7 +6,8 @@ import { format, t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { Image } from 'expo-image'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /**
  * Full-screen zoomable pre-send draft attachment inspector with prev/next stepping and one-tap removal.
@@ -26,6 +27,8 @@ export function NativeDraftImagePreviewSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
+  const { height, width } = useWindowDimensions()
   if (index === undefined || images.length === 0) return null
   const safeIndex = Math.min(Math.max(0, index), images.length - 1)
   const current = images[safeIndex]
@@ -38,7 +41,12 @@ export function NativeDraftImagePreviewSheet({
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible>
-      <View style={s.backdrop}>
+      <View
+        style={[
+          s.backdrop,
+          { paddingTop: Math.max(24, insets.top + 12), paddingBottom: Math.max(24, insets.bottom + 12) },
+        ]}
+      >
         <View style={s.topBar}>
           <View style={s.titleCol}>
             <Text numberOfLines={1} style={s.title}>
@@ -98,7 +106,10 @@ export function NativeDraftImagePreviewSheet({
             cachePolicy="memory-disk"
             contentFit="contain"
             source={{ uri: current.uri }}
-            style={s.fullImage}
+            style={[
+              s.fullImage,
+              { height: Math.max(260, Math.round(height * 0.62)), width: Math.max(240, width - 32) },
+            ]}
           />
         </ScrollView>
         <View style={s.bottomBar}>

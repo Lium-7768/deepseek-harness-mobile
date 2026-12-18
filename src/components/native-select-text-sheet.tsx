@@ -3,7 +3,7 @@ import { NativeIcon } from '@/components/native-icon'
 import { t as message } from '@/locale'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
 
 export function NativeSelectTextSheet({
   onClose,
@@ -16,10 +16,11 @@ export function NativeSelectTextSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const { height } = useWindowDimensions()
   if (!open) return null
   return (
     <NativeAnchoredPanel onClose={onClose} open={open}>
-      <View style={s.sheet}>
+      <View style={[s.sheet, { maxHeight: Math.round(height * 0.65) }]}>
         <View style={s.header}>
           <View style={s.headerCopy}>
             <Text style={s.title}>{message('conversation.selectText')}</Text>
@@ -40,7 +41,7 @@ export function NativeSelectTextSheet({
           multiline
           scrollEnabled
           selectionColor={theme.colors.accent}
-          style={s.textInput}
+          style={[s.textInput, { maxHeight: Math.round(height * 0.45) }]}
           textAlignVertical="top"
           value={text}
         />
@@ -56,7 +57,7 @@ const makeStyles = (theme: AppTheme) =>
     headerCopy: { flex: 1, gap: 2 },
     title: { color: theme.colors.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
     hint: { color: theme.colors.inkTertiary, fontSize: 12, lineHeight: 16 },
-    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
+    closeBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
     textInput: {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.lg,

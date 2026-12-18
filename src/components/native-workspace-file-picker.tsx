@@ -7,6 +7,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileReferenceFileCandidate, MobileReferencePayload } from '@/types/mobile'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export function NativeWorkspaceFilePicker({
   lookup,
@@ -21,6 +22,7 @@ export function NativeWorkspaceFilePicker({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [files, setFiles] = useState<MobileReferenceFileCandidate[]>([])
@@ -81,7 +83,7 @@ export function NativeWorkspaceFilePicker({
         </View>
         <FlashList
           getItemType={(item) => item.kind}
-          contentContainerStyle={s.list}
+          contentContainerStyle={[s.list, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
           data={files}
           keyboardShouldPersistTaps="handled"
           keyExtractor={(item) => `${item.kind}:${item.path}`}
@@ -165,7 +167,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 12,
     },
     title: { color: theme.colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
+    closeBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
     searchBar: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,

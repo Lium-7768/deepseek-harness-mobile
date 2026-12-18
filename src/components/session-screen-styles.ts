@@ -20,9 +20,9 @@ export const makeSessionStyles = (theme: AppTheme) =>
     actionRow: {
       alignItems: 'center',
       flexDirection: 'row',
-      gap: 8,
+      gap: 10,
       maxWidth: '100%',
-      minHeight: 28,
+      minHeight: 36,
     },
     actionRowAssistant: { alignSelf: 'flex-start', marginLeft: -6 },
     actionRowUser: { alignSelf: 'flex-end' },

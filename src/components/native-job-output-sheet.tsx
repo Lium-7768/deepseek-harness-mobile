@@ -14,6 +14,7 @@ import type { MobileJobOutputChunk, MobileJobView } from '@/types/mobile'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 const CHUNK_LINES_PER_CELL = 40
 
@@ -48,6 +49,7 @@ export function NativeJobOutputSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const [loading, setLoading] = useState(false)
   const [killing, setKilling] = useState(false)
   const [chunks, setChunks] = useState<MobileJobOutputChunk[]>([])
@@ -192,58 +194,6 @@ export function NativeJobOutputSheet({
                   : ''}
               </Text>
             </View>
-            {!settled ? (
-              <>
-                <Pressable
-                  accessibilityLabel={message('conversation.jobKillAction')}
-                  accessibilityRole="button"
-                  disabled={killing}
-                  onPress={confirmKillJob}
-                  style={({ pressed }) => [s.pillBtnDanger, (pressed || killing) && s.pressed]}
-                >
-                  <Text style={s.pillTextDanger}>{message('conversation.jobKillAction')}</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityLabel={
-                    followTail ? message('conversation.jobOutputFollow') : message('conversation.jobOutputPaused')
-                  }
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: followTail }}
-                  onPress={() => setFollowTail((v) => !v)}
-                  style={({ pressed }) => [s.pillBtn, followTail && s.pillBtnActive, pressed && s.pressed]}
-                >
-                  <Text style={[s.pillText, followTail && s.pillTextActive]}>
-                    {followTail ? message('conversation.jobOutputFollow') : message('conversation.jobOutputPaused')}
-                  </Text>
-                </Pressable>
-              </>
-            ) : null}
-            {cleanText ? (
-              <>
-                <Pressable
-                  accessibilityLabel={message('conversation.jobOutputFilterToggle')}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: filterOpen }}
-                  hitSlop={6}
-                  onPress={() => setFilterOpen((v) => !v)}
-                  style={({ pressed }) => [s.iconBtn, filterOpen && s.pillBtnActive, pressed && s.pressed]}
-                >
-                  <NativeIcon
-                    color={filterOpen ? theme.colors.ink : theme.colors.inkMuted}
-                    name="search-outline"
-                    size={17}
-                  />
-                </Pressable>
-                <Pressable
-                  accessibilityLabel={message('conversation.jobOutputCiteTail')}
-                  accessibilityRole="button"
-                  onPress={citeTailInChat}
-                  style={({ pressed }) => [s.pillBtnAccent, pressed && s.pressed]}
-                >
-                  <Text style={s.pillTextAccent}>{message('conversation.jobOutputCiteTail')}</Text>
-                </Pressable>
-              </>
-            ) : null}
             <Pressable
               accessibilityLabel={message('conversation.jobOutputRefresh')}
               accessibilityRole="button"
@@ -274,6 +224,62 @@ export function NativeJobOutputSheet({
               <NativeIcon name="close-outline" size={20} color={theme.colors.ink} />
             </Pressable>
           </View>
+          {!settled || cleanText ? (
+            <View style={s.toolbar}>
+              {!settled ? (
+                <>
+                  <Pressable
+                    accessibilityLabel={message('conversation.jobKillAction')}
+                    accessibilityRole="button"
+                    disabled={killing}
+                    onPress={confirmKillJob}
+                    style={({ pressed }) => [s.pillBtnDanger, (pressed || killing) && s.pressed]}
+                  >
+                    <Text style={s.pillTextDanger}>{message('conversation.jobKillAction')}</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityLabel={
+                      followTail ? message('conversation.jobOutputFollow') : message('conversation.jobOutputPaused')
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: followTail }}
+                    onPress={() => setFollowTail((v) => !v)}
+                    style={({ pressed }) => [s.pillBtn, followTail && s.pillBtnActive, pressed && s.pressed]}
+                  >
+                    <Text style={[s.pillText, followTail && s.pillTextActive]}>
+                      {followTail ? message('conversation.jobOutputFollow') : message('conversation.jobOutputPaused')}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : null}
+              {cleanText ? (
+                <>
+                  <Pressable
+                    accessibilityLabel={message('conversation.jobOutputFilterToggle')}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: filterOpen }}
+                    hitSlop={6}
+                    onPress={() => setFilterOpen((v) => !v)}
+                    style={({ pressed }) => [s.iconBtn, filterOpen && s.pillBtnActive, pressed && s.pressed]}
+                  >
+                    <NativeIcon
+                      color={filterOpen ? theme.colors.ink : theme.colors.inkMuted}
+                      name="search-outline"
+                      size={17}
+                    />
+                  </Pressable>
+                  <Pressable
+                    accessibilityLabel={message('conversation.jobOutputCiteTail')}
+                    accessibilityRole="button"
+                    onPress={citeTailInChat}
+                    style={({ pressed }) => [s.pillBtnAccent, pressed && s.pressed]}
+                  >
+                    <Text style={s.pillTextAccent}>{message('conversation.jobOutputCiteTail')}</Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
+          ) : null}
           {filterOpen && cleanText ? (
             <View style={s.filterBar}>
               <NativeIcon color={theme.colors.inkTertiary} name="search-outline" size={15} />
@@ -320,7 +326,7 @@ export function NativeJobOutputSheet({
             </View>
           ) : (
             <FlashList
-              contentContainerStyle={s.body}
+              contentContainerStyle={[s.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
               data={logCells}
               keyExtractor={(item) => item.id}
               ref={listRef}
@@ -352,12 +358,22 @@ const makeStyles = (theme: AppTheme) =>
     headerCopy: { flex: 1, gap: 2, minWidth: 0 },
     title: { color: theme.colors.ink, fontSize: 15, fontWeight: '600', lineHeight: 20 },
     subtitle: { color: theme.colors.inkTertiary, fontSize: 11, lineHeight: 15 },
+    toolbar: {
+      alignItems: 'center',
+      borderBottomColor: theme.colors.borderHairline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
     iconBtn: {
       alignItems: 'center',
       borderRadius: theme.radius.control,
-      height: 34,
+      height: 36,
       justifyContent: 'center',
-      width: 34,
+      width: 36,
     },
     pillBtn: {
       backgroundColor: theme.colors.surfaceMuted,

@@ -26,6 +26,7 @@ import { Image } from 'expo-image'
 import * as Sharing from 'expo-sharing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp|bmp|heic|heif)$/i
 const MARKDOWN_EXTENSIONS = /\.(md|mdx|markdown)$/i
@@ -96,6 +97,7 @@ export function NativeDeliverablePreviewSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -385,6 +387,38 @@ export function NativeDeliverablePreviewSheet({
                 </Text>
               ) : null}
             </View>
+            {textContent !== undefined ? (
+              <Pressable
+                accessibilityLabel={message('conversation.copyMessage')}
+                accessibilityRole="button"
+                hitSlop={6}
+                onPress={copyContent}
+                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+              >
+                <NativeIcon color={theme.colors.inkMuted} name="copy-outline" size={18} />
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityLabel={message('conversation.copyPath')}
+                accessibilityRole="button"
+                hitSlop={6}
+                onPress={copyPath}
+                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+              >
+                <NativeIcon color={theme.colors.inkMuted} name="link-outline" size={18} />
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityLabel={message('common.close')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={onClose}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon color={theme.colors.ink} name="close-outline" size={20} />
+            </Pressable>
+          </View>
+          <View style={s.toolbar}>
             {isMarkdown && textContent !== undefined ? (
               <Pressable
                 accessibilityRole="button"
@@ -429,36 +463,6 @@ export function NativeDeliverablePreviewSheet({
               </Pressable>
             ) : null}
             <Pressable
-              accessibilityLabel={message('conversation.deliverableCiteInChat')}
-              accessibilityRole="button"
-              hitSlop={6}
-              onPress={citeInChat}
-              style={({ pressed }) => [s.pillBtnAccent, pressed && s.pressed]}
-            >
-              <Text style={s.pillTextAccent}>@</Text>
-            </Pressable>
-            {textContent !== undefined ? (
-              <Pressable
-                accessibilityLabel={message('conversation.copyMessage')}
-                accessibilityRole="button"
-                hitSlop={6}
-                onPress={copyContent}
-                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-              >
-                <NativeIcon color={theme.colors.inkMuted} name="copy-outline" size={18} />
-              </Pressable>
-            ) : (
-              <Pressable
-                accessibilityLabel={message('conversation.copyPath')}
-                accessibilityRole="button"
-                hitSlop={6}
-                onPress={copyPath}
-                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-              >
-                <NativeIcon color={theme.colors.inkMuted} name="link-outline" size={18} />
-              </Pressable>
-            )}
-            <Pressable
               accessibilityLabel={message('conversation.shareDeliverable')}
               accessibilityRole="button"
               disabled={sharing}
@@ -473,13 +477,13 @@ export function NativeDeliverablePreviewSheet({
               )}
             </Pressable>
             <Pressable
-              accessibilityLabel={message('common.close')}
+              accessibilityLabel={message('conversation.deliverableCiteInChat')}
               accessibilityRole="button"
               hitSlop={6}
-              onPress={onClose}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+              onPress={citeInChat}
+              style={({ pressed }) => [s.pillBtnAccent, pressed && s.pressed]}
             >
-              <NativeIcon color={theme.colors.ink} name="close-outline" size={20} />
+              <Text style={s.pillTextAccent}>@</Text>
             </Pressable>
           </View>
           {findOpen && textContent !== undefined ? (
@@ -567,7 +571,10 @@ export function NativeDeliverablePreviewSheet({
               />
             </View>
           ) : (
-            <ScrollView contentContainerStyle={s.body} ref={scrollRef}>
+            <ScrollView
+              contentContainerStyle={[s.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
+              ref={scrollRef}
+            >
               {isMarkdown && renderMarkdown ? (
                 <NativeMarkdown markdown={textContent ?? ''} />
               ) : (
@@ -637,7 +644,23 @@ const makeStyles = (theme: AppTheme) =>
     headerTitleWrap: { flex: 1, gap: 2, minWidth: 0 },
     title: { color: theme.colors.ink, fontSize: 15, fontWeight: '600', lineHeight: 20 },
     subtitle: { color: theme.colors.inkTertiary, fontSize: 11, lineHeight: 15 },
-    iconBtn: { alignItems: 'center', height: 34, justifyContent: 'center', width: 34 },
+    toolbar: {
+      alignItems: 'center',
+      borderBottomColor: theme.colors.borderHairline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    iconBtn: {
+      alignItems: 'center',
+      borderRadius: theme.radius.control,
+      height: 36,
+      justifyContent: 'center',
+      width: 36,
+    },
     pillBtn: {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.pill,

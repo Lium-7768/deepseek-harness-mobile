@@ -232,4 +232,5 @@ export const conversation = {
   sessionMarkdownCopied: '已复制完整对话 Markdown',
   loadingConversation: '正在加载对话内容…',
   syncingConversation: '正在同步最新对话…',
+  moreActions: '更多操作',
 } as const

@@ -20,6 +20,7 @@ describe('mobile connection cache scope', () => {
     })
     expect(first).toBe(sameDevice)
     expect(first).not.toBe(otherDevice)
+    expect(first).not.toContain('\u0000')
     expect(mobileConnectionScope(undefined)).toBeUndefined()
   })
 })

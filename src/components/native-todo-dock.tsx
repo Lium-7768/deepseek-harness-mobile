@@ -14,7 +14,7 @@ import { showSnackbar } from '@/state/snackbar'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 
 /**
  * Renders the task list the desktop registers as `conversation.input.dock` id
@@ -29,14 +29,17 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
  * @returns The dock, or `null` when the projection holds no task.
  */
 export function NativeTodoDock({
+  keyboardOpen = false,
   sessionId,
   todos,
 }: {
+  keyboardOpen?: boolean
   sessionId?: string | undefined
   todos: TodoItem[] | undefined
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const { height } = useWindowDimensions()
   const [expanded, setExpanded] = useState(false)
   const [expandedIndices, setExpandedIndices] = useState<ReadonlySet<number>>(() => new Set())
   const ratio = useMemo(() => (todos ? todoCompletionRatio(todos) : 0), [todos])
@@ -128,7 +131,10 @@ export function NativeTodoDock({
           ) : null}
         </View>
         {expanded ? (
-          <ScrollView style={s.scroll}>
+          <ScrollView
+            style={[s.scroll, { maxHeight: Math.min(180, Math.round(height * (keyboardOpen ? 0.18 : 0.24))) }]}
+            nestedScrollEnabled
+          >
             <View style={s.list}>
               {todos.map((todo, index) => {
                 const rowWrapped = expandedIndices.has(index)
@@ -191,16 +197,19 @@ const makeStyles = (theme: AppTheme) =>
     markerDotCompleted: { backgroundColor: theme.colors.success },
     markerDotPending: { backgroundColor: theme.colors.inkFaint },
     headerRow: { alignItems: 'center', flexDirection: 'row', gap: 8, minWidth: 0 },
-    header: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 10, minWidth: 0 },
+    header: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 10, minHeight: 36, minWidth: 0 },
     lead: { alignItems: 'center', justifyContent: 'center', width: 16 },
     title: { color: theme.colors.ink, flexShrink: 0, fontSize: 13, fontWeight: '500', lineHeight: 24 },
     progress: { color: theme.colors.inkTertiary, flex: 1, fontSize: 13, lineHeight: 20, minWidth: 0 },
     chevron: { alignItems: 'center', justifyContent: 'center' },
     citePill: {
+      alignItems: 'center',
       backgroundColor: theme.colors.accentSoft,
       borderRadius: theme.radius.pill,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      justifyContent: 'center',
+      minHeight: 30,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
     },
     citePillText: { color: theme.colors.accentText, fontSize: 11, fontWeight: '600', lineHeight: 15 },
     scroll: { maxHeight: 180 },

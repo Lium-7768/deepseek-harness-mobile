@@ -11,6 +11,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileReferenceFileCandidate, MobileReferencePayload } from '@/types/mobile'
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 const EMPTY_PATHS: readonly string[] = []
 
@@ -33,6 +34,7 @@ export function NativeWorkspaceFilesSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const [dirPrefix, setDirPrefix] = useState('')
   const [filterText, setFilterText] = useState('')
   const [loading, setLoading] = useState(false)
@@ -189,7 +191,7 @@ export function NativeWorkspaceFilesSheet({
         ) : null}
         <FlashList
           getItemType={(item) => item.kind}
-          contentContainerStyle={s.list}
+          contentContainerStyle={[s.list, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
           data={items}
           keyboardShouldPersistTaps="handled"
           keyExtractor={(item) => `${item.kind}:${item.path}`}
@@ -281,7 +283,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: 12,
     },
     title: { color: theme.colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 22 },
-    closeBtn: { alignItems: 'center', height: 32, justifyContent: 'center', width: 32 },
+    closeBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
     searchBar: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,

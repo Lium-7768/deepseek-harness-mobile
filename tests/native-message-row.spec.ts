@@ -9,7 +9,10 @@ vi.mock('react-native', () => ({
   Text: 'Text',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
-  Platform: { OS: 'ios' },
+  ActivityIndicator: 'ActivityIndicator',
+  TextInput: 'TextInput',
+  Share: { share: vi.fn(async () => ({ action: 'sharedAction' })) },
+  Platform: { OS: 'ios', select: (map: Record<string, unknown>) => map.ios ?? map.default },
   AccessibilityInfo: { announceForAccessibility: vi.fn() },
   useWindowDimensions: () => ({ width: dimensions.width, height: 874, fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -72,7 +75,7 @@ vi.mock('@/components/native-anchored-panel', () => ({
 vi.mock('@/components/haptics', () => ({ tapFeedback: vi.fn() }))
 vi.mock('expo-clipboard', () => ({ setStringAsync: vi.fn(async () => undefined) }))
 
-import { MessageRow } from '@/components/session-message-row'
+import { MessageActions, MessageRow } from '@/components/session-message-row'
 
 afterEach(() => {
   dimensions.width = 402
@@ -168,5 +171,97 @@ describe('MessageRow turn usage presentation', () => {
     expect(joined).toContain('缓存写入')
     expect(joined).toContain('其中推理')
     expect(joined).toContain('请求次数')
+  })
+})
+
+describe('MessageActions overflow menu', () => {
+  it('consolidates select, share, quote, and branch into the overflow menu', async () => {
+    const { fireEvent } = await import('./support/native-testing')
+    const onQuote = vi.fn()
+    const onBranch = vi.fn()
+    const renderer = await render(
+      createElement(MessageActions, {
+        alignment: 'assistant',
+        onBranch,
+        onQuote,
+        text: 'Hello from assistant',
+        time: new Date(2026, 10, 20, 22, 7).getTime(),
+      }),
+    )
+
+    // Primary copy button is visible; secondary items live inside the overflow menu.
+    expect(
+      renderer.container.queryAll((n) => n.type === 'Pressable' && n.props.accessibilityLabel === '复制消息'),
+    ).toHaveLength(1)
+    expect(
+      renderer.container.queryAll((n) => n.type === 'Pressable' && n.props.accessibilityLabel === '自由选择文本'),
+    ).toHaveLength(0)
+
+    const moreBtn = renderer.container.queryAll(
+      (n) => n.type === 'Pressable' && n.props.accessibilityLabel === '更多操作',
+    )[0]!
+    await act(async () => {
+      fireEvent.press(moreBtn)
+    })
+
+    expect(
+      renderer.container.queryAll((n) => n.type === 'Pressable' && n.props.accessibilityLabel === '自由选择文本'),
+    ).toHaveLength(1)
+    expect(
+      renderer.container.queryAll((n) => n.type === 'Pressable' && n.props.accessibilityLabel === '分享消息'),
+    ).toHaveLength(1)
+    const quoteOption = renderer.container.queryAll(
+      (n) => n.type === 'Pressable' && n.props.accessibilityLabel === '引用这条消息',
+    )[0]!
+    await act(async () => {
+      fireEvent.press(quoteOption)
+    })
+    expect(onQuote).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      fireEvent.press(moreBtn)
+    })
+    const branchOption = renderer.container.queryAll(
+      (n) => n.type === 'Pressable' && n.props.accessibilityLabel === '在新对话中分支',
+    )[0]!
+    await act(async () => {
+      fireEvent.press(branchOption)
+    })
+    expect(onBranch).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens NativeSelectTextSheet after menu modal dismissal when selectText is chosen', async () => {
+    vi.useFakeTimers()
+    try {
+      const { fireEvent } = await import('./support/native-testing')
+      const renderer = await render(
+        createElement(MessageActions, {
+          alignment: 'assistant',
+          text: 'Selectable paragraph',
+        }),
+      )
+      const moreBtn = renderer.container.queryAll(
+        (n) => n.type === 'Pressable' && n.props.accessibilityLabel === '更多操作',
+      )[0]!
+      await act(async () => {
+        fireEvent.press(moreBtn)
+      })
+      const selectOption = renderer.container.queryAll(
+        (n) => n.type === 'Pressable' && n.props.accessibilityLabel === '自由选择文本',
+      )[0]!
+      await act(async () => {
+        fireEvent.press(selectOption)
+      })
+      // Wait for iOS fade Modal dismissal before presenting NativeSelectTextSheet
+      expect(renderer.container.queryAll((n) => n.type === 'TextInput')).toHaveLength(0)
+      await act(async () => {
+        vi.advanceTimersByTime(300)
+      })
+      const inputs = renderer.container.queryAll((n) => n.type === 'TextInput')
+      expect(inputs).toHaveLength(1)
+      expect(inputs[0]?.props.value).toBe('Selectable paragraph')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

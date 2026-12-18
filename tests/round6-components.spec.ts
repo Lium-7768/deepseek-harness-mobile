@@ -23,10 +23,11 @@ vi.mock('expo-clipboard', () => ({
   setStringAsync: clipboardSetSpy,
 }))
 vi.mock('@shopify/flash-list', async () => {
-  const { createElement: h } = await import('react')
+  const { createElement: h, Fragment } = await import('react')
   return {
     FlashList: (props: {
       data: readonly unknown[]
+      keyExtractor?: (item: unknown, index: number) => string
       renderItem: (info: { item: unknown; index: number }) => unknown
       ListEmptyComponent?: unknown
     }) =>
@@ -35,7 +36,13 @@ vi.mock('@shopify/flash-list', async () => {
         null,
         props.data.length === 0
           ? (props.ListEmptyComponent as never)
-          : props.data.map((item, index) => props.renderItem({ item, index }) as never),
+          : props.data.map((item, index) =>
+              h(
+                Fragment,
+                { key: props.keyExtractor?.(item, index) ?? index },
+                props.renderItem({ item, index }) as never,
+              ),
+            ),
       ),
   }
 })

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement } from 'react'
+import * as Clipboard from 'expo-clipboard'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from './support/native-testing'
 
@@ -203,6 +204,20 @@ describe('Round 5 mobile UI components', () => {
 
     await fireEvent.press(screen.getByLabelText('跑测试并修复'))
     expect(inserted[1]).toContain('运行相关测试')
+
+    const withText = await render(
+      createElement(NativeComposerAssistBar, {
+        disabled: false,
+        focused: true,
+        hasText: true,
+        onInsertText: (s) => inserted.push(s),
+        onPasteImage: async () => undefined,
+      }),
+    )
+    expect(withText.getByLabelText('粘贴截图')).toBeDefined()
+    expect(withText.getByLabelText('粘贴为代码块')).toBeDefined()
+    expect(Clipboard.hasImageAsync).not.toHaveBeenCalled()
+    expect(Clipboard.hasStringAsync).not.toHaveBeenCalled()
   })
 
   it('renders pending approval count pill on SessionItem in the drawer', async () => {

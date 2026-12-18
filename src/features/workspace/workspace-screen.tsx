@@ -188,7 +188,7 @@ export default function WorkspaceScreen(): React.JSX.Element {
         style={s.canvas}
       >
         <ScrollView
-          contentContainerStyle={s.startScroll}
+          contentContainerStyle={[s.startScroll, { paddingBottom: Math.max(24, insets.bottom + 16) }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >

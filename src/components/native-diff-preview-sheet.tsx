@@ -18,6 +18,7 @@ import { MONOSPACE_FONT } from '@/theme/platform'
 import { FIXED_GEOMETRY_FONT_CAP } from '@/theme/text-scale'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 const APPROX_ROW_HEIGHT = 22
 
@@ -36,6 +37,7 @@ export function NativeDiffPreviewSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const [wrapLines, setWrapLines] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -157,88 +159,6 @@ export function NativeDiffPreviewSheet({
             </View>
           </View>
           <View style={s.actions}>
-            {hunkIndices.length > 1 ? (
-              <>
-                <Pressable
-                  accessibilityLabel={message('tool.diffPrevHunk')}
-                  accessibilityRole="button"
-                  hitSlop={6}
-                  onPress={() => stepHunk(-1)}
-                  style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-                >
-                  <NativeIcon name="chevron-up-outline" size={15} color={theme.colors.inkMuted} />
-                </Pressable>
-                <Pressable
-                  accessibilityLabel={message('tool.diffNextHunk')}
-                  accessibilityRole="button"
-                  hitSlop={6}
-                  onPress={() => stepHunk(1)}
-                  style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-                >
-                  <NativeIcon name="chevron-down-outline" size={15} color={theme.colors.inkMuted} />
-                </Pressable>
-              </>
-            ) : null}
-            <Pressable
-              accessibilityLabel={message('tool.diffSearchToggle')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: searchOpen }}
-              hitSlop={6}
-              onPress={() => {
-                tapFeedback()
-                setSearchOpen((prev) => !prev)
-              }}
-              style={({ pressed }) => [s.iconBtn, searchOpen && s.iconBtnActive, pressed && s.pressed]}
-            >
-              <NativeIcon
-                name="search-outline"
-                size={15}
-                color={searchOpen ? theme.colors.accent : theme.colors.inkMuted}
-              />
-            </Pressable>
-            <Pressable
-              accessibilityLabel={message('tool.diffWrapToggle')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: wrapLines }}
-              hitSlop={6}
-              onPress={() => {
-                tapFeedback()
-                setWrapLines((prev) => !prev)
-              }}
-              style={({ pressed }) => [s.iconBtn, wrapLines && s.iconBtnActive, pressed && s.pressed]}
-            >
-              <NativeIcon
-                name={wrapLines ? 'wrap-fill' : 'nowrap-fill'}
-                size={15}
-                color={wrapLines ? theme.colors.accent : theme.colors.inkMuted}
-              />
-            </Pressable>
-            {onOpenFile ? (
-              <Pressable
-                accessibilityLabel={message('tool.openFilePreview')}
-                accessibilityRole="button"
-                hitSlop={6}
-                onPress={() => {
-                  tapFeedback()
-                  onClose()
-                  onOpenFile(change.path)
-                }}
-                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-              >
-                <NativeIcon name="deliver-doc" size={15} color={theme.colors.inkMuted} />
-              </Pressable>
-            ) : null}
-            {draftScope ? (
-              <Pressable
-                accessibilityLabel={message('tool.diffCiteInChat')}
-                accessibilityRole="button"
-                hitSlop={6}
-                onPress={citeInChat}
-                style={({ pressed }) => [s.citeBtn, pressed && s.pressed]}
-              >
-                <Text style={s.citeText}>{message('tool.diffCiteInChat')}</Text>
-              </Pressable>
-            ) : null}
             <Pressable
               accessibilityLabel={message('tool.diffCopyPatch')}
               accessibilityRole="button"
@@ -246,7 +166,7 @@ export function NativeDiffPreviewSheet({
               onPress={() => void copyPatch()}
               style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
             >
-              <NativeIcon name="copy-outline" size={15} color={theme.colors.inkMuted} />
+              <NativeIcon name="copy-outline" size={16} color={theme.colors.inkMuted} />
             </Pressable>
             <Pressable
               accessibilityLabel={message('common.close')}
@@ -258,6 +178,90 @@ export function NativeDiffPreviewSheet({
               <NativeIcon name="close-outline" size={18} color={theme.colors.ink} />
             </Pressable>
           </View>
+        </View>
+        <View style={s.toolbar}>
+          {hunkIndices.length > 1 ? (
+            <>
+              <Pressable
+                accessibilityLabel={message('tool.diffPrevHunk')}
+                accessibilityRole="button"
+                hitSlop={6}
+                onPress={() => stepHunk(-1)}
+                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+              >
+                <NativeIcon name="chevron-up-outline" size={15} color={theme.colors.inkMuted} />
+              </Pressable>
+              <Pressable
+                accessibilityLabel={message('tool.diffNextHunk')}
+                accessibilityRole="button"
+                hitSlop={6}
+                onPress={() => stepHunk(1)}
+                style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+              >
+                <NativeIcon name="chevron-down-outline" size={15} color={theme.colors.inkMuted} />
+              </Pressable>
+            </>
+          ) : null}
+          <Pressable
+            accessibilityLabel={message('tool.diffSearchToggle')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: searchOpen }}
+            hitSlop={6}
+            onPress={() => {
+              tapFeedback()
+              setSearchOpen((prev) => !prev)
+            }}
+            style={({ pressed }) => [s.iconBtn, searchOpen && s.iconBtnActive, pressed && s.pressed]}
+          >
+            <NativeIcon
+              name="search-outline"
+              size={15}
+              color={searchOpen ? theme.colors.accent : theme.colors.inkMuted}
+            />
+          </Pressable>
+          <Pressable
+            accessibilityLabel={message('tool.diffWrapToggle')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: wrapLines }}
+            hitSlop={6}
+            onPress={() => {
+              tapFeedback()
+              setWrapLines((prev) => !prev)
+            }}
+            style={({ pressed }) => [s.iconBtn, wrapLines && s.iconBtnActive, pressed && s.pressed]}
+          >
+            <NativeIcon
+              name={wrapLines ? 'wrap-fill' : 'nowrap-fill'}
+              size={15}
+              color={wrapLines ? theme.colors.accent : theme.colors.inkMuted}
+            />
+          </Pressable>
+          {onOpenFile ? (
+            <Pressable
+              accessibilityLabel={message('tool.openFilePreview')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => {
+                tapFeedback()
+                onClose()
+                onOpenFile(change.path)
+              }}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon name="deliver-doc" size={15} color={theme.colors.inkMuted} />
+            </Pressable>
+          ) : null}
+          {draftScope ? (
+            <Pressable
+              accessibilityLabel={message('tool.diffCiteInChat')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={citeInChat}
+              style={({ pressed }) => [s.citeBtn, pressed && s.pressed]}
+            >
+              <Text style={s.citeText}>{message('tool.diffCiteInChat')}</Text>
+            </Pressable>
+          ) : null}
         </View>
         {searchOpen ? (
           <View style={s.searchBar}>
@@ -290,7 +294,11 @@ export function NativeDiffPreviewSheet({
             <Text style={s.emptyText}>{message('tool.diffSearchEmpty')}</Text>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={s.verticalScroll} ref={scrollRef} style={s.flex}>
+          <ScrollView
+            contentContainerStyle={[s.verticalScroll, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
+            ref={scrollRef}
+            style={s.flex}
+          >
             {wrapLines ? (
               linesBody
             ) : (
@@ -329,23 +337,34 @@ const makeStyles = (theme: AppTheme) =>
     statRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
     stat: { color: theme.colors.inkTertiary, fontFamily: MONOSPACE_FONT, fontSize: 11, lineHeight: 16 },
     hunkBadge: { color: theme.colors.accentText, fontSize: 11, fontWeight: '500', lineHeight: 16 },
-    actions: { alignItems: 'center', flexDirection: 'row', gap: 5 },
+    actions: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+    toolbar: {
+      alignItems: 'center',
+      borderBottomColor: theme.colors.borderHairline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
     iconBtn: {
       alignItems: 'center',
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.control,
-      height: 30,
+      height: 36,
       justifyContent: 'center',
-      width: 30,
+      width: 36,
     },
     iconBtnActive: { backgroundColor: theme.colors.accentSoft },
     citeBtn: {
       alignItems: 'center',
       backgroundColor: theme.colors.accentSoft,
       borderRadius: theme.radius.control,
-      height: 30,
+      height: 36,
       justifyContent: 'center',
-      paddingHorizontal: 9,
+      marginLeft: 'auto',
+      paddingHorizontal: 12,
     },
     citeText: { color: theme.colors.accentText, fontSize: 12, fontWeight: '600', lineHeight: 16 },
     searchBar: {

@@ -202,7 +202,7 @@ const makeStyles = (theme: AppTheme) =>
       lineHeight: 16,
     },
     counterEmpty: { color: theme.colors.danger },
-    navBtn: { alignItems: 'center', height: 34, justifyContent: 'center', width: 32 },
+    navBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
     navBtnDisabled: { opacity: 0.35 },
     pressed: { opacity: 0.6 },
   })

@@ -6,7 +6,7 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileWorkspace, SessionSummary } from '@/types/mobile'
 import { useMemo } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 export interface DrawerAttentionItem {
   readonly pendingInteractions: number
@@ -101,7 +101,7 @@ export function NativeDrawerAttentionStrip({
         <Text style={s.sectionLabel}>{message('drawer.attentionSection')}</Text>
         <Text style={s.sectionCount}>{String(items.length)}</Text>
       </View>
-      <ScrollView contentContainerStyle={s.rail} horizontal showsHorizontalScrollIndicator={false}>
+      <View style={s.rail}>
         {items.map((item) => {
           const hasPending = item.pendingInteractions > 0
           const active = item.sessionId === currentSessionId
@@ -146,7 +146,7 @@ export function NativeDrawerAttentionStrip({
             </Pressable>
           )
         })}
-      </ScrollView>
+      </View>
     </View>
   )
 }
@@ -174,15 +174,15 @@ const makeStyles = (theme: AppTheme) =>
       fontVariant: ['tabular-nums'],
       lineHeight: 15,
     },
-    rail: { gap: 8, paddingHorizontal: 12 },
+    rail: { gap: 6, paddingHorizontal: 12 },
     card: {
       borderRadius: theme.radius.md,
       borderWidth: StyleSheet.hairlineWidth,
       gap: 3,
-      maxWidth: 184,
-      minWidth: 136,
+      minHeight: 44,
       paddingHorizontal: 10,
       paddingVertical: 8,
+      width: '100%',
     },
     cardWarning: {
       backgroundColor: theme.colors.warningSoft,

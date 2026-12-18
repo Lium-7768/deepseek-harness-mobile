@@ -27,12 +27,14 @@ export function isHighRiskApprovalReason(toolName: string, reason?: string): boo
 
 export const NativeInlineInteractionDock = memo(function NativeInlineInteractionDock({
   interactions,
+  keyboardOpen = false,
   onHold,
   onOpenFullScreen,
   onRespond,
   submitting,
 }: {
   interactions: readonly PendingInteraction[]
+  keyboardOpen?: boolean
   onHold?: (rpcId: string) => Promise<boolean>
   onOpenFullScreen: () => void
   onRespond: (rpcId: string, result: unknown) => void
@@ -40,7 +42,11 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const { height } = useWindowDimensions()
   const [collapsed, setCollapsed] = useState(false)
+  useEffect(() => {
+    if (keyboardOpen) setCollapsed(true)
+  }, [keyboardOpen])
   const head = interactions[0]
   if (!head) return null
 
@@ -105,21 +111,29 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
           </Pressable>
         </View>
       </View>
-      {collapsed ? null : isApproval ? (
-        <InlineApprovalBody
-          interaction={head}
-          onOpenFullScreen={onOpenFullScreen}
-          onRespond={onRespond}
-          submitting={submitting}
-        />
-      ) : (
-        <InlineQuestionBody
-          interaction={head}
-          onHold={onHold}
-          onOpenFullScreen={onOpenFullScreen}
-          onRespond={onRespond}
-          submitting={submitting}
-        />
+      {collapsed ? null : (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+          style={{ maxHeight: Math.max(140, Math.min(260, Math.round(height * (keyboardOpen ? 0.2 : 0.3)))) }}
+        >
+          {isApproval ? (
+            <InlineApprovalBody
+              interaction={head}
+              onOpenFullScreen={onOpenFullScreen}
+              onRespond={onRespond}
+              submitting={submitting}
+            />
+          ) : (
+            <InlineQuestionBody
+              interaction={head}
+              onHold={onHold}
+              onOpenFullScreen={onOpenFullScreen}
+              onRespond={onRespond}
+              submitting={submitting}
+            />
+          )}
+        </ScrollView>
       )}
     </View>
   )
@@ -535,16 +549,18 @@ const makeStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.warningSoft,
       flexDirection: 'row',
       justifyContent: 'space-between',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      minHeight: 44,
+      paddingLeft: 12,
+      paddingRight: 8,
+      paddingVertical: 4,
     },
-    headerTitleRow: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 6, minWidth: 0 },
-    headerActions: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+    headerTitleRow: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 6, minHeight: 36, minWidth: 0 },
+    headerActions: { alignItems: 'center', flexDirection: 'row', gap: 4 },
     kicker: { color: theme.colors.warningText, fontSize: 12, fontWeight: '600', lineHeight: 16 },
     collapsedSummary: { color: theme.colors.inkMuted, flex: 1, fontSize: 12, lineHeight: 16 },
-    linkBtn: { paddingHorizontal: 4, paddingVertical: 2 },
+    linkBtn: { justifyContent: 'center', minHeight: 36, paddingHorizontal: 8, paddingVertical: 6 },
     linkText: { color: theme.colors.accent, fontSize: 12, fontWeight: '500', lineHeight: 16 },
-    iconBtn: { alignItems: 'center', height: 24, justifyContent: 'center', width: 24 },
+    iconBtn: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
     body: { gap: 8, padding: 12 },
     title: { color: theme.colors.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
     detail: { color: theme.colors.inkMuted, fontSize: 13, lineHeight: 18 },
@@ -614,7 +630,7 @@ const makeStyles = (theme: AppTheme) =>
     optionChipActive: { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accent },
     optionText: { color: theme.colors.ink, fontSize: 13, fontWeight: '500', lineHeight: 18 },
     optionTextActive: { color: theme.colors.accent },
-    customLink: { alignItems: 'center', flexDirection: 'row', gap: 4, paddingVertical: 2 },
+    customLink: { alignItems: 'center', flexDirection: 'row', gap: 4, minHeight: 34, paddingVertical: 6 },
     customInput: {
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.border,
@@ -626,7 +642,7 @@ const makeStyles = (theme: AppTheme) =>
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
-    inlineMetaBtn: { alignItems: 'center', flexDirection: 'row', gap: 4, paddingVertical: 2 },
+    inlineMetaBtn: { alignItems: 'center', flexDirection: 'row', gap: 4, minHeight: 34, paddingVertical: 6 },
     inlineMetaText: { color: theme.colors.inkTertiary, fontSize: 12, fontWeight: '500' },
     inlineWarnText: { color: theme.colors.warningText, fontSize: 12, fontWeight: '500' },
     rememberLabel: { color: theme.colors.ink, fontSize: 13 },

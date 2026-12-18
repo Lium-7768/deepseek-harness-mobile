@@ -35,3 +35,9 @@ vi.mock('react-native-keyboard-controller', () => ({
   KeyboardAvoidingView: (props: { children?: ReactNode } & Record<string, unknown>) =>
     createElement('KeyboardAvoidingView', props, props.children),
 }))
+
+vi.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: 'SafeAreaView',
+  SafeAreaProvider: ({ children }: { children?: ReactNode }) => children ?? null,
+  useSafeAreaInsets: () => ({ top: 44, bottom: 34, left: 0, right: 0 }),
+}))

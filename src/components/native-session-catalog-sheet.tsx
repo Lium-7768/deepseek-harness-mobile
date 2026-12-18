@@ -10,7 +10,7 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileJobView, MobileSubagentEntry } from '@/types/mobile'
 import { useState } from 'react'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 
 export function NativeSessionCatalogSheet({
   api,
@@ -35,6 +35,7 @@ export function NativeSessionCatalogSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const { height } = useWindowDimensions()
   const [selectedJob, setSelectedJob] = useState<MobileJobView | undefined>(undefined)
   const [killingJobId, setKillingJobId] = useState<string | undefined>(undefined)
   type ChildEntry = Extract<MobileSubagentEntry, { kind: 'child' }>
@@ -80,7 +81,7 @@ export function NativeSessionCatalogSheet({
     <>
       <NativeAnchoredPanel onClose={onClose} open={open}>
         <View style={s.content}>
-          <ScrollView contentContainerStyle={s.list} style={s.scroll}>
+          <ScrollView contentContainerStyle={s.list} style={[s.scroll, { maxHeight: Math.round(height * 0.56) }]}>
             {children.length === 0 && diagnostics.length === 0 ? null : (
               <View style={s.section}>
                 <View style={s.sectionHead}>

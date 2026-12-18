@@ -11,30 +11,31 @@ import { showSnackbar } from '@/state/snackbar'
 import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useEffect, useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { NativeKeyboardAvoidingView } from '@/components/native-keyboard-avoiding-view'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export function NativeComposerAssistBar({
   disabled,
   focused,
-  hasText,
+  hasText: _hasText,
   onInsertText,
   onPasteImage,
 }: {
   readonly disabled: boolean
   readonly focused: boolean
-  readonly hasText: boolean
+  readonly hasText?: boolean
   readonly onInsertText: (snippet: string) => void
   readonly onPasteImage: () => Promise<void>
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const customItems = useQuickPromptsStore((state) => state.customItems)
   const hydrate = useQuickPromptsStore((state) => state.hydrate)
   const addPrompt = useQuickPromptsStore((state) => state.addPrompt)
   const removePrompt = useQuickPromptsStore((state) => state.removePrompt)
 
-  const [hasClipImage, setHasClipImage] = useState(false)
-  const [hasClipText, setHasClipText] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [draftLabel, setDraftLabel] = useState('')
   const [draftBody, setDraftBody] = useState('')
@@ -43,25 +44,9 @@ export function NativeComposerAssistBar({
     void hydrate()
   }, [hydrate])
 
-  useEffect(() => {
-    if (!focused || disabled) return
-    let active = true
-    void import('expo-clipboard')
-      .then((clip) => Promise.all([clip.hasImageAsync().catch(() => false), clip.hasStringAsync().catch(() => false)]))
-      .then(([img, str]) => {
-        if (!active) return
-        setHasClipImage(img)
-        setHasClipText(str)
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-    }
-  }, [disabled, focused])
-
   const allPrompts = useMemo<QuickPromptItem[]>(() => [...customItems, ...builtinQuickPrompts()], [customItems])
 
-  const visible = focused && !hasText && !disabled
+  const visible = focused && !disabled
   if (!visible && !editorOpen) return null
 
   const handlePasteCodeBlock = async (): Promise<void> => {
@@ -98,31 +83,27 @@ export function NativeComposerAssistBar({
           keyboardShouldPersistTaps="always"
           showsHorizontalScrollIndicator={false}
         >
-          {hasClipImage ? (
-            <Pressable
-              accessibilityLabel={message('composer.pasteClipboardImageChip')}
-              accessibilityRole="button"
-              onPress={() => {
-                tapFeedback()
-                void onPasteImage()
-              }}
-              style={({ pressed }) => [s.accentChip, pressed && s.pressed]}
-            >
-              <NativeIcon name="paperclip-outline" size={12} color={theme.colors.accentText} />
-              <Text style={s.accentChipText}>{message('composer.pasteClipboardImageChip')}</Text>
-            </Pressable>
-          ) : null}
-          {hasClipText ? (
-            <Pressable
-              accessibilityLabel={message('composer.pasteClipboardCodeChip')}
-              accessibilityRole="button"
-              onPress={() => void handlePasteCodeBlock()}
-              style={({ pressed }) => [s.accentChip, pressed && s.pressed]}
-            >
-              <NativeIcon name="code-outline" size={12} color={theme.colors.accentText} />
-              <Text style={s.accentChipText}>{message('composer.pasteClipboardCodeChip')}</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            accessibilityLabel={message('composer.pasteClipboardImageChip')}
+            accessibilityRole="button"
+            onPress={() => {
+              tapFeedback()
+              void onPasteImage()
+            }}
+            style={({ pressed }) => [s.accentChip, pressed && s.pressed]}
+          >
+            <NativeIcon name="paperclip-outline" size={12} color={theme.colors.accentText} />
+            <Text style={s.accentChipText}>{message('composer.pasteClipboardImageChip')}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel={message('composer.pasteClipboardCodeChip')}
+            accessibilityRole="button"
+            onPress={() => void handlePasteCodeBlock()}
+            style={({ pressed }) => [s.accentChip, pressed && s.pressed]}
+          >
+            <NativeIcon name="code-outline" size={12} color={theme.colors.accentText} />
+            <Text style={s.accentChipText}>{message('composer.pasteClipboardCodeChip')}</Text>
+          </Pressable>
           {allPrompts.map((item) => (
             <Pressable
               accessibilityLabel={item.label}
@@ -164,7 +145,10 @@ export function NativeComposerAssistBar({
       ) : null}
       {editorOpen ? (
         <Modal animationType="fade" onRequestClose={() => setEditorOpen(false)} transparent visible={editorOpen}>
-          <View style={s.backdrop}>
+          <NativeKeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={[s.backdrop, { paddingBottom: Math.max(16, insets.bottom + 12) }]}
+          >
             <View style={s.dialog}>
               <Text style={s.dialogTitle}>{message('composer.quickPromptAddTitle')}</Text>
               <TextInput
@@ -211,7 +195,7 @@ export function NativeComposerAssistBar({
                 </Pressable>
               </View>
             </View>
-          </View>
+          </NativeKeyboardAvoidingView>
         </Modal>
       ) : null}
     </>
@@ -234,9 +218,11 @@ const makeStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.pill,
       borderWidth: StyleSheet.hairlineWidth,
       flexDirection: 'row',
-      gap: 4,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      gap: 5,
+      justifyContent: 'center',
+      minHeight: 34,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
     },
     accentChipText: { color: theme.colors.accentText, fontSize: 12, fontWeight: '600', lineHeight: 16 },
     chip: {
@@ -245,8 +231,10 @@ const makeStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border,
       borderRadius: theme.radius.pill,
       borderWidth: StyleSheet.hairlineWidth,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      justifyContent: 'center',
+      minHeight: 34,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
     },
     customChip: { borderColor: theme.colors.accent },
     chipText: { color: theme.colors.ink, fontSize: 12, lineHeight: 16 },
@@ -255,9 +243,11 @@ const makeStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.radius.pill,
       flexDirection: 'row',
-      gap: 3,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      gap: 4,
+      justifyContent: 'center',
+      minHeight: 34,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
     },
     addChipText: { color: theme.colors.inkMuted, fontSize: 12, lineHeight: 16 },
     backdrop: {

@@ -10,6 +10,7 @@ import {
 import { copyTextLabel, measureCopy } from '@/components/copy-feedback'
 import { tapFeedback } from '@/components/haptics'
 import { NativeAnchoredPanel } from '@/components/native-anchored-panel'
+import { NativeMenuPanel, type NativeMenuOption } from '@/components/native-menu-panel'
 import { NativeSelectTextSheet } from '@/components/native-select-text-sheet'
 import { shareAssistantMessage } from '@/export/message-share'
 import { NativeContextRow } from '@/components/native-context-row'
@@ -39,7 +40,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { FIXED_GEOMETRY_FONT_CAP } from '@/theme/text-scale'
 import * as Clipboard from 'expo-clipboard'
 import { memo, useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
 
 const copyCodeBlock = async (code: string): Promise<void> => {
   await Clipboard.setStringAsync(code)
@@ -312,14 +313,17 @@ export function MessageActions({
   const s = useThemedStyles(makeSessionStyles)
   const [copied, setCopied] = useState(false)
   const [selectOpen, setSelectOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
   // The phone cannot show the selection a copy takes, so the confirmation names it.
   const [copySize, setCopySize] = useState<string | undefined>(undefined)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current)
+      if (selectTimer.current !== null) clearTimeout(selectTimer.current)
     },
     [],
   )
@@ -388,59 +392,85 @@ export function MessageActions({
           {copySize}
         </Text>
       )}
-      {compact || !text ? null : (
-        <Pressable
-          android_ripple={{ borderless: false }}
-          accessibilityRole="button"
-          accessibilityLabel={message('conversation.selectText')}
-          onPress={() => setSelectOpen(true)}
-          hitSlop={MESSAGE_ACTION_HIT_SLOP}
-          style={({ pressed }) => [messageActionLayout(alignment), s.actionButton, pressed && s.pressed]}
-        >
-          <NativeIcon name="flat-list-outline" size={14} color={theme.colors.inkTertiary} />
-        </Pressable>
-      )}
-      {selectOpen ? <NativeSelectTextSheet open={selectOpen} onClose={() => setSelectOpen(false)} text={text} /> : null}
-      {compact || !text || alignment !== 'assistant' ? null : (
-        <Pressable
-          android_ripple={{ borderless: false }}
-          accessibilityRole="button"
-          accessibilityLabel={message('conversation.shareMessage')}
-          onPress={() => {
-            tapFeedback()
-            void shareAssistantMessage(text)
-          }}
-          hitSlop={MESSAGE_ACTION_HIT_SLOP}
-          style={({ pressed }) => [messageActionLayout(alignment), s.actionButton, pressed && s.pressed]}
-        >
-          <NativeIcon name="share-outline" size={14} color={theme.colors.inkTertiary} />
-        </Pressable>
-      )}
-      {onQuote === undefined ? null : (
-        <Pressable
-          android_ripple={{ borderless: false }}
-          accessibilityRole="button"
-          accessibilityLabel={message('conversation.quoteMessage')}
-          onPress={onQuote}
-          hitSlop={MESSAGE_ACTION_HIT_SLOP}
-          style={({ pressed }) => [messageActionLayout(alignment), s.actionButton, pressed && s.pressed]}
-        >
-          <NativeIcon name="chevrons-up-down-outline" size={15} color={theme.colors.inkTertiary} />
-        </Pressable>
-      )}
       {trailing}
-      {onBranch === undefined ? null : (
-        <Pressable
-          android_ripple={{ borderless: false }}
-          accessibilityRole="button"
-          accessibilityLabel={message('conversation.branchFromMessage')}
-          onPress={onBranch}
-          hitSlop={MESSAGE_ACTION_HIT_SLOP}
-          style={({ pressed }) => [messageActionLayout(alignment), s.actionButton, pressed && s.pressed]}
-        >
-          <NativeIcon name="branch-outline" size={16} color={theme.colors.inkTertiary} />
-        </Pressable>
-      )}
+      {(() => {
+        const overflowOptions: NativeMenuOption[] = []
+        if (!compact && text) {
+          overflowOptions.push({
+            icon: 'flat-list-outline',
+            label: message('conversation.selectText'),
+            value: 'select',
+          })
+        }
+        if (!compact && text && alignment === 'assistant') {
+          overflowOptions.push({
+            icon: 'share-outline',
+            label: message('conversation.shareMessage'),
+            value: 'share',
+          })
+        }
+        if (onQuote !== undefined) {
+          overflowOptions.push({
+            icon: 'chevrons-up-down-outline',
+            label: message('conversation.quoteMessage'),
+            value: 'quote',
+          })
+        }
+        if (onBranch !== undefined) {
+          overflowOptions.push({
+            icon: 'branch-outline',
+            label: message('conversation.branchFromMessage'),
+            value: 'branch',
+          })
+        }
+        if (overflowOptions.length === 0) return null
+        return (
+          <>
+            <Pressable
+              android_ripple={{ borderless: false }}
+              accessibilityRole="button"
+              accessibilityLabel={message('conversation.moreActions')}
+              onPress={() => {
+                if (selectTimer.current !== null) {
+                  clearTimeout(selectTimer.current)
+                  selectTimer.current = null
+                }
+                tapFeedback()
+                setMoreOpen(true)
+              }}
+              hitSlop={MESSAGE_ACTION_HIT_SLOP}
+              style={({ pressed }) => [messageActionLayout(alignment), s.actionButton, pressed && s.pressed]}
+            >
+              <NativeIcon name="ellipsis-outline" size={16} color={theme.colors.inkTertiary} />
+            </Pressable>
+            <NativeMenuPanel
+              actionMenu
+              groups={[{ options: overflowOptions }]}
+              onClose={() => setMoreOpen(false)}
+              onSelect={(value) => {
+                setMoreOpen(false)
+                if (value === 'select') {
+                  if (Platform.OS === 'ios') {
+                    if (selectTimer.current !== null) clearTimeout(selectTimer.current)
+                    selectTimer.current = setTimeout(() => {
+                      selectTimer.current = null
+                      setSelectOpen(true)
+                    }, 300)
+                  } else {
+                    setSelectOpen(true)
+                  }
+                } else if (value === 'share') {
+                  tapFeedback()
+                  void shareAssistantMessage(text)
+                } else if (value === 'quote') onQuote?.()
+                else if (value === 'branch') onBranch?.()
+              }}
+              open={moreOpen}
+            />
+          </>
+        )
+      })()}
+      {selectOpen ? <NativeSelectTextSheet open={selectOpen} onClose={() => setSelectOpen(false)} text={text} /> : null}
       {compact || time === undefined || alignment !== 'assistant' ? null : (
         <Text ellipsizeMode="tail" numberOfLines={1} style={[s.actionTime, s.actionTimeEnd]}>
           {formatMessageTime(time)}

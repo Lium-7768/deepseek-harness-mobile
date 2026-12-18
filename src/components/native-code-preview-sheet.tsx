@@ -11,6 +11,7 @@ import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { MONOSPACE_FONT } from '@/theme/platform'
 import { useMemo, useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export interface CodePreviewTarget {
   readonly code: string
@@ -31,6 +32,7 @@ export function NativeCodePreviewSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const [showLineNumbers, setShowLineNumbers] = useState(true)
   const [wrapped, setWrapped] = useState(false)
 
@@ -118,6 +120,26 @@ export function NativeCodePreviewSheet({
               <Text style={s.subtitle}>{`${String(lines.length)} L`}</Text>
             </View>
             <Pressable
+              accessibilityLabel={message('markdown.copyCode')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => void copyCode()}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon color={theme.colors.inkMuted} name="copy-outline" size={18} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={message('common.close')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={onClose}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon color={theme.colors.ink} name="close-outline" size={20} />
+            </Pressable>
+          </View>
+          <View style={s.toolbar}>
+            <Pressable
               accessibilityLabel={message('markdown.codeSheetLineNumbers')}
               accessibilityRole="button"
               accessibilityState={{ selected: showLineNumbers }}
@@ -149,24 +171,8 @@ export function NativeCodePreviewSheet({
                 <Text style={s.pillTextAccent}>{message('markdown.codeSheetCiteInChat')}</Text>
               </Pressable>
             ) : null}
-            <Pressable
-              accessibilityLabel={message('markdown.copyCode')}
-              accessibilityRole="button"
-              onPress={() => void copyCode()}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-            >
-              <NativeIcon color={theme.colors.inkMuted} name="copy-outline" size={18} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel={message('common.close')}
-              accessibilityRole="button"
-              onPress={onClose}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-            >
-              <NativeIcon color={theme.colors.ink} name="close-outline" size={20} />
-            </Pressable>
           </View>
-          <ScrollView contentContainerStyle={s.body}>
+          <ScrollView contentContainerStyle={[s.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
             {wrapped ? (
               codeBody
             ) : (
@@ -196,12 +202,21 @@ const makeStyles = (theme: AppTheme) =>
     headerTitleWrap: { flex: 1, gap: 2 },
     title: { color: theme.colors.ink, fontSize: 15, fontWeight: '600', lineHeight: 20 },
     subtitle: { color: theme.colors.inkTertiary, fontSize: 11, fontVariant: ['tabular-nums'], lineHeight: 15 },
+    toolbar: {
+      alignItems: 'center',
+      borderBottomColor: theme.colors.borderHairline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
     iconBtn: {
       alignItems: 'center',
       borderRadius: theme.radius.control,
-      height: 32,
+      height: 36,
       justifyContent: 'center',
-      width: 32,
+      width: 36,
     },
     pillBtn: {
       backgroundColor: theme.colors.surfaceMuted,

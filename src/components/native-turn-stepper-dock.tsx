@@ -132,9 +132,9 @@ const makeStyles = (theme: AppTheme) =>
       borderColor: theme.colors.borderL3,
       borderRadius: theme.radius.pill,
       borderWidth: 1,
-      height: 36,
+      height: 40,
       justifyContent: 'center',
-      width: 36,
+      width: 40,
       ...theme.elevation.card,
     },
     latestButton: {

@@ -11,6 +11,7 @@ import type { AppTheme } from '@/theme'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export function NativeTablePreviewSheet({
   block,
@@ -25,6 +26,7 @@ export function NativeTablePreviewSheet({
 }): React.JSX.Element | null {
   const theme = useAppTheme()
   const s = useThemedStyles(makeStyles)
+  const insets = useSafeAreaInsets()
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
 
@@ -95,6 +97,26 @@ export function NativeTablePreviewSheet({
                 {message('markdown.tableScrollHint')}
               </Text>
             </View>
+            <Pressable
+              accessibilityLabel={message('markdown.copyTable')}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => void copyTsv()}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon color={theme.colors.inkMuted} name="copy-outline" size={18} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={message('common.close')}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onClose}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon color={theme.colors.ink} name="close-outline" size={20} />
+            </Pressable>
+          </View>
+          <View style={s.toolbar}>
             {allRows.length > 0 ? (
               <Pressable
                 accessibilityLabel={message('markdown.tableFilterPlaceholder')}
@@ -114,6 +136,15 @@ export function NativeTablePreviewSheet({
                 />
               </Pressable>
             ) : null}
+            <Pressable
+              accessibilityLabel={message('markdown.tableCopyMarkdown')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => void copyMarkdown()}
+              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+            >
+              <NativeIcon color={theme.colors.inkMuted} name="code-outline" size={17} />
+            </Pressable>
             {sessionId ? (
               <Pressable
                 accessibilityLabel={message('markdown.tableCiteInChat')}
@@ -125,33 +156,6 @@ export function NativeTablePreviewSheet({
                 <Text style={s.citeText}>{message('markdown.codeSheetCiteInChat')}</Text>
               </Pressable>
             ) : null}
-            <Pressable
-              accessibilityLabel={message('markdown.tableCopyMarkdown')}
-              accessibilityRole="button"
-              hitSlop={6}
-              onPress={() => void copyMarkdown()}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-            >
-              <NativeIcon color={theme.colors.inkMuted} name="code-outline" size={17} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel={message('markdown.copyTable')}
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => void copyTsv()}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-            >
-              <NativeIcon color={theme.colors.inkMuted} name="copy-outline" size={18} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel={message('common.close')}
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={onClose}
-              style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
-            >
-              <NativeIcon color={theme.colors.ink} name="close-outline" size={20} />
-            </Pressable>
           </View>
           {filterOpen ? (
             <View style={s.filterBar}>
@@ -206,7 +210,10 @@ export function NativeTablePreviewSheet({
                       )
                     })}
                   </View>
-                  <ScrollView contentContainerStyle={s.bodyScroll} showsVerticalScrollIndicator>
+                  <ScrollView
+                    contentContainerStyle={[s.bodyScroll, { paddingBottom: Math.max(32, insets.bottom + 16) }]}
+                    showsVerticalScrollIndicator
+                  >
                     {visibleRows.map((row, rowIndex) => (
                       <View key={`row-${String(rowIndex)}`} style={[s.row, rowIndex % 2 === 1 && s.zebraRow]}>
                         {Array.from({ length: columns }, (_, col) => {
@@ -253,21 +260,31 @@ const makeStyles = (theme: AppTheme) =>
     titleWrap: { flex: 1, gap: 2, minWidth: 0 },
     title: { color: theme.colors.ink, fontSize: 15, fontWeight: '600', lineHeight: 20 },
     subtitle: { color: theme.colors.inkTertiary, fontSize: 11, lineHeight: 15 },
+    toolbar: {
+      alignItems: 'center',
+      borderBottomColor: theme.colors.borderHairline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
     iconBtn: {
       alignItems: 'center',
       borderRadius: theme.radius.control,
-      height: 34,
+      height: 36,
       justifyContent: 'center',
-      width: 34,
+      width: 36,
     },
     iconBtnActive: { backgroundColor: theme.colors.accentSoft },
     citeBtn: {
       alignItems: 'center',
       backgroundColor: theme.colors.accentSoft,
       borderRadius: theme.radius.pill,
-      height: 30,
+      height: 34,
       justifyContent: 'center',
-      paddingHorizontal: 10,
+      marginLeft: 'auto',
+      paddingHorizontal: 12,
     },
     citeText: { color: theme.colors.accentText, fontSize: 12, fontWeight: '600', lineHeight: 16 },
     filterBar: {
