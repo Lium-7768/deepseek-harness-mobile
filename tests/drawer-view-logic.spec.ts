@@ -3,6 +3,7 @@ import {
   drawerViewRows,
   initialDrawerOrders,
   moveDrawerSession,
+  resolveCollapsedWorkspaceKeys,
   drawerSearchResults,
   filterArchivedSessions,
   reconcileDrawerOrder,
@@ -97,7 +98,7 @@ describe('desktop drawer view and search behavior', () => {
   it('retains manual positions as sessions refresh and keeps flat rows visible', () => {
     expect(reconcileDrawerOrder(['b', 'removed', 'a', 'b'], ['a', 'b', 'new'])).toEqual(['b', 'a', 'new'])
     const rows = sessionRows(sessions, [], 'flat')
-    expect(visibleWorkspaceRows(rows, new Set(), new Set()).map((row) => row.key)).toEqual([
+    expect(visibleWorkspaceRows(rows, new Set()).map((row) => row.key)).toEqual([
       'session:one',
       'session:two',
       'session:archived',
@@ -123,28 +124,12 @@ describe('desktop drawer view and search behavior', () => {
       archivedFilter: 'default' as const,
       orders: {},
     }
-    const open = drawerViewRows(items, nested, archived, view, undefined, new Set(), new Set()).visibleRows
+    const open = drawerViewRows(items, nested, archived, view, undefined, new Set()).visibleRows
     expect(open.find((row) => row.key === 'workspace:nested')?.depth).toBe(1)
     expect(open.find((row) => row.key === 'session:nested-session')?.depth).toBe(1)
-    const closed = drawerViewRows(
-      items,
-      nested,
-      archived,
-      view,
-      undefined,
-      new Set(['workspace:project']),
-      new Set(),
-    ).visibleRows
+    const closed = drawerViewRows(items, nested, archived, view, undefined, new Set(['workspace:project'])).visibleRows
     expect(closed.map((row) => row.key)).toEqual(['workspace:project'])
-    const flat = drawerViewRows(
-      items,
-      nested,
-      archived,
-      { ...view, groupBy: 'flat' },
-      undefined,
-      new Set(),
-      new Set(),
-    ).visibleRows
+    const flat = drawerViewRows(items, nested, archived, { ...view, groupBy: 'flat' }, undefined, new Set()).visibleRows
     expect(flat.every((row) => row.kind === 'session')).toBe(true)
     expect(flat[0]?.key).toBe('session:nested-session')
   })
@@ -169,7 +154,6 @@ describe('desktop drawer view and search behavior', () => {
       archived,
       { ...view, orders: moved },
       undefined,
-      new Set(),
       new Set(),
     ).visibleRows
     expect(rows.map((row) => row.key)).toEqual(['workspace:project', 'session:one', 'session:two'])
@@ -198,5 +182,21 @@ describe('desktop drawer view and search behavior', () => {
     expect(workspaceReorderTarget(list, 'workspace-tree', 'a', 1)).toEqual({ beforeWorkspaceId: 'c' })
     expect(workspaceReorderTarget(list, 'workspace-tree', 'a-child', -1)).toBeUndefined()
     expect(workspaceReorderTarget(list, 'workspace-tree', 'a-child', 1)).toBeUndefined()
+  })
+
+  it('defaults non-ancestor workspaces collapsed while auto-expanding ancestors and active/revealed workspaces', () => {
+    const workspaces = [
+      { workspaceId: 'parent', title: 'Parent', path: '/p', sessionIds: ['p1'] },
+      { workspaceId: 'child', title: 'Child', path: '/p/c', sessionIds: ['c1'] },
+      { workspaceId: 'other', title: 'Other', path: '/o', sessionIds: ['o1'] },
+    ]
+    const collapsed = resolveCollapsedWorkspaceKeys(workspaces, {}, 'o1')
+    expect(collapsed.has('workspace:parent')).toBe(false)
+    expect(collapsed.has('workspace:other')).toBe(false)
+    expect(collapsed.has('workspace:child')).toBe(true)
+
+    const revealed = resolveCollapsedWorkspaceKeys(workspaces, { 'workspace:other': false }, undefined, 'c1')
+    expect(revealed.has('workspace:child')).toBe(false)
+    expect(revealed.has('workspace:other')).toBe(true)
   })
 })

@@ -83,7 +83,13 @@ export function useSessionActions(
         void Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(targetSessionId) }),
           queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents(targetSessionId) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.sessionModels(targetSessionId) }),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.sessionModels(),
+            predicate: (query) =>
+              query.queryKey.length >= 4
+                ? query.queryKey[3] === targetSessionId
+                : query.queryKey[1] === targetSessionId,
+          }),
           queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal(targetSessionId) }),
           queryClient.invalidateQueries({ queryKey: queryKeys.sessionQueue(targetSessionId) }),
           queryClient.invalidateQueries({ queryKey: queryKeys.sessionList() }),

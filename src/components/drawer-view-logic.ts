@@ -1,5 +1,8 @@
 import {
+  pinCurrentBlank,
+  requiredWatermark,
   sessionRows,
+  SESSION_WATERMARK_BASE,
   visibleWorkspaceRows,
   workspaceForSession,
   sessionDisplayTitle,
@@ -130,8 +133,10 @@ export function drawerViewRows(
   view: DrawerViewPreferences,
   currentSessionId: string | undefined,
   collapsed: ReadonlySet<string>,
-  expanded: ReadonlySet<string>,
   pinned?: ReadonlySet<string>,
+  watermarks?: Readonly<Record<string, number>>,
+  runningSubagents?: ReadonlyMap<string, number>,
+  revealSessionId?: string,
 ) {
   const { groupBy, orderBy } = view
   const sessions = filterArchivedSessions(items, archived, view.archivedFilter)
@@ -151,16 +156,33 @@ export function drawerViewRows(
         ),
       ),
     )
+  const currentSummary =
+    currentSessionId === undefined ? undefined : items.find((item) => item.sessionId === currentSessionId)
+  const currentBlankId = currentSummary?.blank === true ? currentSummary.sessionId : undefined
+  const byId = new Map(items.map((item) => [item.sessionId, item]))
+  const frontPlaceholders = (ids: readonly string[]): string[] => {
+    const blanks: string[] = []
+    const rest: string[] = []
+    for (const id of ids) {
+      if (byId.get(id)?.blank === true) blanks.push(id)
+      else rest.push(id)
+    }
+    return [...pinCurrentBlank(blanks, blanks.includes(currentBlankId ?? '') ? currentBlankId : undefined), ...rest]
+  }
   const hierarchy = workspaceHierarchy(workspaces)
   const workspaceRows = (groupBy === 'workspace-tree' ? hierarchy.map((item) => item.workspace) : workspaces).map(
     (workspace) => ({
       ...workspace,
       sessionIds:
         orderBy === 'updated'
-          ? ordered.filter((item) => workspace.sessionIds.includes(item.sessionId)).map((item) => item.sessionId)
-          : leadPinned(
-              reconcileDrawerOrder(view.orders[workspace.workspaceId] ?? workspace.sessionIds, workspace.sessionIds),
-              pinned,
+          ? frontPlaceholders(
+              ordered.filter((item) => workspace.sessionIds.includes(item.sessionId)).map((item) => item.sessionId),
+            )
+          : frontPlaceholders(
+              leadPinned(
+                reconcileDrawerOrder(view.orders[workspace.workspaceId] ?? workspace.sessionIds, workspace.sessionIds),
+                pinned,
+              ),
             ),
     }),
   )
@@ -176,6 +198,9 @@ export function drawerViewRows(
         ),
       ),
     )
+  if (currentBlankId !== undefined) {
+    ungrouped.sort((a, b) => (a.sessionId === currentBlankId ? -1 : b.sessionId === currentBlankId ? 1 : 0))
+  }
   const rows = sessionRows(
     groupBy === 'flat'
       ? ordered
@@ -188,7 +213,32 @@ export function drawerViewRows(
   const tree = new Map(hierarchy.map((item) => [`workspace:${item.workspace.workspaceId}`, item]))
   let depth = 0
   let hidden = false
-  const visibleRows = visibleWorkspaceRows(rows, collapsed, expanded).flatMap((item) => {
+  const baselines = new Map<string, number>()
+  {
+    let currentKey: string | undefined
+    let bucket: SessionSummary[] = []
+    const flushBucket = (): void => {
+      if (currentKey === undefined) return
+      baselines.set(
+        currentKey,
+        Math.max(
+          SESSION_WATERMARK_BASE,
+          requiredWatermark(bucket, currentSessionId, revealSessionId, runningSubagents),
+        ),
+      )
+      bucket = []
+    }
+    for (const row of rows) {
+      if (row.kind === 'workspace') {
+        flushBucket()
+        currentKey = row.key
+      } else if (currentKey !== undefined) {
+        bucket.push(row.session)
+      }
+    }
+    flushBucket()
+  }
+  const visibleRows = visibleWorkspaceRows(rows, collapsed, watermarks, baselines).flatMap((item) => {
     if (groupBy !== 'workspace-tree') return [{ ...item, depth: 0 }]
     if (item.kind === 'workspace') {
       const node = tree.get(item.key)
@@ -197,7 +247,7 @@ export function drawerViewRows(
     }
     return hidden ? [] : [{ ...item, depth }]
   })
-  return { rows, visibleRows }
+  return { baselines, rows, visibleRows }
 }
 
 /** Freeze initial manual accounts once, then retain them when switching sort modes. */
@@ -330,4 +380,60 @@ export function workspaceReorderTarget(
   const nextSiblingId = siblings[siblingIndex + 1]?.workspaceId
   const flatNextIndex = workspaces.findIndex((item) => item.workspaceId === nextSiblingId)
   return { beforeWorkspaceId: flatNextIndex >= 0 ? workspaces[flatNextIndex + 1]?.workspaceId : undefined }
+}
+
+/** Computes ancestor workspace keys (with `workspace:` prefix) for a target session. */
+export function targetWorkspaceAncestors(
+  workspaces: readonly MobileWorkspace[],
+  targetSessionId: string | undefined,
+): Set<string> {
+  const keys = new Set<string>()
+  if (targetSessionId === undefined) return keys
+  const owner = workspaceForSession(workspaces, targetSessionId)
+  if (owner === undefined) {
+    keys.add('workspace:ungrouped')
+    return keys
+  }
+  keys.add(`workspace:${owner.workspaceId}`)
+  const hierarchy = workspaceHierarchy(workspaces)
+  const node = hierarchy.find((item) => item.workspace.workspaceId === owner.workspaceId)
+  if (node !== undefined) {
+    for (const ancestorId of node.ancestors) keys.add(`workspace:${ancestorId}`)
+  }
+  return keys
+}
+
+/**
+ * Resolves the collapsed workspace key set using Desktop defaults:
+ * non-ancestor workspaces default collapsed unless explicitly toggled in `groupExpansion`;
+ * ancestor workspaces (workspaces containing nested children) and workspaces owning
+ * `currentSessionId` or `revealSessionId` default expanded unless explicitly collapsed.
+ */
+export function resolveCollapsedWorkspaceKeys(
+  workspaces: readonly MobileWorkspace[],
+  groupExpansion: Readonly<Record<string, boolean>>,
+  currentSessionId: string | undefined,
+  revealSessionId?: string,
+  hasUngrouped = false,
+): Set<string> {
+  const hierarchy = workspaceHierarchy(workspaces)
+  const ancestorIds = new Set<string>()
+  for (const item of hierarchy) {
+    for (const ancestorId of item.ancestors) ancestorIds.add(ancestorId)
+  }
+  const activeKeys = targetWorkspaceAncestors(workspaces, currentSessionId)
+  const revealKeys = targetWorkspaceAncestors(workspaces, revealSessionId)
+  const collapsed = new Set<string>()
+  for (const workspace of workspaces) {
+    const key = `workspace:${workspace.workspaceId}`
+    const expanded =
+      groupExpansion[key] ?? (ancestorIds.has(workspace.workspaceId) || activeKeys.has(key) || revealKeys.has(key))
+    if (!expanded) collapsed.add(key)
+  }
+  if (hasUngrouped) {
+    const key = 'workspace:ungrouped'
+    const expanded = groupExpansion[key] ?? (activeKeys.has(key) || revealKeys.has(key))
+    if (!expanded) collapsed.add(key)
+  }
+  return collapsed
 }

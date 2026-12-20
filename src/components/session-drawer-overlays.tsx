@@ -119,10 +119,12 @@ export function SessionDrawerOverlays({
 }
 
 export function DrawerNavChip({
+  active = false,
   icon,
   label,
   onPress,
 }: {
+  active?: boolean
   icon: 'plugin-pinwheel-outline' | 'clock-outline' | 'settings-outline'
   label: string
   onPress: () => void
@@ -134,9 +136,10 @@ export function DrawerNavChip({
       android_ripple={{ borderless: false }}
       accessibilityLabel={label}
       accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [styles.navChip, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.navChip, active && styles.selected, pressed && styles.pressed]}
     >
       <NativeIcon name={icon} size={16} color={theme.colors.ink} />
       <Text numberOfLines={1} style={styles.navChipLabel}>

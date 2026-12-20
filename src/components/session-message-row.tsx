@@ -119,7 +119,7 @@ export const MessageRow = memo(function MessageRow({
                     size={11}
                     color={handlePress ? theme.colors.accent : theme.colors.inkMuted}
                   />
-                  <Text numberOfLines={1} style={[s.referenceText, handlePress && { color: theme.colors.accent }]}>
+                  <Text numberOfLines={1} style={[s.referenceText, handlePress && s.referenceTextInteractive]}>
                     {reference.label}
                   </Text>
                 </Pressable>

@@ -135,7 +135,6 @@ const makeStyles = (theme: AppTheme) =>
       borderColor: theme.colors.borderStrong,
       borderRadius: theme.radius.md,
       minHeight: 36,
-      marginHorizontal: 4,
     },
     searchGlyph: { width: 28, alignItems: 'center' },
     input: {

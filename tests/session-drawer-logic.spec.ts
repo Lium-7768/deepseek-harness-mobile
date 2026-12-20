@@ -11,7 +11,12 @@ import {
   sessionRows,
   sessionTimeLabel,
   sortSessions,
+  pinCurrentBlank,
+  raiseWatermarks,
+  requiredWatermark,
+  SESSION_WATERMARK_AUTO_MAX,
   visibleWorkspaceRows,
+  watermarkRows,
   workspaceForSession,
 } from '../src/components/session-drawer-logic.ts'
 import type { SessionSummary } from '../src/types/mobile.ts'
@@ -108,12 +113,8 @@ describe('session drawer logic', () => {
       [{ workspaceId: 'w1', title: '项目一', sessionIds: ['a', 'b'] }],
       'workspace',
     )
-    expect(visibleWorkspaceRows(rows, new Set(['workspace:w1']), new Set()).map(rowLabel)).toEqual([
-      '项目一',
-      '未分组',
-      'c',
-    ])
-    expect(visibleWorkspaceRows(rows, new Set(), new Set()).map(rowLabel)).toEqual(['项目一', 'a', 'b', '未分组', 'c'])
+    expect(visibleWorkspaceRows(rows, new Set(['workspace:w1'])).map(rowLabel)).toEqual(['项目一', '未分组', 'c'])
+    expect(visibleWorkspaceRows(rows, new Set()).map(rowLabel)).toEqual(['项目一', 'a', 'b', '未分组', 'c'])
   })
 
   it('uses the desktop title and localizes only blank or empty titles as new sessions', () => {
@@ -159,7 +160,7 @@ describe('session drawer logic', () => {
       'workspace',
     )
 
-    expect(visibleWorkspaceRows(rows, new Set(), new Set()).map(rowLabel)).toEqual([
+    expect(visibleWorkspaceRows(rows, new Set()).map(rowLabel)).toEqual([
       '项目',
       'project-1',
       'project-2',
@@ -170,7 +171,9 @@ describe('session drawer logic', () => {
       '后续工作区',
       'later',
     ])
-    expect(visibleWorkspaceRows(rows, new Set(), new Set(['workspace:project'])).map(rowLabel)).toContain('project-6')
+    expect(visibleWorkspaceRows(rows, new Set(), { 'workspace:project': Infinity }).map(rowLabel)).toContain(
+      'project-6',
+    )
   })
 
   it('renders all sessions beneath ungrouped when the desktop has no registered workspace', () => {
@@ -196,5 +199,43 @@ describe('session drawer logic', () => {
     )
     expect(sessionIdFromRoute({ name: 'settings', params: { sessionId: 'not-a-session-route' } })).toBeUndefined()
     expect(sessionIdFromRoute({ name: 'session/[sessionId]/interactions', params: {} })).toBeUndefined()
+  })
+
+  it('pins the current blank session first without duplicating ids', () => {
+    expect(pinCurrentBlank(['s1', 's2', 's3'], 's2')).toEqual(['s2', 's1', 's3'])
+    expect(pinCurrentBlank(['s1', 's2'], undefined)).toEqual(['s1', 's2'])
+  })
+
+  it('keeps blank rows uncounted under watermarkRows and covers active/revealed rows monotonically', () => {
+    const list = [
+      session('blank-1', 100, { blank: true }),
+      ...Array.from({ length: 12 }, (_, idx) =>
+        session(`s-${idx + 1}`, 90 - idx, idx === 8 ? { completionUnread: true } : {}),
+      ),
+      session('deep-reveal', 1),
+    ]
+    const w = watermarkRows(list, 5)
+    expect(w.rows.map((r) => r.sessionId)).toEqual(['blank-1', 's-1', 's-2', 's-3', 's-4', 's-5'])
+    expect(w.hiddenCount).toBe(8)
+
+    expect(requiredWatermark(list, undefined, undefined)).toBe(9)
+    expect(requiredWatermark(list, undefined, 'deep-reveal')).toBe(13)
+
+    const longList = Array.from({ length: SESSION_WATERMARK_AUTO_MAX + 3 }, (_, idx) =>
+      session(`m-${idx + 1}`, 200 - idx, idx === SESSION_WATERMARK_AUTO_MAX + 1 ? { running: true } : {}),
+    )
+    expect(requiredWatermark(longList, undefined, undefined)).toBe(0)
+    expect(requiredWatermark(longList, undefined, `m-${SESSION_WATERMARK_AUTO_MAX + 2}`)).toBe(
+      SESSION_WATERMARK_AUTO_MAX + 2,
+    )
+
+    const raised = raiseWatermarks(
+      { 'workspace:w1': 7 },
+      new Map([
+        ['workspace:w1', 5],
+        ['workspace:w2', 9],
+      ]),
+    )
+    expect(raised).toEqual({ 'workspace:w1': 7, 'workspace:w2': 9 })
   })
 })

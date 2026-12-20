@@ -23,12 +23,12 @@ export const makeNativeMarkdownStyles = (theme: AppTheme) =>
       fontSize: theme.typography.body,
       lineHeight: theme.typography.lineMessage,
     },
-    heading: { color: theme.colors.ink, fontWeight: '600' },
+    heading: { color: theme.colors.ink, fontWeight: '700' },
     h1: { fontSize: 21, lineHeight: 30 },
     h2: { fontSize: 19, lineHeight: 28 },
     h3: { fontSize: 18, lineHeight: 26 },
     // h4–h6 share the body size at 600 (gradient-shadow-text `markdown-h4`).
-    h4: { fontSize: theme.typography.message, fontWeight: '600', lineHeight: theme.typography.lineMessage },
+    h4: { fontSize: theme.typography.body, fontWeight: '600', lineHeight: theme.typography.lineMessage },
     bold: { fontWeight: '600' },
     italic: { fontStyle: 'italic' },
     // Links are the desktop's `--dsw-alias-link`, medium, and undecorated.
@@ -52,7 +52,7 @@ export const makeNativeMarkdownStyles = (theme: AppTheme) =>
       borderLeftWidth: 2,
       paddingLeft: 14,
     },
-    quoteText: { color: theme.colors.inkMuted, fontStyle: 'italic', lineHeight: theme.typography.lineMessage },
+    quoteText: { color: theme.colors.ink, lineHeight: theme.typography.lineMessage },
     list: { gap: 6 },
     listRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 6, width: '100%' },
     listBody: { flex: 1, minWidth: 0 },

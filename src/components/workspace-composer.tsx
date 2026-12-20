@@ -5,7 +5,6 @@ import { useComposerAttachments } from '@/components/use-composer-attachments'
 import { WorkspaceComposerMenus } from '@/components/workspace-composer-menus'
 import { makeWorkspaceComposerStyles } from '@/components/workspace-composer-styles'
 import { catalogModelLabel, selectedCatalogModel } from '@/components/session-selection-logic'
-import { NativeComposerAssistBar } from '@/components/native-composer-assist-bar'
 import { NativeDraftImagePreviewSheet } from '@/components/native-draft-image-preview-sheet'
 import { NativeIcon } from '@/components/native-icon'
 import type { NativeMenuGroup, NativeMenuNotice } from '@/components/native-menu-panel'
@@ -416,30 +415,6 @@ export function WorkspaceComposer({
     <View style={s.wrap}>
       {header === undefined ? null : <View style={s.constrained}>{header}</View>}
       <View style={[s.stack, s.constrained]}>
-        <NativeComposerAssistBar
-          disabled={controlsDisabled}
-          focused={focused}
-          hasText={text.trim() !== ''}
-          onInsertText={(snippet) => {
-            const base = text
-            if (base.trim() === '') {
-              setText(snippet)
-              setCaret(snippet.length)
-              return
-            }
-            const at = Math.max(0, Math.min(caret, base.length))
-            const before = base.slice(0, at)
-            const after = base.slice(at)
-            const needsLeadingBreak = before.length > 0 && !/[\s\n]$/.test(before)
-            const needsTrailingBreak = after.length > 0 && !/^[\s\n]/.test(after)
-            const sepBefore = needsLeadingBreak ? (snippet.includes('\n') ? '\n' : ' ') : ''
-            const sepAfter = needsTrailingBreak ? (snippet.includes('\n') ? '\n' : ' ') : ''
-            const next = `${before}${sepBefore}${snippet}${sepAfter}${after}`
-            setText(next)
-            setCaret(before.length + sepBefore.length + snippet.length)
-          }}
-          onPasteImage={pasteClipboardImage}
-        />
         <View style={[s.card, focused && s.cardFocused]}>
           {draftImages.length > 0 ? (
             <View
@@ -533,6 +508,30 @@ export function WorkspaceComposer({
               <NativeIcon name="plus-outline" weight="medium" size={14} color={theme.colors.ink} />
             </Pressable>
             <View style={s.tools}>
+              {hasSession && permissions?.currentValue === 'danger-full-access' && onSelectPermission !== undefined ? (
+                <Pressable
+                  android_ripple={{ borderless: false }}
+                  accessibilityRole="button"
+                  accessibilityLabel={selectedPermissionLabel}
+                  accessibilityState={{
+                    disabled: controlsDisabled || permissionLocked,
+                    expanded: openPicker === 'permission',
+                  }}
+                  disabled={controlsDisabled || permissionLocked}
+                  hitSlop={{ top: 8, bottom: 8 }}
+                  onPress={() => setOpenPicker('permission')}
+                  style={({ pressed }) => [
+                    s.permissionWarningChip,
+                    (controlsDisabled || permissionLocked) && s.disabledTool,
+                    pressed && s.pressed,
+                  ]}
+                >
+                  <NativeIcon name="warning-outline" size={13} color={theme.colors.warningText} />
+                  <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={s.permissionWarningText}>
+                    {selectedPermissionLabel}
+                  </Text>
+                </Pressable>
+              ) : null}
               {hasSession ? (
                 <NativePlanChip
                   locked={controlsDisabled}
@@ -619,9 +618,9 @@ export function WorkspaceComposer({
                   style={[s.send, action.disabled && s.sendDisabled]}
                 >
                   {action.busy ? (
-                    <ActivityIndicator color={theme.colors.onBrand} />
+                    <ActivityIndicator color={theme.colors.onAccent} />
                   ) : (
-                    <NativeIcon name="stop-fill" size={16} color={theme.colors.onBrand} />
+                    <NativeIcon name="stop-fill" size={16} color={theme.colors.onAccent} />
                   )}
                 </Pressable>
               ) : onContinue !== undefined && action.kind === 'continue' ? (

@@ -2,15 +2,18 @@ import { NativeIcon } from '@/components/native-icon'
 import { firstParam } from '@/components/route-params'
 import { WorkspaceShell } from '@/components/workspace-shell'
 import { t as message } from '@/locale'
+import { MobileApi } from '@/api/mobile-api'
+import { queryKeys } from '@/api/query-keys'
 import { useConnectionStore } from '@/state/connection'
+import { useQuery } from '@tanstack/react-query'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
-import { useRef, useEffect } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
 import {
-  SETTINGS_TABS,
   parseSection,
+  visibleSettingsTabs,
   sectionTitle,
   settingsSectionIcon,
   type MobileSettingsSection as SettingsSection,
@@ -33,6 +36,15 @@ export default function SettingsScreen(): React.JSX.Element {
   const section = parseSection(firstParam(rawSection))
   const preset = firstParam(rawPreset)
   const connection = useConnectionStore((state) => state.connection)
+  const client = useMemo(() => (connection === undefined ? undefined : new MobileApi(connection)), [connection])
+  const accountProfile = useQuery({
+    queryKey: queryKeys.accountProfile(connection?.gatewayUrl ?? '', connection?.deviceId ?? ''),
+    queryFn: ({ signal }) => client!.withSignal(signal).accountProfile(),
+    enabled: client !== undefined,
+    retry: false,
+    staleTime: 30_000,
+  })
+  const tabs = visibleSettingsTabs(Boolean(accountProfile.data) || section === 'account')
   // Sections share this route's pathname, so the back control restores the level
   // the reader came from instead of popping the whole Settings route.
   const backTarget = { pathname: '/settings', params: { section: 'presets' } } as const
@@ -65,7 +77,7 @@ export default function SettingsScreen(): React.JSX.Element {
         <ConnectionSettings connection={connection} />
       ) : (
         <>
-          <SettingsTabs active={section ?? 'general'} preset={preset} />
+          <SettingsTabs active={section ?? 'general'} preset={preset} tabs={tabs} />
           {section === 'account' ? (
             <AccountSettings connection={connection} />
           ) : section === 'connection' ? (
@@ -104,7 +116,15 @@ function SettingsClose(): React.JSX.Element {
 }
 
 /** Sections shown in the sheet's bar, in the desktop's order. */
-function SettingsTabs({ active, preset }: { active: SettingsSection; preset: string | undefined }): React.JSX.Element {
+function SettingsTabs({
+  active,
+  preset,
+  tabs,
+}: {
+  active: SettingsSection
+  preset: string | undefined
+  tabs: ReadonlyArray<SettingsSection>
+}): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeSettingsStyles)
   const scroll = useRef<ScrollView>(null)
@@ -121,7 +141,7 @@ function SettingsTabs({ active, preset }: { active: SettingsSection; preset: str
         horizontal
         showsHorizontalScrollIndicator={false}
       >
-        {SETTINGS_TABS.map((item) => {
+        {tabs.map((item) => {
           const selected = item === active
           return (
             <Pressable

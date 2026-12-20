@@ -8,12 +8,19 @@ import {
   drawerViewRows,
   initialDrawerOrders,
   moveDrawerSession,
+  resolveCollapsedWorkspaceKeys,
   workspaceReorderTarget,
   workspaceSessionReorderTarget,
 } from '@/components/drawer-view-logic'
 import { defaultDrawerView, useDrawerViewStore } from '@/state/drawer-view'
 import { showSnackbar } from '@/state/snackbar'
-import { runningSubagentCounts, sessionDisplayTitle, sessionIdFromRoute } from '@/components/session-drawer-logic'
+import {
+  raiseWatermarks,
+  runningSubagentCounts,
+  SESSION_WATERMARK_BASE,
+  sessionDisplayTitle,
+  sessionIdFromRoute,
+} from '@/components/session-drawer-logic'
 import { SessionDrawerList } from '@/components/session-drawer-list'
 import { SessionDrawerHeader } from '@/components/session-drawer-header'
 import { SessionDrawerOverlays, type DrawerConfirmState } from '@/components/session-drawer-overlays'
@@ -26,6 +33,7 @@ import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
 import { useSessionSelectionStore } from '@/state/session-selection'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
+import { sidebarWashOpacity } from '@/theme/tokens'
 import type { MobileSessionSearchItem, SessionListPayload, SessionSummary } from '@/types/mobile'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
@@ -34,6 +42,7 @@ import { useDrawerStatus, type DrawerContentComponentProps } from 'expo-router/d
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Keyboard, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
 /**
  * Renders the root Expo Router drawer content for session navigation.
@@ -55,7 +64,7 @@ const EMPTY_WORKSPACES: NonNullable<SessionListPayload['workspaces']> = []
 const EMPTY_SEARCH_HITS: MobileSessionSearchItem[] = []
 
 export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Element {
-  useAppTheme()
+  const theme = useAppTheme()
   const insets = useSafeAreaInsets()
   const styles = useThemedStyles(makeSessionDrawerStyles)
   const { navigation, state } = props
@@ -74,8 +83,9 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
   const [addWorkspaceOpen, setAddWorkspaceOpen] = useState(false)
   const [addingWorkspace, setAddingWorkspace] = useState(false)
 
-  const [collapsedWorkspaceKeys, setCollapsedWorkspaceKeys] = useState<Set<string>>(() => new Set())
-  const [expandedWorkspaceSessionKeys, setExpandedWorkspaceSessionKeys] = useState<Set<string>>(() => new Set())
+  const [groupExpansion, setGroupExpansion] = useState<Record<string, boolean>>({})
+  const [watermarks, setWatermarks] = useState<Record<string, number>>({})
+  const [revealSessionId, setRevealSessionId] = useState<string | undefined>()
   const [expandedWorkspaceId, setExpandedWorkspaceId] = useState<string | undefined>()
   const connection = useConnectionStore((value) => value.connection)
   const profiles = useConnectionStore((value) => value.profiles)
@@ -149,7 +159,22 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
     [allSessions, archivedFilter, archivedSessionIds, remoteHits, search, workspaces],
   )
   const searchPending = !remoteCurrent || contentSearch.isPending || contentSearch.isFetching
-  const { rows, visibleRows } = useMemo(
+  const hasUngroupedSessions = useMemo(() => {
+    const groupedIds = new Set(workspaces.flatMap((ws) => ws.sessionIds))
+    return allSessions.some((session) => !groupedIds.has(session.sessionId))
+  }, [allSessions, workspaces])
+  const collapsedWorkspaceKeys = useMemo(
+    () =>
+      resolveCollapsedWorkspaceKeys(
+        workspaces,
+        groupExpansion,
+        currentSessionId,
+        revealSessionId,
+        hasUngroupedSessions,
+      ),
+    [currentSessionId, groupExpansion, hasUngroupedSessions, revealSessionId, workspaces],
+  )
+  const { baselines, rows, visibleRows } = useMemo(
     () =>
       drawerViewRows(
         allSessions,
@@ -158,20 +183,34 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
         view,
         currentSessionId,
         collapsedWorkspaceKeys,
-        expandedWorkspaceSessionKeys,
         pinnedSessionIds,
+        watermarks,
+        runningSubagents,
+        revealSessionId,
       ),
     [
       allSessions,
       archivedSessionIds,
       collapsedWorkspaceKeys,
       currentSessionId,
-      expandedWorkspaceSessionKeys,
       pinnedSessionIds,
+      revealSessionId,
+      runningSubagents,
       view,
+      watermarks,
       workspaces,
     ],
   )
+  useEffect(() => {
+    const visibleBaselines = new Map<string, number>()
+    for (const [key, watermark] of baselines) {
+      if (!collapsedWorkspaceKeys.has(key)) visibleBaselines.set(key, watermark)
+    }
+    setWatermarks((current) => {
+      const next = raiseWatermarks(current, visibleBaselines)
+      return next === current ? current : { ...next }
+    })
+  }, [baselines, collapsedWorkspaceKeys])
   const pickOrder = (next: 'manual' | 'updated'): void => {
     updateView(scope, {
       orderBy: next,
@@ -268,20 +307,35 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
     if (state.routes[state.index]?.name !== 'settings') router.push('/settings')
     else router.replace('/settings')
   }
-  const toggleWorkspace = (workspaceKey: string): void =>
-    setCollapsedWorkspaceKeys((current) => {
-      const next = new Set(current)
-      if (next.has(workspaceKey)) next.delete(workspaceKey)
-      else next.add(workspaceKey)
-      return next
+  const toggleWorkspace = (workspaceKey: string): void => {
+    const currentlyCollapsed = collapsedWorkspaceKeys.has(workspaceKey)
+    setGroupExpansion((current) => ({ ...current, [workspaceKey]: currentlyCollapsed }))
+  }
+  const toggleWorkspaceSessions = (workspaceKey: string): void => {
+    const overflowRow = visibleRows.find(
+      (row): row is Extract<(typeof visibleRows)[number], { kind: 'overflow' }> =>
+        row.kind === 'overflow' && row.workspaceKey === workspaceKey,
+    )
+    if (!overflowRow) return
+    if (overflowRow.expanded) {
+      setWatermarks((current) => {
+        if (!(workspaceKey in current)) return current
+        const next = { ...current }
+        delete next[workspaceKey]
+        return next
+      })
+      return
+    }
+    setWatermarks((current) => {
+      const base = Math.max(SESSION_WATERMARK_BASE, baselines.get(workspaceKey) ?? SESSION_WATERMARK_BASE)
+      const currentWatermark = current[workspaceKey] ?? base
+      return {
+        ...current,
+        [workspaceKey]:
+          overflowRow.hiddenCount <= SESSION_WATERMARK_BASE ? Infinity : currentWatermark + SESSION_WATERMARK_BASE,
+      }
     })
-  const toggleWorkspaceSessions = (workspaceKey: string): void =>
-    setExpandedWorkspaceSessionKeys((current) => {
-      const next = new Set(current)
-      if (next.has(workspaceKey)) next.delete(workspaceKey)
-      else next.add(workspaceKey)
-      return next
-    })
+  }
   const refreshSessions = async (): Promise<void> => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.sessionList(connection?.gatewayUrl, connection?.deviceId) }),
@@ -460,9 +514,22 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
     showSnackbar(message('drawer.sessionIdCopied'))
   }
 
+  const washOpacity = sidebarWashOpacity[theme.appearance]
+
   return (
-    <SafeAreaView edges={['top', 'left', 'bottom']} style={styles.drawerSafe}>
-      <View style={styles.drawerFrame}>
+    <View style={styles.drawerFrame}>
+      <Svg pointerEvents="none" preserveAspectRatio="none" style={styles.drawerWash} viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id="sidebarWash" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={theme.colors.sidebarWashTop} stopOpacity={washOpacity.top} />
+            <Stop offset="35%" stopColor={theme.colors.sidebarWashTop} stopOpacity={0} />
+            <Stop offset="68%" stopColor={theme.colors.sidebarWashBottom} stopOpacity={0} />
+            <Stop offset="100%" stopColor={theme.colors.sidebarWashBottom} stopOpacity={washOpacity.bottom} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#sidebarWash)" />
+      </Svg>
+      <SafeAreaView edges={['top', 'left', 'bottom']} style={styles.drawerSafe}>
         <NativeKeyboardAvoidingView
           keyboardVerticalOffset={insets.top}
           style={styles.drawerChrome}
@@ -517,6 +584,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
             onMoveWorkspace={(workspaceId, direction) => void moveWorkspace(workspaceId, direction)}
             onOpenSearchResult={(result) => {
               const q = search.trim()
+              setRevealSessionId(result.session.sessionId)
               if (q.length > 0 && result.snippet) {
                 setPendingSearchTarget({
                   sessionId: result.session.sessionId,
@@ -573,7 +641,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
             onFilterPick={(value) => updateView(scope, { archivedFilter: value })}
           />
         ) : null}
-      </View>
+      </SafeAreaView>
       <SessionDrawerOverlays
         addWorkspaceOpen={addWorkspaceOpen}
         addingWorkspace={addingWorkspace}
@@ -589,7 +657,7 @@ export function SessionDrawer(props: DrawerContentComponentProps): React.JSX.Ele
         onSwitchProfile={switchProfile}
         profiles={profiles}
       />
-    </SafeAreaView>
+    </View>
   )
 }
 

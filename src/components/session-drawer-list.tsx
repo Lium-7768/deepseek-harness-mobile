@@ -1,5 +1,4 @@
 import { DrawerSearchRow } from '@/components/drawer-search'
-import { NativeDrawerAttentionStrip } from '@/components/native-drawer-attention-strip'
 import {
   workspaceReorderTarget,
   type DrawerGrouping,
@@ -64,7 +63,6 @@ export interface SessionDrawerListProps {
 }
 
 export function SessionDrawerList({
-  allSessions = [],
   archivedSessionIds,
   collapsedWorkspaceKeys,
   currentSessionId,
@@ -137,6 +135,7 @@ export function SessionDrawerList({
               workspaceKey={row.key}
               label={row.label}
               collapsed={collapsedWorkspaceKeys.has(row.key)}
+              onCreateSession={row.workspace ? () => onCreateSessionInWorkspace(row.workspace!.workspaceId) : undefined}
               onPress={() => onToggleWorkspace(row.key)}
               onLongPress={
                 row.workspace === undefined
@@ -206,8 +205,8 @@ export function SessionDrawerList({
             </Text>
             <NativeIcon
               name={row.expanded ? 'chevron-up-outline' : 'chevron-down-outline'}
-              size={18}
-              color={theme.colors.inkMuted}
+              size={14}
+              color={theme.colors.inkTertiary}
             />
           </Pressable>
         )
@@ -269,6 +268,7 @@ export function SessionDrawerList({
       styles.sessionActions,
       theme.colors.danger,
       theme.colors.inkMuted,
+      theme.colors.inkTertiary,
       workspaces,
     ],
   )
@@ -328,30 +328,20 @@ export function SessionDrawerList({
   ])
 
   return (
-    <FlashList
-      contentContainerStyle={styles.drawerContent}
-      data={data}
-      drawDistance={400}
-      getItemType={(item) => (item.listKind === 'search' ? 'search' : item.row.kind)}
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      keyExtractor={keyExtractor}
-      ListHeaderComponent={
-        searchActive || allSessions.length === 0 ? null : (
-          <NativeDrawerAttentionStrip
-            archivedSessionIds={archivedSessionIds}
-            currentSessionId={currentSessionId}
-            onOpenSession={onOpenSession}
-            runningSubagents={runningSubagents}
-            sessions={allSessions}
-            workspaces={workspaces}
-          />
-        )
-      }
-      ListEmptyComponent={listEmpty}
-      ListFooterComponent={listFooter}
-      renderItem={renderItem}
-      style={styles.drawerScroll}
-    />
+    <View style={styles.listArea}>
+      <FlashList
+        contentContainerStyle={styles.drawerContent}
+        data={data}
+        drawDistance={400}
+        getItemType={(item) => (item.listKind === 'search' ? 'search' : item.row.kind)}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        keyExtractor={keyExtractor}
+        ListEmptyComponent={listEmpty}
+        ListFooterComponent={listFooter}
+        renderItem={renderItem}
+        style={styles.drawerScroll}
+      />
+    </View>
   )
 }

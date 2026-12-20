@@ -17,7 +17,6 @@ import {
   workspaceLabel,
 } from '@/components/session-drawer-logic'
 import { useSessionSelections } from '@/hooks/use-session-selections'
-import { NativeWorkspaceOverviewCards } from '@/components/native-workspace-overview-cards'
 import { WorkspaceComposer } from '@/components/workspace-composer'
 import { ErrorNotice } from '@/components/session-screen-state'
 import { WorkspaceShell } from '@/components/workspace-shell'
@@ -135,9 +134,9 @@ export default function WorkspaceScreen(): React.JSX.Element {
       targetSessionId: string
     }) => {
       const outcome = await submitSessionInput(new MobileApi(targetConnection), targetSessionId, content)
-      return { outcome, targetSessionId }
+      return { outcome, targetConnection, targetSessionId }
     },
-    onSuccess: ({ outcome, targetSessionId }) => {
+    onSuccess: ({ outcome, targetConnection, targetSessionId }) => {
       if (outcome.kind === 'command') {
         if (outcome.text && outcome.text.trim()) showSnackbar(outcome.text.trim())
       } else {
@@ -152,7 +151,9 @@ export default function WorkspaceScreen(): React.JSX.Element {
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionHistory(targetSessionId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionEvents(targetSessionId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.sessionModels(targetSessionId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.sessionModels(targetConnection.gatewayUrl, targetConnection.deviceId, targetSessionId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionGoal(targetSessionId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionQueue(targetSessionId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sessionJobs(targetSessionId) }),
@@ -180,6 +181,7 @@ export default function WorkspaceScreen(): React.JSX.Element {
 
   return (
     <WorkspaceShell
+      headerBorder={false}
       title={workspaceTitle}
       titleLeading={<NativeIcon name="folder-open" size={21} color={theme.colors.ink} />}
     >
@@ -219,7 +221,7 @@ export default function WorkspaceScreen(): React.JSX.Element {
               {/* The hero is the empty state's identity. Once a session is open the
               surface already names it in the control below, so the 32pt brand row
               collapses to one line and gives the space back to the draft. */}
-              {selectedSession === undefined ? (
+              {selectedSession === undefined || selectedSession.blank === true ? (
                 <View style={s.hero}>
                   <NativeBrandMark size={34} />
                   <View style={s.heroLine}>
@@ -279,12 +281,6 @@ export default function WorkspaceScreen(): React.JSX.Element {
               sessionId={selectedSession?.sessionId}
               sending={sendMutation.isPending}
               disabled={!connection || sessions.isPending || sessions.isError || selectedSession === undefined}
-            />
-            <NativeWorkspaceOverviewCards
-              onOpenSession={(targetId) =>
-                router.push({ pathname: '/session/[sessionId]', params: { sessionId: targetId } })
-              }
-              payload={sessions.data}
             />
           </View>
         </ScrollView>

@@ -115,7 +115,7 @@ export const NativeInlineInteractionDock = memo(function NativeInlineInteraction
         <ScrollView
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
-          style={{ maxHeight: Math.max(140, Math.min(260, Math.round(height * (keyboardOpen ? 0.2 : 0.3)))) }}
+          style={maxBodyHeightStyle(Math.max(140, Math.min(260, Math.round(height * (keyboardOpen ? 0.2 : 0.3)))))}
         >
           {isApproval ? (
             <InlineApprovalBody
@@ -648,3 +648,14 @@ const makeStyles = (theme: AppTheme) =>
     rememberLabel: { color: theme.colors.ink, fontSize: 13 },
     pressed: { opacity: 0.65 },
   })
+
+const MAX_HEIGHT_STYLE_CACHE = new Map<number, { maxHeight: number }>()
+
+function maxBodyHeightStyle(maxHeight: number): { maxHeight: number } {
+  let cached = MAX_HEIGHT_STYLE_CACHE.get(maxHeight)
+  if (!cached) {
+    cached = { maxHeight }
+    MAX_HEIGHT_STYLE_CACHE.set(maxHeight, cached)
+  }
+  return cached
+}

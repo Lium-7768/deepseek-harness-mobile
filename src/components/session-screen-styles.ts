@@ -20,9 +20,9 @@ export const makeSessionStyles = (theme: AppTheme) =>
     actionRow: {
       alignItems: 'center',
       flexDirection: 'row',
-      gap: 10,
+      gap: 8,
       maxWidth: '100%',
-      minHeight: 36,
+      minHeight: 28,
     },
     actionRowAssistant: { alignSelf: 'flex-start', marginLeft: -6 },
     actionRowUser: { alignSelf: 'flex-end' },
@@ -218,6 +218,7 @@ export const makeSessionStyles = (theme: AppTheme) =>
       paddingVertical: 2,
     },
     referenceText: { color: theme.colors.inkMuted, flexShrink: 1, fontSize: 12, lineHeight: 18 },
+    referenceTextInteractive: { color: theme.colors.accent },
     toolRow: { maxWidth: '100%' },
     turnStatusSlot: { paddingTop: 16, paddingBottom: 8 },
     // `InputBar.dock`: one centred row 12px apart with 4px of top pad holding the

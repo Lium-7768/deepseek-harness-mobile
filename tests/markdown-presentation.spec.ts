@@ -4,7 +4,7 @@ import { isDiffFence } from '@/components/markdown-diff-fence'
 
 it('models collapsed desktop block spacing without doubling native heading gaps', () => {
   expect(markdownBlockGap({ kind: 'heading', level: 2, text: 'Title' })).toBe(0)
-  expect(markdownBlockGap({ kind: 'heading', level: 2, text: 'Title' }, { kind: 'paragraph', text: 'Intro' })).toBe(28)
+  expect(markdownBlockGap({ kind: 'heading', level: 2, text: 'Title' }, { kind: 'paragraph', text: 'Intro' })).toBe(32)
   expect(markdownBlockGap({ kind: 'list', text: '' }, { kind: 'heading', level: 4, text: 'Title' })).toBe(8)
   expect(markdownBlockGap({ kind: 'code', text: 'const x = 1' }, { kind: 'paragraph', text: 'Text' })).toBe(16)
   expect(markdownBlockGap({ kind: 'paragraph', text: 'B' }, { kind: 'paragraph', text: 'A' }, true)).toBe(4)

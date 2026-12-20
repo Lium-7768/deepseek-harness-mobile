@@ -30,6 +30,14 @@ export function settingsSectionIcon(section: MobileSettingsSection): NativeIconN
  * @param value - Raw section search parameter.
  * @returns The matching section, or undefined for an unknown or missing value.
  */
+/**
+ * Returns the settings tabs visible for the current desktop account state.
+ * Matches the desktop, which registers the Account section only when signed in.
+ */
+export function visibleSettingsTabs(hasAccount: boolean): ReadonlyArray<MobileSettingsSection> {
+  return hasAccount ? SETTINGS_TABS : SETTINGS_TABS.filter((section) => section !== 'account')
+}
+
 export function parseSection(value: string | undefined): MobileSettingsSection | undefined {
   return SETTINGS_TABS.find((section) => section === value)
 }

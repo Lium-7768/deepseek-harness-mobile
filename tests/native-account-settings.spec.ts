@@ -47,7 +47,7 @@ vi.mock('@/state/connection', () => ({
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MobileApi } from '@/api/mobile-api'
 import { AccountSettings } from '@/components/settings/settings-account'
-import { SETTINGS_TABS, sectionTitle, settingsSectionIcon } from '@/components/settings-logic'
+import { SETTINGS_TABS, sectionTitle, settingsSectionIcon, visibleSettingsTabs } from '@/components/settings-logic'
 
 const connection = { accessToken: 'token', deviceId: 'phone', gatewayUrl: 'https://desktop.test' } as never
 // A fresh cache per test: a shared one would serve an earlier test's result.
@@ -82,6 +82,8 @@ afterEach(cleanup)
 describe('account settings section', () => {
   it('leads the tab bar, matching the desktop order -10', () => {
     expect(SETTINGS_TABS[0]).toBe('account')
+    expect(visibleSettingsTabs(true)).toContain('account')
+    expect(visibleSettingsTabs(false)).not.toContain('account')
     expect(sectionTitle('account')).toBe('账号与余额')
     expect(settingsSectionIcon('account')).toBe('user-outline')
   })

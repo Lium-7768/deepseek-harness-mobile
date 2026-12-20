@@ -22,6 +22,7 @@ export function WorkspaceItem({
   active,
   label,
   collapsed,
+  onCreateSession,
   onPress,
   onLongPress,
 }: {
@@ -30,35 +31,50 @@ export function WorkspaceItem({
   workspaceKey: string
   label: string
   collapsed: boolean
+  onCreateSession?: () => void
   onPress: () => void
   onLongPress?: () => void
 }): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeSessionDrawerStyles)
   return (
-    <Pressable
-      android_ripple={{ borderless: false }}
-      accessibilityRole="button"
-      accessibilityLabel={`${collapsed ? message('drawer.expand') : message('drawer.collapse')}${label}`}
-      accessibilityState={{ expanded: !collapsed }}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={350}
-      hitSlop={{ top: 4, bottom: 4 }}
-      style={({ pressed }) => [styles.folder, pressed && styles.pressed]}
-    >
-      {/* `Rows.module.css .projectRow`: the 16pt leading slot holds the folder
-          and nothing else; its open/closed artwork and accent fill carry the
-          state the desktop never draws a chevron for. */}
-      <NativeIcon
-        name={collapsed ? 'folder-close' : 'folder-open'}
-        size={16}
-        color={active ? theme.colors.accent : theme.colors.inkMuted}
-      />
-      <Text numberOfLines={1} style={styles.folderText}>
-        {label}
-      </Text>
-    </Pressable>
+    <View style={styles.folderRow}>
+      <Pressable
+        android_ripple={{ borderless: false }}
+        accessibilityRole="button"
+        accessibilityLabel={`${collapsed ? message('drawer.expand') : message('drawer.collapse')}${label}`}
+        accessibilityState={{ expanded: !collapsed }}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={350}
+        hitSlop={{ top: 4, bottom: 4 }}
+        style={({ pressed }) => [styles.folder, pressed && styles.pressed]}
+      >
+        {/* `Rows.module.css .projectRow`: the 16pt leading slot holds the folder
+            and nothing else; its open/closed artwork and accent fill carry the
+            state the desktop never draws a chevron for. */}
+        <NativeIcon
+          name={collapsed ? 'folder-close' : 'folder-open'}
+          size={16}
+          color={active ? theme.colors.accent : theme.colors.inkMuted}
+        />
+        <Text numberOfLines={1} style={styles.folderText}>
+          {label}
+        </Text>
+      </Pressable>
+      {onCreateSession ? (
+        <Pressable
+          android_ripple={{ borderless: false }}
+          accessibilityRole="button"
+          accessibilityLabel={`${message('drawer.newSessionInWorkspace')}: ${label}`}
+          hitSlop={8}
+          onPress={onCreateSession}
+          style={({ pressed }) => [styles.folderAction, pressed && styles.pressed]}
+        >
+          <NativeIcon name="new-chat-outline" size={14} color={theme.colors.inkTertiary} />
+        </Pressable>
+      ) : null}
+    </View>
   )
 }
 
@@ -197,10 +213,6 @@ export function SessionItem({
                 accessibilityLabel={message('drawer.unread')}
                 style={[styles.unreadDot, session.completionFailed === true && styles.unreadDotFailed]}
               />
-            ) : pinned ? (
-              <View accessible accessibilityLabel={message('drawer.pinned')}>
-                <NativeIcon name="pin-outline" size={12} color={theme.colors.inkMuted} />
-              </View>
             ) : null}
           </View>
           <Text
@@ -210,45 +222,40 @@ export function SessionItem({
           >
             {title}
           </Text>
-          {pendingCount > 0 ? (
-            <View
-              accessibilityLabel={format('drawer.rowPendingBadge', { count: pendingCount })}
-              style={styles.pendingBadge}
-            >
-              <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} style={styles.pendingBadgeText}>
-                {format('drawer.rowPendingBadge', { count: pendingCount })}
-              </Text>
-            </View>
-          ) : null}
-          {subagentsRunning > 0 && !archived ? (
-            <View
-              accessibilityLabel={format('drawer.subagentsRunning', { count: subagentsRunning })}
-              style={styles.subagentBadge}
-            >
-              <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} style={styles.subagentBadgeText}>
-                {subagentsRunning}
-              </Text>
-            </View>
-          ) : null}
           {blank ? null : (
-            <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} numberOfLines={1} style={styles.sessionTime}>
-              {time}
-            </Text>
+            <View style={styles.rowResting}>
+              {subagentsRunning > 0 && !archived ? (
+                <View
+                  accessibilityLabel={format('drawer.subagentsRunning', { count: subagentsRunning })}
+                  style={styles.subagentBadge}
+                >
+                  <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} style={styles.subagentBadgeText}>
+                    {subagentsRunning}
+                  </Text>
+                </View>
+              ) : null}
+              <Text maxFontSizeMultiplier={DENSE_ROW_FONT_CAP} numberOfLines={1} style={styles.sessionTime}>
+                {time}
+              </Text>
+              {pinned && !archived ? (
+                <View accessible accessibilityLabel={message('drawer.pinned')}>
+                  <NativeIcon name="pin-fill" size={11} color={theme.colors.inkTertiary} />
+                </View>
+              ) : null}
+            </View>
           )}
           {blank ? null : (
-            <>
-              <Pressable
-                android_ripple={{ borderless: false }}
-                accessibilityLabel={format('drawer.sessionActionsFor', { title })}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: menuOpen }}
-                hitSlop={6}
-                onPress={() => setMenuOpen((current) => !current)}
-                style={({ pressed }) => [styles.rowAction, pressed && styles.pressed]}
-              >
-                <NativeIcon name="ellipsis-outline" size={13} color={theme.colors.inkMuted} />
-              </Pressable>
-            </>
+            <Pressable
+              android_ripple={{ borderless: false }}
+              accessibilityLabel={format('drawer.sessionActionsFor', { title })}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: menuOpen }}
+              hitSlop={10}
+              onPress={() => setMenuOpen((current) => !current)}
+              style={({ pressed }) => [styles.rowAction, pressed && styles.pressed]}
+            >
+              <NativeIcon name="ellipsis-outline" size={14} color={theme.colors.inkMuted} />
+            </Pressable>
           )}
         </Pressable>
       </NativeSwipeableRow>

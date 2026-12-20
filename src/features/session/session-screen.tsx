@@ -6,7 +6,6 @@ import { ConversationDisclosureContext, useConversationDisclosuresState } from '
 import { NativeTurnStatus } from '@/components/native-conversation-status'
 import type { PreviewFileTarget } from '@/components/native-deliverable-preview-sheet'
 import { NativeSessionFindBar } from '@/components/native-session-find-bar'
-import { NativeSessionStarterCard } from '@/components/native-session-starter-card'
 import { NativeTurnStepperDock } from '@/components/native-turn-stepper-dock'
 import { NativeQuestionPromptRow } from '@/components/native-question-prompt-row'
 import { planFromProjection } from '@/components/plan-logic'
@@ -16,6 +15,7 @@ import { sessionDisplayTitle } from '@/components/session-drawer-logic'
 import { goalFromProjection, goalWithActivation } from '@/components/session-goal-logic'
 import { SessionHeaderActions } from '@/components/session-header-actions'
 import { resolveSessionLoadingMode } from '@/components/session-loading-logic'
+import { SessionEmptyHero } from '@/components/session-empty-hero'
 import { SessionLoadingStage, SessionSyncingPill } from '@/components/native-session-loading'
 import { ConnectionStatus, ErrorNotice, SessionDock, UnavailableState } from '@/components/session-screen-state'
 import { makeSessionStyles } from '@/components/session-screen-styles'
@@ -29,7 +29,6 @@ import { workspaceKeyboardVerticalOffset } from '@/components/workspace-shell-lo
 import { useConversationTranscript, type TranscriptListEntry } from '@/hooks/use-conversation-transcript'
 import { useSessionSelections } from '@/hooks/use-session-selections'
 import { useStreamingKeepAwake } from '@/hooks/use-streaming-keep-awake'
-import { useComposerDraftStore } from '@/state/composer-drafts'
 import { t as message } from '@/locale'
 import { useConnectionStore } from '@/state/connection'
 import { useMobileSyncStore } from '@/state/mobile-sync'
@@ -403,6 +402,7 @@ export default function SessionScreen(): React.JSX.Element {
     running,
     switchTransitioning,
   })
+  const showBlankHero = loadingMode === 'starter' && activeSession?.blank === true && !history.isError
   const displayStatus =
     !connection || streamStatus === 'disconnected'
       ? 'disconnected'
@@ -468,6 +468,7 @@ export default function SessionScreen(): React.JSX.Element {
   return (
     <ConversationDisclosureContext.Provider value={disclosures}>
       <WorkspaceShell
+        headerBorder={!showBlankHero}
         title={sessionTitle}
         rightAction={
           <View style={s.headerActions}>
@@ -534,29 +535,8 @@ export default function SessionScreen(): React.JSX.Element {
                 <SurfaceErrorBoundary resetKey={sessionId}>
                   {loadingMode === 'skeleton' ? (
                     <SessionLoadingStage />
-                  ) : loadingMode === 'starter' ? (
-                    <NativeSessionStarterCard
-                      onBrowseFiles={client !== undefined ? () => setWorkspaceFilesOpen(true) : undefined}
-                      onInsertMention={() => {
-                        const cur = useComposerDraftStore.getState().drafts[sessionId] ?? ''
-                        const sep = cur.length > 0 && !/\s$/.test(cur) ? ' ' : ''
-                        useComposerDraftStore.getState().setDraft(sessionId, `${cur}${sep}@`)
-                      }}
-                      onInsertSlash={() => {
-                        useComposerDraftStore.getState().setDraft(sessionId, '/')
-                      }}
-                      onSetGoal={() => {
-                        if (goal && goal.phase !== 'complete') {
-                          setOpenDock('goal')
-                          setGoalEditRequest((value) => value + 1)
-                        } else {
-                          setGoalEditorOpen(true)
-                        }
-                      }}
-                      workspaceDir={
-                        typeof activeSession?.workspaceDir === 'string' ? activeSession.workspaceDir : undefined
-                      }
-                    />
+                  ) : showBlankHero ? (
+                    <SessionEmptyHero />
                   ) : (
                     <FlatList
                       style={s.listView}

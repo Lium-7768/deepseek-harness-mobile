@@ -30,9 +30,8 @@ in General settings.
 The phone now covers searching the task catalog, filtering by status, starter
 recommendations, viewing task details, editing title/prompt/timing with Host
 `updatedAt` CAS, running a task now with confirmation, reading paginated delivery
-history, creating/pausing/resuming/deleting tasks, and opening a task's target
-Session. Only bulk removal of ended tasks (`schedule/deleteInactive`) is not yet
-forwarded by the mobile gateway.
+history, creating/pausing/resuming/deleting tasks, clearing inactive tasks, and
+opening a task's target Session.
 
 ## Deferred: poor fit or high risk on a phone
 
@@ -52,13 +51,13 @@ opening a file in another app (`open-in-app`), the right bar and its drag handle
 (`layout`). These describe a keyboard, a pointer, and a window; a phone has none
 of the three.
 
-The account surfaces (`settings-account`: the sidebar account menu, its 更多 row,
-the settings entry it owns, and the Platform top-up pages) describe a signed-in
-DeepSeek account in a browser or on the desktop. A paired phone authenticates with
-a device credential issued by the desktop, holds no Platform token, and reaches
-settings from the drawer, so there is no account state to show and no menu slot to
-move settings into. The version line is the one piece of that surface that carries
-over, and it now lives in General settings.
+The interactive account flows (`settings-account`: browser sign-in, sign-out,
+bonus acknowledgement, and Platform top-up pages) remain desktop/Web-only
+because a paired phone authenticates with a device credential rather than a
+Platform token. When signed in on the paired desktop, the phone mirrors a
+read-only **Account** section at the top of Settings showing the identity and
+wallet balances (hiding the tab while signed out, matching the desktop), and the
+version line lives in General settings.
 
 ## What the phone now does instead
 

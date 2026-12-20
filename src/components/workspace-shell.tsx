@@ -32,6 +32,8 @@ type WorkspaceShellProps = {
   /** Optional compact metadata row used by session/workspace headers. */
   headerMeta?: React.ReactNode
   showMenu?: boolean
+  /** Draws the subtle bottom hairline under the header (omitted on blank/hero screens). */
+  headerBorder?: boolean
 }
 
 /**
@@ -60,6 +62,7 @@ export function WorkspaceShell({
   rightAction,
   headerMeta,
   showMenu = true,
+  headerBorder = true,
 }: PropsWithChildren<WorkspaceShellProps>): React.JSX.Element {
   const navigation = useNavigation<DrawerNavigation>()
   const insets = useSafeAreaInsets()
@@ -91,7 +94,12 @@ export function WorkspaceShell({
   return (
     <View style={[s.safe, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <View style={s.root}>
-        <View style={[s.header, { minHeight: workspaceHeaderMinHeight(hasHeaderMeta), paddingTop: insets.top }]}>
+        <View
+          style={[
+            headerBorder && s.header,
+            { minHeight: workspaceHeaderMinHeight(hasHeaderMeta), paddingTop: insets.top },
+          ]}
+        >
           <View style={s.headerTop}>
             {leftAction ?? menu}
             {onTitlePress === undefined ? (
@@ -191,7 +199,7 @@ const makeStyles = (theme: AppTheme) =>
     syncingText: { color: theme.colors.accentText, flexShrink: 1, fontSize: 12, lineHeight: 16 },
     connectingAction: { color: theme.colors.accentText, fontSize: 12, fontWeight: '600', marginLeft: 'auto' },
     root: { flex: 1 },
-    header: { borderBottomColor: theme.colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
+    header: { borderBottomColor: theme.colors.borderL3, borderBottomWidth: StyleSheet.hairlineWidth },
     // `ConversationRoot.module.css .header` pads `10px 28px 0 20px`; the phone
     // adds the status-bar inset above it. The desktop title row is 30 tall in a
     // 40 header; the native row keeps a 44 floor so the trailing control holds
@@ -200,8 +208,8 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: 'center',
       flexDirection: 'row',
       minHeight: theme.chrome.headerHeight,
-      paddingLeft: 16,
-      paddingRight: 16,
+      paddingLeft: 20,
+      paddingRight: 28,
       paddingVertical: 0,
     },
     // The desktop's header icon button is 28pt square with the small radius
@@ -210,9 +218,9 @@ const makeStyles = (theme: AppTheme) =>
     icon: {
       alignItems: 'center',
       borderRadius: theme.radius.sm,
-      height: 36,
+      height: 28,
       justifyContent: 'center',
-      width: 36,
+      width: 28,
     },
     titleButton: { flex: 1, minWidth: 0 },
     titleGroup: { alignItems: 'center', flex: 1, flexDirection: 'row', minWidth: 0 },
@@ -231,7 +239,7 @@ const makeStyles = (theme: AppTheme) =>
       flexDirection: 'row',
       minHeight: theme.chrome.headerMetaHeight,
       justifyContent: 'space-between',
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       paddingVertical: 6,
     },
     content: { flex: 1 },

@@ -10,9 +10,17 @@ import { StyleSheet } from 'react-native'
  */
 export const makeSessionDrawerStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    drawerFrame: { backgroundColor: theme.colors.drawerBackground, flex: 1, position: 'relative' },
-    drawerSafe: { backgroundColor: theme.colors.drawerBackground, flex: 1 },
-    drawerScroll: { flex: 1, backgroundColor: theme.colors.drawerBackground },
+    drawerFrame: {
+      backgroundColor: theme.colors.drawerBackground,
+      borderRightColor: theme.colors.borderL3,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      flex: 1,
+      overflow: 'hidden',
+      position: 'relative',
+    },
+    drawerWash: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 0 },
+    drawerSafe: { flex: 1, zIndex: 1 },
+    drawerScroll: { flex: 1 },
     drawerChrome: { flex: 1 },
     // The three sidebar entries become one compact row: stacked 44pt rows spent
     // 140pt of a drawer that has sessions to show.
@@ -33,52 +41,41 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       paddingHorizontal: 8,
     },
     navChipLabel: { color: theme.colors.ink, flexShrink: 1, fontSize: 13, lineHeight: 20 },
-    drawerHeader: { paddingHorizontal: 12, paddingTop: 4 },
+    drawerHeader: { paddingHorizontal: 8, paddingTop: 4 },
     drawerContent: { flexGrow: 1, paddingBottom: 12, paddingTop: theme.spacing.xs },
     brandRow: {
       alignItems: 'center',
       flexDirection: 'row',
-      minHeight: 56,
+      minHeight: 60,
       justifyContent: 'space-between',
-      paddingLeft: 0,
-      paddingVertical: 6,
+      paddingLeft: 4,
+      paddingVertical: 8,
     },
     brand: { alignItems: 'center', flexDirection: 'row', gap: 6, minWidth: 0 },
-    brandWord: { color: theme.colors.ink, fontSize: theme.typography.title, fontWeight: '600', letterSpacing: -0.4 },
-    brandTag: {
-      backgroundColor: theme.colors.ink,
-      borderRadius: theme.radius.xs,
-      color: theme.colors.textOnAccent,
-      fontSize: theme.typography.eyebrow,
-      fontWeight: '700',
-      letterSpacing: 0.8,
-      paddingHorizontal: 5,
-      paddingVertical: 3,
-    },
     // `SidebarRoot.module.css .iconButton`: a 28pt square on `radius-sm`, the
     // same box the search and view controls use in the section header.
     topIcon: {
       alignItems: 'center',
       borderRadius: theme.radius.sm,
-      height: 36,
+      height: 28,
       justifyContent: 'center',
-      width: 36,
+      width: 28,
     },
     // `SidebarRoot.module.css .newSession`: one 14/500 line in a 38-tall bar,
     // 8px 12px, radius 12, on the elevated fill with a 0.5px l3 stroke. The
     // native control keeps the drawn 38; hitSlop carries the touch target.
     newSession: {
       alignItems: 'center',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.elevatedFill,
+      borderColor: theme.colors.borderL3,
       borderRadius: theme.radius.md,
       borderWidth: StyleSheet.hairlineWidth,
       flexDirection: 'row',
       gap: 8,
       justifyContent: 'center',
-      minHeight: 40,
+      minHeight: 38,
       marginBottom: 8,
-      marginHorizontal: 0,
+      marginHorizontal: 4,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
@@ -96,10 +93,11 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       alignItems: 'center',
       flexDirection: 'row',
       justifyContent: 'space-between',
-      minHeight: 44,
-      paddingLeft: 0,
+      minHeight: 36,
+      paddingLeft: 9,
       marginBottom: 4,
     },
+    workspaceHeaderSearch: { paddingLeft: 0 },
     // `WorkspaceBrowser.module.css .sectionLabel` prints the group title in
     // label-tertiary, not label-primary.
     workspaceTitle: { color: theme.colors.inkTertiary, fontSize: 14, fontWeight: '400', lineHeight: 20 },
@@ -107,13 +105,13 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
     actionIcon: {
       alignItems: 'center',
       borderRadius: theme.radius.sm,
-      height: 36,
+      height: 28,
       justifyContent: 'center',
-      width: 36,
+      width: 28,
     },
     disabledAction: { opacity: 0.45 },
     archivedLabel: { color: theme.colors.inkTertiary },
-    searchSkeletons: { padding: 8, gap: 12 },
+    searchSkeletons: { paddingHorizontal: 9, paddingVertical: 8, gap: 12 },
     searchSkeleton: { minHeight: 44, justifyContent: 'center', gap: 6 },
     skeletonLine: {
       height: 10,
@@ -123,23 +121,32 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.surfaceMuted,
     },
     skeletonShort: { width: '55%' },
-    listArea: { flexGrow: 1 },
-    // `zZw0qq_list` insets the rows by 5px on the trailing edge and 4px leading.
-    // `zZw0qq_list`: rows inset 8px on both sides, which is the 264pt column
-    // the `SidebarRoot` sidebar paints inside its 280pt frame.
-    list: { flexGrow: 1, paddingBottom: 8, paddingLeft: 8, paddingRight: 8 },
-    // `Rows.module.css .projectRow / .sessionRow`: 32 tall on the Web with radius
-    // 12 and 8px inline padding. The native row takes a 36 floor: a literal 32
-    // leaves too little room for the enlarged-text setting, and the two extra
-    // points cost less than the row's touch tolerance would.
+    // `SidebarRoot` pads the drawer body 8px inline so rows align with `newSession`.
+    listArea: { flex: 1, paddingHorizontal: 8 },
+    // `Rows.module.css .projectRow / .sessionRow`: 32 tall with `radius-md` and
+    // 9px leading padding; vertical `hitSlop` supplies the 40-44pt touch target.
+    folderRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+    },
     folder: {
       alignItems: 'center',
       borderRadius: theme.radius.md,
+      flex: 1,
       flexDirection: 'row',
       gap: 6,
-      minHeight: 36,
+      minHeight: 32,
+      minWidth: 0,
       paddingLeft: 9,
-      paddingRight: 8,
+      paddingRight: 4,
+    },
+    folderAction: {
+      alignItems: 'center',
+      borderRadius: theme.radius.xs,
+      height: 24,
+      justifyContent: 'center',
+      marginRight: 4,
+      width: 24,
     },
     folderText: { flex: 1, minWidth: 0, color: theme.colors.ink, fontSize: 14, fontWeight: '400', lineHeight: 20 },
     sessionActions: {
@@ -158,7 +165,7 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       alignItems: 'center',
       borderRadius: theme.radius.md,
       flexDirection: 'row',
-      minHeight: 36,
+      minHeight: 32,
       paddingLeft: 9,
       paddingRight: 8,
     },
@@ -199,16 +206,8 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       height: 7,
       width: 7,
     },
-    pendingBadge: {
-      alignItems: 'center',
-      backgroundColor: theme.colors.warningSoft,
-      borderRadius: theme.radius.pill,
-      justifyContent: 'center',
-      marginRight: 4,
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-    },
-    pendingBadgeText: { color: theme.colors.warningText, fontSize: 10, fontWeight: '600', lineHeight: 14 },
+
+    rowResting: { alignItems: 'center', flexDirection: 'row', flexShrink: 0, gap: 4 },
     sessionTime: {
       ...textStyle(theme, 'label', 'tertiary'),
       fontSize: 10,
@@ -221,14 +220,22 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
     rowAction: {
       alignItems: 'center',
       borderRadius: theme.radius.xs,
-      height: 32,
+      height: 24,
       justifyContent: 'center',
       marginLeft: 4,
-      width: 32,
+      width: 24,
     },
     emptyState: { color: theme.colors.inkMuted, paddingHorizontal: 8, paddingVertical: 24, textAlign: 'center' },
-    expandButton: { alignItems: 'center', flexDirection: 'row', gap: 2, paddingHorizontal: 12, paddingVertical: 12 },
-    expandText: { color: theme.colors.inkTertiary, fontSize: 13, lineHeight: 20 },
+    expandButton: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 4,
+      minHeight: 28,
+      paddingLeft: 29,
+      paddingRight: 8,
+      paddingVertical: 4,
+    },
+    expandText: { color: theme.colors.inkTertiary, fontSize: 12, lineHeight: 16 },
     searchHint: {
       color: theme.colors.inkMuted,
       fontSize: 12,
@@ -236,42 +243,7 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       paddingHorizontal: 4,
       paddingVertical: 8,
     },
-    // DSH Pocket keeps a drawer action bar pinned to the bottom and draws each
-    // action as a bordered pill (34pt tall, 12pt radius, 14pt glyph, 13pt label).
-    // The bar keeps the drawer fill so it reads as part of the drawer.
-    footer: {
-      backgroundColor: theme.colors.drawerBackground,
-      borderTopColor: theme.colors.border,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      flexDirection: 'row',
-      gap: 8,
-      padding: 10,
-    },
-    footerAction: {
-      alignItems: 'center',
-      borderColor: theme.colors.border,
-      borderRadius: 12,
-      borderWidth: 1,
-      flexDirection: 'row',
-      // 44pt rather than Pocket's 34pt: a native control must stay at the
-      // platform's minimum touch target.
-      gap: 8,
-      minHeight: theme.touch.minTarget,
-      paddingHorizontal: 12,
-    },
-    footerActionText: { color: theme.colors.ink, fontSize: 13 },
-    // Square companion to the Settings pill: the same 44pt target and 12 radius
-    // so the bar keeps one height, with no label to squeeze the row.
-    footerSync: {
-      alignItems: 'center',
-      borderColor: theme.colors.border,
-      borderRadius: 12,
-      borderWidth: 1,
-      justifyContent: 'center',
-      minHeight: theme.touch.minTarget,
-      width: theme.touch.minTarget,
-    },
-    footerSyncBusy: { opacity: 0.7 },
+
     hostPickerChip: {
       alignItems: 'center',
       alignSelf: 'flex-start',
@@ -279,11 +251,11 @@ export const makeSessionDrawerStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.md,
       flexDirection: 'row',
       gap: 6,
-      marginBottom: 8,
+      marginBottom: 6,
       marginTop: 2,
-      minHeight: 36,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      minHeight: 30,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
     },
     hostPickerText: {
       color: theme.colors.ink,

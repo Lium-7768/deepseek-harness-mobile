@@ -406,5 +406,11 @@
     "aspect": [1, 1],
     "regular": "30fd8226acff2e8b2be5bd329e211c020a0c8cc618271f623fd4c8d5252d23b3",
     "medium": "30fd8226acff2e8b2be5bd329e211c020a0c8cc618271f623fd4c8d5252d23b3"
+  },
+  "pin-fill": {
+    "size": 16,
+    "aspect": [1, 1],
+    "regular": "018b95a0c9e5de557811a7ec571e3d4dd77adbd3144395ee4f451917510ecb96",
+    "medium": "e1213eacdaa68ba43188ee69aebea8e85d14825aa9de09c2ad95e6b0e87d4120"
   }
 }

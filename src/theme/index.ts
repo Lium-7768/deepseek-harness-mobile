@@ -66,7 +66,6 @@ const shape = {
     headerMetaHeight: 35,
     headerWithMetaHeight: 71,
     tabHeight: 35,
-    composerRadius: 20,
     // The desktop's send control is a 32px accent circle inside the composer
     // (ui-conversation InputBar); native hit slop keeps the touch target larger.
     sendButton: 32,
@@ -255,6 +254,10 @@ export interface ThemeColors {
   textSelection: string
   /** The shimmer band that sweeps a pending label. */
   labelShimmer: string
+  /** Top tint of the desktop sidebar ambient gradient wash (`AppFrame.module.css`). */
+  sidebarWashTop: string
+  /** Bottom tint of the desktop sidebar ambient gradient wash (`AppFrame.module.css`). */
+  sidebarWashBottom: string
 }
 
 /** One appearance's complete token set. */
@@ -324,7 +327,7 @@ const lightColors: ThemeColors = {
   brand: 'rgb(15, 17, 21)',
   brandHover: 'rgb(67, 69, 74)',
   interactiveHover: 'rgba(38, 49, 72, 0.06)',
-  overlayMedia: 'rgba(0, 0, 0, 0.94)',
+  overlayMedia: 'rgba(0, 0, 0, 0.88)',
   overlayBusy: 'rgba(0, 0, 0, 0.64)',
   scrimCamera: 'rgba(15, 23, 42, 0.72)',
   controlOnMedia: 'rgba(20, 25, 34, 0.8)',
@@ -340,7 +343,7 @@ const lightColors: ThemeColors = {
   success: 'rgb(34, 197, 94)',
   successText: 'rgb(21, 128, 61)',
   successSoft: 'rgb(230, 250, 237)',
-  warning: 'rgb(221, 134, 41)',
+  warning: 'rgb(245, 158, 11)',
   warningText: 'rgb(154, 90, 0)',
   warningSoft: 'rgb(254, 245, 231)',
   danger: 'rgb(236, 19, 19)',
@@ -349,7 +352,7 @@ const lightColors: ThemeColors = {
   userBubble: 'rgb(237, 243, 254)',
   assistantBubble: 'rgb(255, 255, 255)',
   agentBubble: 'rgb(247, 246, 242)',
-  overlay: 'rgba(15, 17, 21, 0.38)',
+  overlay: 'rgba(0, 0, 0, 0.24)',
   scrim: 'rgba(0, 0, 0, 0.24)',
   onScrim: 'rgb(255, 255, 255)',
   meterSystem: 'rgb(148, 163, 184)',
@@ -379,6 +382,8 @@ const lightColors: ThemeColors = {
   settingsCardStroke: 'rgba(0, 0, 0, 0.16)',
   textSelection: 'rgba(59, 130, 246, 0.4)',
   labelShimmer: 'rgba(0, 0, 0, 0.3)',
+  sidebarWashTop: 'rgb(122, 155, 240)',
+  sidebarWashBottom: 'rgb(143, 137, 184)',
 }
 
 const darkColors: ThemeColors = {
@@ -392,7 +397,7 @@ const darkColors: ThemeColors = {
   background: 'rgb(21, 21, 23)',
   canvas: 'rgb(21, 21, 23)',
   drawerBackground: 'rgb(27, 27, 28)',
-  surface: 'rgb(21, 21, 23)',
+  surface: 'rgb(35, 35, 36)',
   surfaceRaised: 'rgb(44, 44, 46)',
   floating: 'rgb(44, 44, 46)',
   floatingHover: 'rgb(53, 54, 56)',
@@ -412,15 +417,15 @@ const darkColors: ThemeColors = {
   borderHairline: 'rgba(255, 255, 255, 0.06)',
   accent: 'rgb(122, 170, 255)',
   /** An accent action that cannot run — the desktop's `button-primary-dimmed`. */
-  accentDimmed: 'rgb(53, 54, 56)',
-  textOnAccent: 'rgb(21, 21, 23)',
+  accentDimmed: 'rgb(67, 69, 74)',
+  textOnAccent: 'rgb(255, 255, 255)',
   accentText: 'rgb(147, 197, 253)',
-  accentSoft: 'rgba(122, 170, 255, 0.16)',
-  accentSoftText: 'rgb(183, 200, 254)',
+  accentSoft: 'rgb(52, 65, 91)',
+  accentSoftText: 'rgb(249, 250, 251)',
   brand: 'rgb(249, 250, 251)',
   brandHover: 'rgb(235, 238, 242)',
   interactiveHover: 'rgba(255, 255, 255, 0.08)',
-  overlayMedia: 'rgba(0, 0, 0, 0.94)',
+  overlayMedia: 'rgba(0, 0, 0, 0.88)',
   overlayBusy: 'rgba(0, 0, 0, 0.64)',
   scrimCamera: 'rgba(15, 23, 42, 0.72)',
   controlOnMedia: 'rgba(20, 25, 34, 0.8)',
@@ -436,7 +441,7 @@ const darkColors: ThemeColors = {
   success: 'rgb(34, 197, 94)',
   successText: 'rgb(78, 209, 126)',
   successSoft: 'rgba(34, 197, 94, 0.16)',
-  warning: 'rgb(247, 173, 49)',
+  warning: 'rgb(245, 158, 11)',
   warningText: 'rgb(251, 191, 36)',
   warningSoft: 'rgba(247, 173, 49, 0.16)',
   danger: 'rgb(242, 90, 90)',
@@ -475,6 +480,8 @@ const darkColors: ThemeColors = {
   settingsCardStroke: 'rgba(255, 255, 255, 0.2)',
   textSelection: 'rgba(59, 130, 246, 0.4)',
   labelShimmer: 'rgba(255, 255, 255, 0.45)',
+  sidebarWashTop: 'rgb(122, 155, 240)',
+  sidebarWashBottom: 'rgb(143, 137, 184)',
 }
 
 const lightElevation: AppTheme['elevation'] = {

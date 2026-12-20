@@ -12,6 +12,8 @@ export type SessionDrawerRow =
 
 /** Maximum initial session rows shown by one expanded workspace, matching the desktop browser. */
 export const COLLAPSED_WORKSPACE_SESSION_LIMIT = 5
+export const SESSION_WATERMARK_BASE = COLLAPSED_WORKSPACE_SESSION_LIMIT
+export const SESSION_WATERMARK_AUTO_MAX = 50
 
 /** Resolves the active session from a root or nested Expo Router route. */
 export function sessionIdFromRoute(route: { name: string; params?: unknown } | undefined): string | undefined {
@@ -228,10 +230,75 @@ export function sessionRows(
  * Keeps all workspace nodes visible while applying desktop-compatible expansion
  * and the per-workspace five-session overflow rule to their child rows.
  */
+
+/** Keeps the selected blank session at index 0 of its order without duplicating slots. */
+export function pinCurrentBlank(order: readonly string[], currentBlank: string | undefined): string[] {
+  if (currentBlank === undefined) return [...order]
+  return [currentBlank, ...order.filter((id) => id !== currentBlank)]
+}
+
+/** Shows blank rows plus the first `watermark` non-blank rows, preserving order. */
+export function watermarkRows<T extends { blank?: boolean }>(
+  sessions: readonly T[],
+  watermark: number,
+): { rows: T[]; hiddenCount: number } {
+  let count = 0
+  const rows = sessions.filter((session) => {
+    if (session.blank === true) return true
+    count += 1
+    return count <= watermark
+  })
+  return { rows, hiddenCount: sessions.length - rows.length }
+}
+
+/**
+ * Smallest watermark covering every non-blank row within `SESSION_WATERMARK_AUTO_MAX`
+ * that is running, has a running subagent, awaits user input, carries an unread
+ * completion, or is current, plus `revealSessionId` at any index.
+ */
+export function requiredWatermark(
+  sessions: readonly SessionSummary[],
+  currentSessionId: string | undefined,
+  revealSessionId: string | undefined,
+  runningSubagents?: ReadonlyMap<string, number>,
+): number {
+  let index = 0
+  let required = 0
+  for (const session of sessions) {
+    if (session.blank === true) continue
+    index += 1
+    const subagentCount = runningSubagents?.get(session.sessionId) ?? 0
+    const attention =
+      index <= SESSION_WATERMARK_AUTO_MAX &&
+      (session.running === true ||
+        subagentCount > 0 ||
+        (session.pendingInteractions ?? 0) > 0 ||
+        session.completionUnread === true ||
+        session.sessionId === currentSessionId)
+    if (attention || session.sessionId === revealSessionId) required = index
+  }
+  return required
+}
+
+/** Monotonically raises each workspace watermark to its required floor. */
+export function raiseWatermarks(
+  marks: Readonly<Record<string, number>>,
+  required: ReadonlyMap<string, number>,
+): Readonly<Record<string, number>> {
+  let raised = marks
+  for (const [key, watermark] of required) {
+    if (watermark > (raised[key] ?? SESSION_WATERMARK_BASE)) {
+      raised = { ...raised, [key]: watermark }
+    }
+  }
+  return raised
+}
+
 export function visibleWorkspaceRows(
   rows: readonly Exclude<SessionDrawerRow, { kind: 'overflow' }>[],
   collapsedWorkspaceKeys: ReadonlySet<string>,
-  expandedWorkspaceSessionKeys: ReadonlySet<string>,
+  watermarks?: Readonly<Record<string, number>>,
+  baselines?: ReadonlyMap<string, number>,
 ): SessionDrawerRow[] {
   const visible: SessionDrawerRow[] = []
   let workspace: Extract<SessionDrawerRow, { kind: 'workspace' }> | undefined
@@ -241,14 +308,24 @@ export function visibleWorkspaceRows(
     if (workspace === undefined) return
     visible.push(workspace)
     if (!collapsedWorkspaceKeys.has(workspace.key)) {
-      const expanded = expandedWorkspaceSessionKeys.has(workspace.key)
-      visible.push(...(expanded ? sessions : sessions.slice(0, COLLAPSED_WORKSPACE_SESSION_LIMIT)))
-      if (sessions.length > COLLAPSED_WORKSPACE_SESSION_LIMIT) {
+      const baseLimit = Math.max(SESSION_WATERMARK_BASE, baselines?.get(workspace.key) ?? SESSION_WATERMARK_BASE)
+      const watermark = watermarks?.[workspace.key] ?? baseLimit
+      const collapsed = watermarkRows(
+        sessions.map((row) => ({ ...row.session, row })),
+        baseLimit,
+      )
+      const shown = watermarkRows(
+        sessions.map((row) => ({ ...row.session, row })),
+        watermark,
+      )
+      visible.push(...shown.rows.map((item) => item.row))
+      const expanded = shown.hiddenCount === 0
+      if (collapsed.hiddenCount > 0) {
         visible.push({
           kind: 'overflow',
           key: `overflow:${workspace.key}`,
           workspaceKey: workspace.key,
-          hiddenCount: sessions.length - COLLAPSED_WORKSPACE_SESSION_LIMIT,
+          hiddenCount: shown.hiddenCount,
           expanded,
         })
       }

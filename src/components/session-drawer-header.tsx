@@ -1,6 +1,7 @@
 import { DrawerSearchInput } from '@/components/drawer-search'
 import type { DrawerGrouping } from '@/components/drawer-view-logic'
 import { NativeBrandMark } from '@/components/native-brand-mark'
+import { NativeBrandWordmark } from '@/components/native-brand-wordmark'
 import { NativeIcon } from '@/components/native-icon'
 import { DrawerNavChip } from '@/components/session-drawer-overlays'
 import { makeSessionDrawerStyles } from '@/components/session-drawer-styles'
@@ -8,7 +9,11 @@ import { t as message } from '@/locale'
 import type { SavedDesktopProfile } from '@/state/connection-profiles'
 import { useAppTheme, useThemedStyles } from '@/theme/hooks'
 import type { MobileConnection } from '@/types/mobile'
-import { router } from 'expo-router'
+import { router, useGlobalSearchParams, usePathname } from 'expo-router'
+
+const useDrawerPathname = typeof usePathname === 'function' ? usePathname : () => ''
+const useDrawerSearchParams: () => { section?: string | string[] } =
+  typeof useGlobalSearchParams === 'function' ? useGlobalSearchParams : () => ({})
 import { ActivityIndicator, Keyboard, Pressable, Text, View } from 'react-native'
 
 export interface SessionDrawerHeaderProps {
@@ -60,15 +65,18 @@ export function SessionDrawerHeader({
 }: SessionDrawerHeaderProps): React.JSX.Element {
   const theme = useAppTheme()
   const styles = useThemedStyles(makeSessionDrawerStyles)
+  const pathname = useDrawerPathname()
+  const params = useDrawerSearchParams()
+  const rawSection = Array.isArray(params.section) ? params.section[0] : params.section
+  const pluginsActive = pathname === '/settings' && rawSection === 'plugins'
+  const automationsActive = pathname.startsWith('/schedules')
+  const settingsActive = pathname === '/settings' && rawSection !== 'plugins'
   return (
     <View style={styles.drawerHeader}>
       <View style={styles.brandRow}>
         <View style={styles.brand}>
           <NativeBrandMark size={24} />
-          <Text numberOfLines={1} style={styles.brandWord}>
-            deepseek
-          </Text>
-          <Text style={styles.brandTag}>HARNESS</Text>
+          <NativeBrandWordmark height={24} />
         </View>
         <Pressable
           android_ripple={{ borderless: false }}
@@ -105,7 +113,7 @@ export function SessionDrawerHeader({
         testID="drawer-new-session-button"
         accessibilityState={{ disabled: !connection }}
         disabled={!connection}
-        hitSlop={4}
+        hitSlop={8}
         onPress={onCreateSession}
         style={({ pressed }) => [styles.newSession, !connection && styles.disabledAction, pressed && styles.pressed]}
       >
@@ -117,6 +125,7 @@ export function SessionDrawerHeader({
 
       <View style={styles.navEntries}>
         <DrawerNavChip
+          active={pluginsActive}
           icon="plugin-pinwheel-outline"
           label={message('drawer.plugins')}
           onPress={() => {
@@ -125,6 +134,7 @@ export function SessionDrawerHeader({
           }}
         />
         <DrawerNavChip
+          active={automationsActive}
           icon="clock-outline"
           label={message('drawer.automations')}
           onPress={() => {
@@ -132,9 +142,14 @@ export function SessionDrawerHeader({
             router.push('/schedules')
           }}
         />
-        <DrawerNavChip icon="settings-outline" label={message('settings.title')} onPress={onOpenSettings} />
+        <DrawerNavChip
+          active={settingsActive}
+          icon="settings-outline"
+          label={message('settings.title')}
+          onPress={onOpenSettings}
+        />
       </View>
-      <View style={styles.workspaceHeader}>
+      <View style={[styles.workspaceHeader, searchOpen && styles.workspaceHeaderSearch]}>
         {searchOpen ? (
           <DrawerSearchInput value={search} onChange={onSearchChange} onClose={onClearSearch} />
         ) : (
@@ -148,7 +163,7 @@ export function SessionDrawerHeader({
                   android_ripple={{ borderless: false }}
                   accessibilityRole="button"
                   accessibilityLabel={message('drawer.addWorkspace')}
-                  hitSlop={4}
+                  hitSlop={8}
                   onPress={() => {
                     Keyboard.dismiss()
                     onOpenAddWorkspace()
@@ -164,7 +179,7 @@ export function SessionDrawerHeader({
                 accessibilityLabel={message('drawer.searchSessions')}
                 testID="drawer-search-button"
                 accessibilityState={{ expanded: searchOpen }}
-                hitSlop={4}
+                hitSlop={8}
                 onPress={onOpenSearch}
                 style={({ pressed }) => [styles.actionIcon, pressed && styles.pressed]}
               >
@@ -176,7 +191,7 @@ export function SessionDrawerHeader({
                 accessibilityLabel={message('drawer.viewSettings')}
                 testID="drawer-settings-button"
                 accessibilityState={{ expanded: optionsOpen }}
-                hitSlop={4}
+                hitSlop={8}
                 onPress={() => {
                   Keyboard.dismiss()
                   onToggleOptions()
@@ -191,7 +206,7 @@ export function SessionDrawerHeader({
                 accessibilityRole="button"
                 accessibilityState={{ busy: manualSyncing || isFetching, disabled: !connection || manualSyncing }}
                 disabled={!connection || manualSyncing}
-                hitSlop={4}
+                hitSlop={8}
                 onPress={onManualSync}
                 style={({ pressed }) => [
                   styles.actionIcon,

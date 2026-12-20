@@ -107,6 +107,18 @@ export const makeWorkspaceComposerStyles = (theme: AppTheme) =>
     iconDisabled: { opacity: 0.5 },
     // `wqMmtW_tools` / `wqMmtW_modes`: 8px apart inside the left cluster.
     tools: { alignItems: 'center', flexDirection: 'row', flexShrink: 0, gap: 8, minWidth: 0 },
+    permissionWarningChip: {
+      alignItems: 'center',
+      backgroundColor: theme.colors.warningSoft,
+      borderColor: theme.colors.warning,
+      borderRadius: theme.radius.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      gap: 4,
+      minHeight: 28,
+      paddingHorizontal: 8,
+    },
+    permissionWarningText: { color: theme.colors.warningText, fontSize: 12, fontWeight: '500', lineHeight: 16 },
     // `wqMmtW_trailing`: model + send, 8px apart, pinned to the right edge.
     // The trailing cluster gives way before the icon triggers do: the model name
     // ellipsizes (effort first, `ModelSelect .triggerEffort`), while the access
@@ -151,7 +163,7 @@ export const makeWorkspaceComposerStyles = (theme: AppTheme) =>
     modelText: { color: theme.colors.inkMuted, flexShrink: 1, fontSize: 13, fontWeight: '400', lineHeight: 20 },
     // `.triggerEffort` shrinks 1000× so it ellipsizes away before the name does.
     effortText: { color: theme.colors.inkMuted, flexShrink: 1000, fontSize: 13, lineHeight: 20, minWidth: 0 },
-    // `wqMmtW_primary`: a 34pt circle on the info fill, lifted 2px against the row.
+    // `wqMmtW_primary`: a 32pt circle on the info fill, lifted 2px against the row.
     send: {
       alignItems: 'center',
       backgroundColor: theme.colors.accent,

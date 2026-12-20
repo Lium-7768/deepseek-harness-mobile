@@ -99,7 +99,21 @@ export const aliases = {
   codeBanner: { light: 'rgb(249, 250, 251)', dark: 'rgb(44, 44, 46)' },
   /** `markdown-inline-code` — the inline code chip. */
   codeInline: { light: 'rgb(250, 250, 250)', dark: 'rgb(41, 41, 41)' },
+  /** Top tint of the desktop sidebar ambient gradient wash (`AppFrame.module.css`). */
+  sidebarWashTop: { light: 'rgb(122, 155, 240)', dark: 'rgb(122, 155, 240)' },
+  /** Bottom tint of the desktop sidebar ambient gradient wash (`AppFrame.module.css`). */
+  sidebarWashBottom: { light: 'rgb(143, 137, 184)', dark: 'rgb(143, 137, 184)' },
 } as const satisfies Record<string, AppearanceValue>
 
 /** The single appearance a screen renders in. */
 export type Appearance = 'light' | 'dark'
+
+/**
+ * Stop opacities for the sidebar ambient gradient wash (`AppFrame.module.css`).
+ * Passed explicitly via `stopOpacity` because `react-native-svg` discards
+ * alpha channels inside `rgba(...)` `stopColor` strings.
+ */
+export const sidebarWashOpacity = {
+  light: { top: 0.1, bottom: 0.09 },
+  dark: { top: 0.08, bottom: 0.07 },
+} as const
