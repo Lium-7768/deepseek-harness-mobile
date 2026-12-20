@@ -1,5 +1,19 @@
 # 更新记录
 
+## 2026-12-20 (v0.1.1)
+
+### 桌面端视觉与交互对齐
+
+- 统一深色/浅色设计令牌：修正暗色 `surface` (`rgb(35, 35, 36)`)、`accentSoftText` (`rgb(249, 250, 251)`)、`warning` (`rgb(245, 158, 11)`) 及浅色 `overlay` / `overlayMedia` 遮罩透明度，使工作区与对话框层次与桌面端保持一致。
+- 优化工作区空白页（`SessionEmptyHero`）与抽屉品牌头（`NativeBrandMark` + 桌面端 SVG 字体标志），补齐「预览版」徽章与活跃导航选中态；新增项目组快速新建会话按钮与置顶实心图钉图标。
+- 修复 Markdown 标题字重与 `h4` 字号，取消引用块（blockquote）斜体并恢复主文本色；优化消息动作条与输入框高风险权限（`danger-full-access`）可见告警芯片。
+- 对齐桌面端设置导航逻辑：仅在桌面端已登录账号时展示「账号」标签页，未登录状态自动隐藏；同步更新 `docs/FEATURE-GAPS.md`。
+- 修复带参数斜杠指令执行后精准失效当前会话模型缓存（4 段 `sessionModels` query key）及深色停止按钮文本对比度等回归问题。
+
+### 构建与依赖
+
+- 修复定时任务编辑时保留原有 `timeZone`、升级传递依赖覆盖（`pnpm-workspace.yaml`），以及固定 Android CMake 使用 JDK 17 与仅构建 arm64 iOS 模拟器。
+
 ## 2026-12-06
 
 ### 安全

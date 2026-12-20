@@ -1,6 +1,6 @@
 {
   "name": "deepseek-harness-mobile",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Independent Expo and React Native client for DeepSeek Harness.",
   "private": true,
   "type": "module",
